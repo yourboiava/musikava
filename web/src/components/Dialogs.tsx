@@ -2,7 +2,6 @@ import { CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useT, type Messages } from "../i18n";
 import { cn } from "../lib/format";
-import { usePlayer } from "../player/player";
 import { useRadioAsk } from "../lib/radio";
 import { useLibrary } from "../stores/library";
 import { send, useShare, type ShareSite } from "../lib/share";
@@ -59,22 +58,22 @@ export function ForgetDialog() {
  * it first, or leave things as they are. Nothing plays differently until an answer: the track on goes on.
  */
 export function RadioReplaceDialog() {
-  const track = useRadioAsk((s) => s.track);
+  const run = useRadioAsk((s) => s.run);
   const radio = useLibrary((s) => s.playlists.find((p) => p.radio));
   const t = useT();
-  const close = () => useRadioAsk.setState({ track: null });
+  const close = () => useRadioAsk.setState({ run: null });
   // Saved or deleted meanwhile on another device: nothing left to ask about (the radio isn't started behind your back).
   useEffect(() => {
-    if (track && !radio) close();
-  }, [track, radio]);
+    if (run && !radio) close();
+  }, [run, radio]);
   const start = () => {
-    if (track) void usePlayer.getState().startRadio(track);
+    void run?.();
     close();
   };
   // Saving keeps the ticked tracks only: with none ticked there is nothing to save.
   const keptN = radio ? radio.tracks.filter((x) => radio.radio?.kept.includes(x.id)).length : 0;
   return (
-    <Modal open={!!track && !!radio} onClose={close} title={t.radio.replaceTitle}>
+    <Modal open={!!run && !!radio} onClose={close} title={t.radio.replaceTitle}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-fg-2">{radio ? t.radio.replaceBody(radio.name) : ""}</p>
         <div className="flex flex-col gap-2">

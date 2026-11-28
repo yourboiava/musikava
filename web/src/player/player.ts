@@ -1493,6 +1493,21 @@ if ("mediaSession" in navigator) {
   if (restored) setMetadata(restored);
 }
 
+// The window's title: the track playing or paused, "Title · Artist" (the taskbar's preview on Windows, the browser's tab,
+// the installed app's window); "Musike" with nothing to play. The track shown: this device's or the one it controls.
+if (typeof document !== "undefined") {
+  let lastTitle = "";
+  const syncTitle = () => {
+    const track = selectShown(usePlayer.getState());
+    const title = track ? [track.title, track.artist].filter(Boolean).join(" · ") : "Musike";
+    if (title === lastTitle) return;
+    lastTitle = title;
+    document.title = title;
+  };
+  usePlayer.subscribe(syncTitle);
+  syncTitle();
+}
+
 if (desktop?.platform === "win32" && desktop.updateMediaControls) {
   let lastState = "";
   const syncThumbar = () => {

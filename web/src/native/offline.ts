@@ -78,6 +78,7 @@ const CATALOG = [
   "genres",
   "moods",
   "home",
+  "discoverMore",
   "weeklyMix",
   "lastfm",
   "genresOfArtists",

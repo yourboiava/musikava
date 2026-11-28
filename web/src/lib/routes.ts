@@ -1,3 +1,5 @@
+export type LibraryKind = "playlists" | "artists" | "albums" | "saved";
+
 /** Every page's address, in one place. */
 export const paths = {
   home: "/",
@@ -13,6 +15,8 @@ export const paths = {
   tag: (name: string) => `/search/tag/${encodeURIComponent(name)}`,
   lyrics: "/lyrics",
   library: "/library",
+  /** One of the Library's rows in full: your playlists, artists, albums, saved YouTube playlists. */
+  libraryAll: (kind: LibraryKind) => `/library/${kind}`,
   favorites: "/favorites",
   history: "/history",
   playlist: (id: string) => `/playlist/${id}`,

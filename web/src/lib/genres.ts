@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { getT } from "../i18n";
 import { useRemote } from "../hooks/useRemote";
 import { usePlayer } from "../player/player";
+import { useLibrary } from "../stores/library";
 import { toast } from "../stores/ui";
 import { api } from "./api";
 import { towards } from "./genreKey";
@@ -167,7 +168,12 @@ export async function steerQueue(from: string | null, to: string, mode: RadioMod
     }
     const ids = new Set(fresh.map((x) => x.id));
     const upcoming = st.queue.slice(st.index + 1).filter((x) => !ids.has(x.id));
-    st.reorderUpcoming(mode === "fade" ? fresh : alternate(upcoming, fresh));
+    const next = mode === "fade" ? fresh : alternate(upcoming, fresh);
+    st.reorderUpcoming(next);
+    // The queue is a radio now: its radio playlist holds it, from the track playing (see replacingRadio).
+    const now = st.queue[st.index];
+    const held = now ? [now, ...next.filter((x) => x.id !== now.id)] : next;
+    void useLibrary.getState().makeRadioPlaylist(held[0]!, held, t.steerPlaylistName(held[0]!.title, genreLabel(to)));
     toast(mode === "fade" ? t.steeredFade(genreLabel(to), fresh.length) : t.steeredMix(genreLabel(to), fresh.length));
     return true;
   } catch (e) {
@@ -195,6 +201,8 @@ export async function startGenreRadio(from: string, to: string | null, seed: Tra
       return false;
     }
     usePlayer.getState().playList(tracks, 0);
+    // Its radio playlist, as any radio has (it replaces the one there was: see replacingRadio).
+    void useLibrary.getState().makeRadioPlaylist(tracks[0]!, tracks, t.radioPlaylistName(genreLabel(from), to ? genreLabel(to) : null));
     toast(to ? t.radioStarted(genreLabel(from), genreLabel(to), r.tracks.length) : t.radioStartedOne(genreLabel(from), r.tracks.length));
     return true;
   } catch (e) {

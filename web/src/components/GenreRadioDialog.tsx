@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { api } from "../lib/api";
 import { genreLabel, genreOfTrack, startGenreRadio, steerQueue, useGenreRadioAsk } from "../lib/genres";
 import type { RadioMode } from "../lib/types";
+import { replacingRadio } from "../lib/radio";
 import { useLibrary } from "../stores/library";
 import { Modal } from "./Modal";
 
@@ -47,11 +48,13 @@ export function GenreRadioDialog() {
     setBusy(false);
     if (ok !== false) close();
   };
-  const play = (dest: string | null) => run(() => (from ? startGenreRadio(from, dest, seed) : Promise.resolve(false)));
+  // A new radio, and so a new radio playlist: after asking, if the one there is has changes (replacingRadio).
+  const play = (dest: string | null) =>
+    run(() => (from ? replacingRadio(() => startGenreRadio(from, dest, seed)) : Promise.resolve(false)));
   const steer = (mode: RadioMode) =>
     run(async () => {
       if (!target) return false;
-      if (purpose === "queue") return steerQueue(from, target, mode);
+      if (purpose === "queue") return replacingRadio(() => steerQueue(from, target, mode));
       if (playlistId) await useLibrary.getState().regenerateRadio(playlistId, { to: target, mode });
       return true;
     });

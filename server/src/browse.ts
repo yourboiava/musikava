@@ -640,11 +640,91 @@ export const ytPlaylist = (id: string, lang: Lang) => ytPlaylistPage(keyOf(lang,
 // ---- Discover (Home) -------------------------------------------------------------------------------------------
 // From Ernani1234/musike#54: the catalog's own picks on Home, for an empty library most of all.
 
-export type HomeSection =
-  | { title: string; kind: "tracks"; items: Track[] }
-  | { title: string; kind: "albums"; items: AlbumCard[] }
-  | { title: string; kind: "playlists"; items: PlaylistCard[] }
-  | { title: string; kind: "artists"; items: ArtistCard[] };
+/**
+ * A shelf's "See all" on YouTube Music: the page it opens (moreSection reads it in full). A VL... browseId is a
+ * playlist: the app opens it as one.
+ */
+export interface MoreLink {
+  browseId: string;
+  params?: string;
+}
+
+/** `more`: the shelf's page on YouTube Music, with everything in it; `genreId`: a mood's own page (the moods). */
+type Shelf = { title: string; more?: MoreLink; genreId?: string };
+export type HomeSection = Shelf &
+  (
+    | { kind: "tracks"; items: Track[] }
+    | { kind: "albums"; items: AlbumCard[] }
+    | { kind: "playlists"; items: PlaylistCard[] }
+    | { kind: "artists"; items: ArtistCard[] }
+  );
+
+const MORE_BROWSE = /^(FEmusic_[a-z_]{3,60}|VL[\w-]{10,80}|MPSP[\w-]{10,80})$/;
+const MORE_PARAMS = /^[\w%=-]{1,600}$/;
+export const isMoreLink = (v: { browseId?: unknown; params?: unknown }): v is MoreLink =>
+  typeof v.browseId === "string" &&
+  MORE_BROWSE.test(v.browseId) &&
+  (v.params === undefined || (typeof v.params === "string" && MORE_PARAMS.test(v.params)));
+
+/** The "More" of a carousel's header, or a list shelf's own link: where YouTube Music's "See all" goes. */
+function moreOf(shelf: any): MoreLink | undefined {
+  const p = shelf?.header?.more_content?.endpoint?.payload ?? shelf?.endpoint?.payload ?? shelf?.bottom_button?.endpoint?.payload;
+  const link = { browseId: p?.browseId, ...(typeof p?.params === "string" ? { params: p.params } : {}) };
+  return isMoreLink(link) ? link : undefined;
+}
+
+/** What a page of mixed items is: the kind most of them are, the others left out. */
+function sectionOf(title: string, items: any[], more?: MoreLink): HomeSection | null {
+  const count = (types: string[]) => items.filter((i) => types.includes(i?.item_type)).length;
+  const tally = [
+    ["tracks", count(["song", "video"])],
+    ["albums", count(["album"])],
+    ["playlists", count(["playlist"])],
+    ["artists", count(["artist"])],
+  ] as const;
+  const [kind, n] = [...tally].sort((a, b) => b[1] - a[1])[0]!;
+  if (!n) return null;
+  const base = { title, ...(more ? { more } : {}) };
+  if (kind === "tracks") {
+    const tracks = uniqueTracks(items.map((i) => toTrack(i, i?.item_type === "video" ? "video" : "song")));
+    return tracks.length ? { ...base, kind, items: tracks } : null;
+  }
+  if (kind === "albums") return { ...base, kind, items: items.map(albumCard).filter((c): c is AlbumCard => !!c) };
+  if (kind === "playlists") return { ...base, kind, items: items.map(playlistCard).filter((c): c is PlaylistCard => !!c) };
+  return { ...base, kind, items: items.map((i) => artistCard(i) ?? chartArtist(i)).filter((c): c is ArtistCard => !!c) };
+}
+
+/** At most this many items on a "See all" page (a few continuation pages). */
+const MAX_MORE = 150;
+const MORE_ROUNDS = 4;
+
+const morePage = cached(30 * MINUTE, async (key): Promise<HomeSection> => {
+  const { lang, id } = parseKey(key);
+  const [browseId = "", params] = id.split("~");
+  const page = await withClient((yt) => browse(yt, { browseId, ...(params ? { params } : {}) }), lang).catch(() => {
+    throw new HttpError(502, msg("discoverMoreFailed"));
+  });
+  const items: any[] = [];
+  let next: string | null = null;
+  for (const shelf of shelvesOf(page)) {
+    items.push(...itemsOf(shelf));
+    next ??= typeof shelf?.continuation === "string" ? shelf.continuation : null;
+  }
+  for (let round = 0; next && items.length < MAX_MORE && round < MORE_ROUNDS; round++) {
+    const token: string = next;
+    const more = await withClient((yt) => browse(yt, { continuation: token }), lang).catch(() => null);
+    const c = more?.continuation_contents;
+    items.push(...(c?.contents ?? c?.items ?? []));
+    next = typeof c?.continuation === "string" ? c.continuation : null;
+  }
+  const title = text(page?.header?.title) || text(page?.header?.header?.title);
+  const section = sectionOf(title, items.slice(0, MAX_MORE));
+  if (!section) throw new HttpError(404, msg("discoverMoreEmpty"));
+  return section;
+});
+
+/** A shelf's "See all": everything on its YouTube Music page. */
+export const moreSection = (link: MoreLink, lang: Lang) => morePage(keyOf(lang, `${link.browseId}~${link.params ?? ""}`));
 
 export interface HomeFeed {
   sections: HomeSection[];
@@ -698,7 +778,8 @@ async function moodSections(lang: Lang): Promise<HomeSection[]> {
   const pages = await Promise.all(picked.map((m) => genre(m.id, lang).catch(() => null)));
   const sections: HomeSection[] = [];
   for (const [i, page] of pages.entries()) {
-    if (page?.tracks.length) sections.push({ title: picked[i]!.name, kind: "tracks", items: page.tracks.slice(0, MAX_MOOD_TRACKS) });
+    if (page?.tracks.length)
+      sections.push({ title: picked[i]!.name, kind: "tracks", items: page.tracks.slice(0, MAX_MOOD_TRACKS), genreId: picked[i]!.id });
   }
   return sections;
 }
@@ -723,12 +804,16 @@ const homeFeed = cached(15 * MINUTE, async (lang): Promise<HomeFeed> => {
     const title = text(shelf?.header?.title ?? shelf?.title);
     const items = itemsOf(shelf);
     if (!title || !items.length) continue;
+    const more = moreOf(shelf);
     if (items[0]?.item_type === "song") {
       const tracks = uniqueTracks(items.map((i: any) => toTrack(i, "song"))).slice(0, MAX_HOME_TRACKS);
-      if (tracks.length) sections.push({ title, kind: "tracks", items: tracks });
+      if (tracks.length) sections.push({ title, kind: "tracks", items: tracks, ...(more ? { more } : {}) });
     } else if (items[0]?.item_type === "playlist") {
       const cards = items.map(playlistCard).filter((c: PlaylistCard | null): c is PlaylistCard => !!c);
-      if (cards.length) sections.push({ title, kind: "playlists", items: cards });
+      if (cards.length) sections.push({ title, kind: "playlists", items: cards, ...(more ? { more } : {}) });
+    } else if (items[0]?.item_type === "album") {
+      const cards = items.map(albumCard).filter((c: AlbumCard | null): c is AlbumCard => !!c);
+      if (cards.length) sections.push({ title, kind: "albums", items: cards, ...(more ? { more } : {}) });
     }
   }
 
@@ -737,7 +822,14 @@ const homeFeed = cached(15 * MINUTE, async (lang): Promise<HomeFeed> => {
       .map(albumCard)
       .filter((c: AlbumCard | null): c is AlbumCard => !!c)
       .slice(0, MAX_NEW_RELEASES);
-    if (cards.length) sections.push({ title: tr(l, msg("newReleasesTitle")), kind: "albums", items: cards });
+    // Its own page holds them all: "See all" reads it again, past the first ones.
+    if (cards.length)
+      sections.push({
+        title: tr(l, msg("newReleasesTitle")),
+        kind: "albums",
+        items: cards,
+        more: { browseId: "FEmusic_new_releases_albums" },
+      });
   }
 
   sections.push(...moodShelves);
@@ -751,12 +843,14 @@ const homeFeed = cached(15 * MINUTE, async (lang): Promise<HomeFeed> => {
     if (charts.artists) {
       const base = text(charts.artists.header?.title ?? charts.artists.title);
       const cards = itemsOf(charts.artists).map(chartArtist).filter((c: ArtistCard | null): c is ArtistCard => !!c);
-      if (base && cards.length) sections.push({ title: `${base} · ${region}`, kind: "artists", items: cards });
+      const more = moreOf(charts.artists);
+      if (base && cards.length) sections.push({ title: `${base} · ${region}`, kind: "artists", items: cards, ...(more ? { more } : {}) });
     }
     if (charts.videos) {
       const base = text(charts.videos.header?.title ?? charts.videos.title);
       const cards = itemsOf(charts.videos).map(playlistCard).filter((c: PlaylistCard | null): c is PlaylistCard => !!c);
-      if (base && cards.length) sections.push({ title: `${base} · ${region}`, kind: "playlists", items: cards });
+      const more = moreOf(charts.videos);
+      if (base && cards.length) sections.push({ title: `${base} · ${region}`, kind: "playlists", items: cards, ...(more ? { more } : {}) });
     }
   }
   return { sections };

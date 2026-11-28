@@ -131,6 +131,11 @@ export interface Library {
   ytPlaylists: SavedYtPlaylist[];
   /** Only in backups: the server sends the play log on its own (api.plays). */
   plays?: PlayEntry[];
+  /**
+   * Only in backups (from this version on): the plays with their time, [track id, when (ms), how many, restored]
+   * (restored, 1: plays with no time of their own, dated at the last of them).
+   */
+  log?: [string, number, number, 0 | 1][];
 }
 
 export interface Genre {
@@ -220,12 +225,22 @@ export interface GenreRadio {
   tracks: Track[];
 }
 
-/** A Discover shelf on Home (Ernani1234/musike#54): YouTube Music's picks, or this person's Weekly Mix. */
-export type HomeSection =
-  | { title: string; kind: "tracks"; items: Track[] }
-  | { title: string; kind: "albums"; items: AlbumCard[] }
-  | { title: string; kind: "playlists"; items: PlaylistCard[] }
-  | { title: string; kind: "artists"; items: ArtistCard[] };
+/** A shelf's "See all" on YouTube Music: the page it opens. A VL... browseId is a playlist. */
+export interface MoreLink {
+  browseId: string;
+  params?: string;
+}
+
+/**
+ * A Discover shelf on Home (Ernani1234/musike#54): YouTube Music's picks, or this person's Weekly Mix. `more`: its
+ * page on YouTube Music, with everything in it ("See all"); `genreId`: a mood's own page.
+ */
+export type HomeSection = { title: string; more?: MoreLink; genreId?: string } & (
+  | { kind: "tracks"; items: Track[] }
+  | { kind: "albums"; items: AlbumCard[] }
+  | { kind: "playlists"; items: PlaylistCard[] }
+  | { kind: "artists"; items: ArtistCard[] }
+);
 
 export interface HomeFeed {
   sections: HomeSection[];

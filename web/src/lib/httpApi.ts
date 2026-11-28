@@ -17,7 +17,7 @@ import {
   type TopRange,
   type UserInfo,
 } from "./apiTypes";
-import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, PlayEntry, Playlist, PlaylistCard, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
+import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, MoreLink, PlayEntry, Playlist, PlaylistCard, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
 
 /**
  * The Musike server over HTTP, as a backend for the app: the web and desktop apps talk to the server they were
@@ -107,6 +107,8 @@ export function httpBackend(opts: HttpBackendOptions) {
     matchGenre: (given: { id?: string; tag?: string }) =>
       request<AnyGenre>(`/api/genres/match?${given.id ? `id=${encodeURIComponent(given.id)}` : `tag=${encodeURIComponent(given.tag ?? "")}`}`),
     home: (signal?: AbortSignal) => request<HomeFeed>("/api/home", { signal }),
+    discoverMore: (link: MoreLink, signal?: AbortSignal) =>
+      request<HomeSection>(`/api/discover/more?${new URLSearchParams({ browseId: link.browseId, ...(link.params ? { params: link.params } : {}) })}`, { signal }),
     weeklyMix: (signal?: AbortSignal) => request<{ mix: HomeSection | null }>("/api/weekly-mix", { signal }).then((r) => r.mix),
     genre: (id: string, signal?: AbortSignal) => request<GenrePage>(`/api/genres/${encodeURIComponent(id)}`, { signal }),
     genreArtists: (id: string, offset: number) =>

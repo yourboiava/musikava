@@ -24,6 +24,8 @@ import {
   genreArtists,
   genres,
   home,
+  isMoreLink,
+  moreSection,
   moods,
   weeklyMix,
   searchAlbums,
@@ -270,8 +272,11 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   app.get("/api/health", async () => ({ ok: true }));
 
+  // `lang`: MUSIKE_LANG, for the phone connecting (the web app served here reads it from the page).
   app.get("/api/auth/status", async (req) =>
-    users ? { enabled: true, setup: users.needsSetup(), user: req.user } : { enabled: false, setup: false, user: null },
+    users
+      ? { enabled: true, setup: users.needsSetup(), user: req.user, lang: config.appLang }
+      : { enabled: false, setup: false, user: null, lang: config.appLang },
   );
 
   /** First visit: the admin chooses a username and a password. Works once, while nobody has a password. */
@@ -459,6 +464,13 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   // Discover (Home): the catalog's picks (the same for everyone) and the moods, as in YouTube Music.
   app.get("/api/home", (req) => home(langOf(req)));
+  /** A Discover shelf's "See all": its YouTube Music page in full (`browseId` and `params` from the shelf's `more`). */
+  app.get("/api/discover/more", async (req) => {
+    const q = req.query as { browseId?: string; params?: string };
+    const link = { browseId: q.browseId, ...(q.params ? { params: q.params } : {}) };
+    if (!isMoreLink(link)) throw new HttpError(400, msg("invalidMoreLink"));
+    return moreSection(link, langOf(req));
+  });
   app.get("/api/moods", async (req) => ({ moods: await moods(langOf(req)) }));
 
   /** This person's Weekly Mix (null with an empty library): from their own favorites, history and recent plays. */
@@ -859,9 +871,24 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   if (existsSync(config.webDist)) {
     // Wildcard mode resolves files per request, so rebuilding the web app never needs a server restart.
-    await app.register(fastifyStatic, { root: config.webDist });
+    // index.html goes through page() below, never as a plain file.
+    await app.register(fastifyStatic, { root: config.webDist, index: false });
+    // The page, with MUSIKE_LANG in it: the app's language on devices that haven't picked one. Read again when the
+    // web app is rebuilt.
+    let shell: { mtime: number; html: string } | null = null;
+    const page = async (_req: unknown, reply: FastifyReply) => {
+      const file = path.join(config.webDist, "index.html");
+      const mtime = (await fs.promises.stat(file)).mtimeMs;
+      if (shell?.mtime !== mtime) {
+        const html = await fs.promises.readFile(file, "utf8");
+        shell = { mtime, html: html.replace("<head>", `<head>\n    <meta name="musike-lang" content="${config.appLang}" />`) };
+      }
+      return reply.header("cache-control", "no-cache").type("text/html; charset=utf-8").send(shell.html);
+    };
+    app.get("/", page);
+    app.get("/index.html", page);
     app.setNotFoundHandler((req, reply) => {
-      if (req.method === "GET" && !req.url.startsWith("/api/")) return reply.sendFile("index.html");
+      if (req.method === "GET" && !req.url.startsWith("/api/")) return page(req, reply);
       reply.code(404).send({ error: tr(langOf(req), msg("routeNotFound")) });
     });
   }

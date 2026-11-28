@@ -1,12 +1,15 @@
 import { PauseIcon, PlayIcon, PlusIcon, ShuffleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { AlbumGrid } from "../components/AlbumTiles";
 import { ArtistGrid } from "../components/ArtistTiles";
+import { PlaylistGrid } from "../components/PlaylistTiles";
 import { IconButton, PlayDisc } from "../components/IconButton";
 import { BackButton, PageHeader } from "../components/Page";
 import { SelectableTrackList } from "../components/Selection";
-import { useT } from "../i18n";
+import { useRemote } from "../hooks/useRemote";
+import { useI18n, useT } from "../i18n";
+import { api } from "../lib/api";
 import { shuffled } from "../lib/format";
 import { paths } from "../lib/routes";
 import type { HomeSection } from "../lib/types";
@@ -14,14 +17,25 @@ import { usePlayer } from "../player/player";
 import { useLibrary } from "../stores/library";
 
 /**
- * A Discover shelf from Home in full (a chart, the Weekly Mix, a mood). From Ernani1234/musike#54: the items come
- * with the link (route state), already in memory, so nothing is fetched again; reloaded, it goes back to Home.
+ * A Discover shelf from Home in full (a chart, the Weekly Mix, a mood, new releases). From Ernani1234/musike#54: the
+ * items come with the link (route state), shown at once; a shelf with a page on YouTube Music (`more`) is then read
+ * there in full, past the first ones. Reloaded, it goes back to Home.
  */
 export default function SectionDetail() {
   const location = useLocation();
   const navigate = useNavigate();
   const t = useT();
-  const section = (location.state as { section?: HomeSection } | null)?.section;
+  const lang = useI18n((s) => s.lang);
+  const given = (location.state as { section?: HomeSection } | null)?.section;
+  const more = given?.more;
+  const full = useRemote<HomeSection | null>(more ? `discover-more:${lang}:${more.browseId}~${more.params ?? ""}` : "discover-more:none", (signal) =>
+    more ? api.discoverMore(more, signal) : Promise.resolve(null),
+  );
+  // The page's own list once it's there, if it holds more of the same; else the shelf as it came.
+  const section =
+    given && full.status === "ok" && full.data && full.data.kind === given.kind && full.data.items.length > given.items.length
+      ? ({ ...given, items: full.data.items } as HomeSection)
+      : given;
   const playList = usePlayer((s) => s.playList);
   const toggle = usePlayer((s) => s.toggle);
   const queue = usePlayer((s) => s.queue);
@@ -64,7 +78,27 @@ export default function SectionDetail() {
         </div>
       )}
 
+      {(more || section.genreId) && (
+        <div className="flex flex-wrap items-center gap-3 px-4 pb-3 text-sm text-fg-2 md:px-6">
+          {more && full.status === "loading" && <span>{t.home.loadingAll}</span>}
+          {more && full.status === "error" && (
+            <span>
+              {full.message}{" "}
+              <button type="button" onClick={full.retry} className="font-medium text-fg underline-offset-2 hover:underline">
+                {t.common.retry}
+              </button>
+            </span>
+          )}
+          {section.genreId && (
+            <Link to={paths.genre(section.genreId)} state={{ name: section.title }} className="font-medium text-fg underline-offset-2 hover:underline">
+              {t.home.openMood(section.title)}
+            </Link>
+          )}
+        </div>
+      )}
+
       {section.kind === "tracks" && <SelectableTrackList tracks={section.items} numbered />}
+      {section.kind === "playlists" && <PlaylistGrid playlists={section.items} />}
       {section.kind === "albums" && <AlbumGrid albums={section.items} />}
       {section.kind === "artists" && <ArtistGrid artists={section.items} />}
     </div>

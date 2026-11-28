@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { paths } from "../lib/routes";
 import type { PlaylistCard } from "../lib/types";
@@ -38,9 +39,9 @@ export function PlaylistGrid({ playlists, dense = false }: { playlists: Playlist
 }
 
 /** A titled, horizontally scrolling row of playlists (Home's curated shelves and video charts). */
-export function PlaylistRow({ title, playlists }: { title: string; playlists: PlaylistCard[] }) {
+export function PlaylistRow({ title, playlists, action }: { title: string; playlists: PlaylistCard[]; action?: ReactNode }) {
   return (
-    <ScrollRow title={title}>
+    <ScrollRow title={title} action={action}>
       {playlists.map((p) => (
         <li key={p.id} className="w-36 shrink-0 snap-start md:w-44">
           <PlaylistTile playlist={p} />

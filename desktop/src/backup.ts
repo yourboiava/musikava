@@ -7,6 +7,11 @@ const BACKUPS_KEPT = 5;
  * First launch of a new version: keep a dated copy of the library from before the update,
  * so nothing the user saved can be lost to one. Returns the backup's path, if one was made.
  * Never throws: a failed backup must not keep the app from opening (it retries on the next launch).
+ *
+ * The library is musike.db (with its -wal file, when the app last stopped without folding it in: copied with it,
+ * so the copy opens with everything) or, before the move to SQLite, library.json. Both when both are there (the
+ * update that moves library.json into musike.db). Restoring: Musike closed, the copy back as data/musike.db (its
+ * -wal as data/musike.db-wal), or as data/library.json.
  */
 export function backupLibraryOnUpdate(userData: string, version: string, now = new Date()): string | null {
   const versionFile = path.join(userData, "version.json");
@@ -20,24 +25,39 @@ export function backupLibraryOnUpdate(userData: string, version: string, now = n
 
   try {
     let made: string | null = null;
-    const library = path.join(userData, "data", "library.json");
-    if (existsSync(library)) {
-      const dir = path.join(userData, "backups");
+    const data = path.join(userData, "data");
+    const dir = path.join(userData, "backups");
+    // Sortable by name: library-2026-10-15_14-05-00-before-1.2.0.db
+    const stamp = now.toISOString().slice(0, 19).replace("T", "_").replaceAll(":", "-");
+    const base = path.join(dir, `library-${stamp}-before-${version}`);
+    const copy = (from: string, to: string) => {
       mkdirSync(dir, { recursive: true });
-      // Sortable by name: library-2026-10-15_14-05-00-before-1.2.0.json
-      const stamp = now.toISOString().slice(0, 19).replace("T", "_").replaceAll(":", "-");
-      made = path.join(dir, `library-${stamp}-before-${version}.json`);
-      copyFileSync(library, made);
-      const dated = readdirSync(dir)
-        .filter((f) => /^library-\d{4}-\d\d-\d\d_/.test(f))
-        .sort()
-        .reverse();
-      for (const old of dated.slice(BACKUPS_KEPT)) rmSync(path.join(dir, old), { force: true });
+      copyFileSync(from, to);
+      return to;
+    };
+    const db = path.join(data, "musike.db");
+    if (existsSync(db)) {
+      made = copy(db, `${base}.db`);
+      if (existsSync(`${db}-wal`)) copy(`${db}-wal`, `${base}.db-wal`);
+    }
+    const json = path.join(data, "library.json");
+    if (existsSync(json)) {
+      const copied = copy(json, `${base}.json`);
+      made ??= copied;
+    }
+    if (made) {
+      // The newest BACKUPS_KEPT copies, each with its -wal if it has one.
+      const stamps = [...new Set(readdirSync(dir).flatMap((f) => /^(library-\d{4}-\d\d-\d\d_[^.]+)\./.exec(f)?.[1] ?? []))].sort().reverse();
+      const old = new Set(stamps.slice(BACKUPS_KEPT));
+      for (const f of readdirSync(dir)) {
+        const s = /^(library-\d{4}-\d\d-\d\d_[^.]+)\./.exec(f)?.[1];
+        if (s && old.has(s)) rmSync(path.join(dir, f), { force: true });
+      }
     }
     writeFileSync(versionFile, JSON.stringify({ version }));
     return made;
   } catch (err) {
-    console.error("Backup da biblioteca falhou:", err);
+    console.error("Library backup failed:", err);
     return null;
   }
 }

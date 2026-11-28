@@ -1,9 +1,10 @@
 import { DatabaseIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { AlbumGrid } from "../components/AlbumTiles";
-import { ArtistGrid } from "../components/ArtistTiles";
-import { PlaylistGrid } from "../components/PlaylistTiles";
+import { AlbumTile } from "../components/AlbumTiles";
+import { Artwork } from "../components/Artwork";
+import { PlaylistTile } from "../components/PlaylistTiles";
+import { ScrollRow, SeeAll } from "../components/ScrollRow";
 import { Cover, type CoverKind } from "../components/Cover";
 import { NamePlaylistDialog } from "../components/Dialogs";
 import { PageHeader } from "../components/Page";
@@ -36,12 +37,16 @@ function Entry({ to, name, kind, tracks, sub }: { to: string; name: string; kind
   );
 }
 
+/** How many of each a row of the Library shows; "See all" has the rest. */
+const ROW_MAX = 20;
+
 export default function Library() {
   const { favorites, playlists, history, artists, albums, ytPlaylists, createPlaylist } = useLibrary();
   const [creating, setCreating] = useState(false);
   const setSettingsOpen = useUi((s) => s.setSettingsOpen);
   const navigate = useNavigate();
   const t = useT();
+  const own = playlists.filter((p) => !p.radio);
 
   return (
     <div className="pb-8">
@@ -73,43 +78,58 @@ export default function Library() {
           .map((p) => (
             <Entry key={p.id} to={paths.playlist(p.id)} name={p.name} kind="playlist" tracks={p.tracks} sub={t.radio.badge} />
           ))}
-        {playlists.filter((p) => !p.radio).map((p) => (
-          <Entry
-            key={p.id}
-            to={paths.playlist(p.id)}
-            name={p.name}
-            kind="playlist"
-            tracks={p.tracks}
-            sub={t.library.playlistSub(p.tracks.length)}
-          />
-        ))}
       </ul>
 
-      {playlists.length === 0 && (
-        <p className="px-4 pt-6 text-sm text-fg-2 md:px-6">
-          {t.library.noPlaylists}
-        </p>
+      {/* Each a row of the first ones, and "See all" for the rest (a filter by name there). */}
+      {own.length > 0 && (
+        <ScrollRow title={t.library.yourPlaylists} action={<SeeAll to={paths.libraryAll("playlists")} />}>
+          {own.slice(0, ROW_MAX).map((p) => (
+            <li key={p.id} className="w-32 shrink-0 snap-start md:w-40">
+              <Link to={paths.playlist(p.id)} className="group flex flex-col gap-2">
+                <Cover kind="playlist" tracks={p.tracks} iconSize={26} className="aspect-square w-full rounded-[14px]" />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{p.name}</span>
+                  <span className="block truncate text-xs text-fg-2">{t.common.tracks(p.tracks.length)}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ScrollRow>
       )}
 
+      {own.length === 0 && <p className="px-4 pt-6 text-sm text-fg-2 md:px-6">{t.library.noPlaylists}</p>}
+
       {artists.length > 0 && (
-        <section className="flex flex-col gap-3 pt-8">
-          <h2 className="px-4 text-xl font-semibold tracking-tight md:px-6">{t.library.artists}</h2>
-          <ArtistGrid dense artists={artists.map((a) => ({ id: a.id, name: a.name, info: "", thumb: a.thumb, art: a.art }))} />
-        </section>
+        <ScrollRow title={t.library.artists} action={<SeeAll to={paths.libraryAll("artists")} />}>
+          {artists.slice(0, ROW_MAX).map((a) => (
+            <li key={a.id} className="w-28 shrink-0 snap-start md:w-36">
+              <Link to={paths.artist(a.id)} state={{ name: a.name, art: a.art }} className="group flex flex-col items-center gap-2 text-center">
+                <Artwork src={a.art} fallback={a.thumb} className="aspect-square w-full rounded-full" />
+                <span className="block w-full truncate text-sm font-semibold">{a.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ScrollRow>
       )}
 
       {albums.length > 0 && (
-        <section className="flex flex-col gap-3 pt-8">
-          <h2 className="px-4 text-xl font-semibold tracking-tight md:px-6">{t.library.albums}</h2>
-          <AlbumGrid dense albums={albums.map((a) => ({ id: a.id, title: a.title, artist: a.artist, year: a.year, thumb: a.thumb, art: a.art }))} />
-        </section>
+        <ScrollRow title={t.library.albums} action={<SeeAll to={paths.libraryAll("albums")} />}>
+          {albums.slice(0, ROW_MAX).map((a) => (
+            <li key={a.id} className="w-32 shrink-0 snap-start md:w-40">
+              <AlbumTile album={{ id: a.id, title: a.title, artist: a.artist, year: a.year, thumb: a.thumb, art: a.art }} />
+            </li>
+          ))}
+        </ScrollRow>
       )}
 
       {ytPlaylists.length > 0 && (
-        <section className="flex flex-col gap-3 pt-8">
-          <h2 className="px-4 text-xl font-semibold tracking-tight md:px-6">{t.library.savedPlaylists}</h2>
-          <PlaylistGrid dense playlists={ytPlaylists.map((p) => ({ id: p.id, title: p.title, info: p.author, thumb: p.thumb, art: p.art }))} />
-        </section>
+        <ScrollRow title={t.library.savedPlaylists} action={<SeeAll to={paths.libraryAll("saved")} />}>
+          {ytPlaylists.slice(0, ROW_MAX).map((p) => (
+            <li key={p.id} className="w-32 shrink-0 snap-start md:w-40">
+              <PlaylistTile playlist={{ id: p.id, title: p.title, info: p.author, thumb: p.thumb, art: p.art }} />
+            </li>
+          ))}
+        </ScrollRow>
       )}
 
       <NamePlaylistDialog

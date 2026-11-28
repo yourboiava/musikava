@@ -521,12 +521,22 @@ export function sqliteLibraries(db: Db): { forUser(userId: number): LibraryStore
             lib.playlists.forEach((p, i) => insertPlaylist(uid, p, i));
 
             // Play counts: the higher count and the later play win, so importing the same backup twice changes
-            // nothing. A backup only has totals: what it has beyond ours comes in as one row, dated at its last play.
+            // nothing. A backup's play log (from this version on) comes in first, each row once with its own time
+            // (the undated ones as restored); what its totals have beyond ours then comes in as one row, dated at
+            // its last play.
             if (mode === "replace") playsClear(uid);
+            const fresh = new Set(incoming.plays.filter((p) => !Number(playsOf(uid, p.track.id)!.rows)).map((p) => p.track.id));
+            result.playsAdded = fresh.size;
+            const byId = new Map(incoming.plays.map((p) => [p.track.id, p.track]));
+            for (const [id, at, n, restored] of incoming.log ?? []) {
+              const track = byId.get(id);
+              if (!track || playSeen(uid, id, at)) continue;
+              upsertTrack(track);
+              playInsert(uid, id, at, n, restored ? "import" : "app");
+            }
             // Backwards, so that plays at the same moment keep the backup's order (see RECENT).
             for (const p of [...incoming.plays].reverse()) {
               const have = playsOf(uid, p.track.id)!;
-              if (!Number(have.rows)) result.playsAdded++;
               upsertTrack(p.track);
               const extra = Math.max(0, p.count - Number(have.n));
               if (extra || p.lastPlayed > Number(have.last)) playInsert(uid, p.track.id, p.lastPlayed, extra, "import");

@@ -31,6 +31,13 @@ export interface Backup {
 export async function createBackup(): Promise<Backup> {
   const library = await api.library();
   const p = usePlayer.getState();
+  // The plays with their time, for statistics by day and week where the backup goes (the totals alone have none).
+  const log = await api.playLog(0, Date.now()).catch(() => null);
+  const dated = log?.dated
+    ? log.rows.flatMap(([i, at, n, restored]): [string, number, number, 0 | 1][] =>
+        log.tracks[i] ? [[log.tracks[i]!.id, at, n, restored ? 1 : 0]] : [],
+      )
+    : [];
   return {
     format: "musike-backup",
     version: 1,
@@ -44,6 +51,7 @@ export async function createBackup(): Promise<Backup> {
       albums: library.albums ?? [],
       ytPlaylists: library.ytPlaylists ?? [],
       plays: await api.plays().catch(() => []),
+      ...(dated.length ? { log: dated } : {}),
     },
     settings: {
       theme: useUi.getState().theme,

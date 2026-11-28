@@ -39,6 +39,7 @@ import SectionDetail from "./views/SectionDetail";
 import Tag from "./views/Tag";
 import Home from "./views/Home";
 import Library from "./views/Library";
+import LibraryAll from "./views/LibraryAll";
 import Profile from "./views/Profile";
 import Stats from "./views/Stats";
 import Search from "./views/Search";
@@ -210,6 +211,7 @@ export default function App() {
               <Route path="/search/tag/:tag" element={<Tag />} />
               <Route path={paths.lyrics} element={<LyricsPage />} />
               <Route path={paths.library} element={<Library />} />
+              <Route path="/library/:kind" element={<LibraryAll />} />
               <Route path={paths.profile} element={<Profile />} />
               <Route path={paths.stats} element={<Stats />} />
               <Route path={paths.favorites} element={<Collection kind="favorites" />} />

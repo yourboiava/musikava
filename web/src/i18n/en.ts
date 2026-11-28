@@ -68,6 +68,11 @@ export const en = {
   },
 
   genres: {
+    radioPlaylistName: (from: string, to: string | null) => (to ? `Radio from ${from} to ${to}` : `${from} radio`),
+    steerPlaylistName: (title: string, genre: string) => `Radio from ${title}, towards ${genre}`,
+    findAny: "Find a genre or a mood (any genre: Enter)",
+    findListed: "Find a genre or a mood",
+    openTyped: (name: string) => `Open the genre "${name}"`,
     settingsTitle: "Genres",
     settingsBody:
       "The genres in your statistics, the genre pages and the radio towards a genre come from Last.fm. They need a free API key: make one with a Last.fm account, paste it here. It stays on this device.",
@@ -124,7 +129,6 @@ export const en = {
     albums: "Albums",
     nothing: "Nothing found on YouTube Music for this genre.",
     panelTitle: "Genres (Last.fm)",
-    anyGenre: "Any genre...",
     statsTitle: "Genres",
     stillLooking: (n: number) => `Still looking up the genres of ${count(n, "artist", "artists")}...`,
     lookupFailed: "Last.fm didn't answer: some genres are missing.",
@@ -132,6 +136,8 @@ export const en = {
   },
 
   home: {
+    loadingAll: "Loading all of it...",
+    openMood: (name: string) => `Open ${name}: its playlists`,
     discover: "Discover",
     forYou: "Made for you",
     saveAsPlaylist: "Save as playlist",
@@ -142,6 +148,9 @@ export const en = {
   },
 
   library: {
+    yourPlaylists: "Your playlists",
+    filter: "Filter by name",
+    noMatch: "Nothing with this name.",
     backup: "Library backup (export or import)",
     newShort: "New",
     create: "Create",

@@ -63,6 +63,11 @@ export const it: Messages = {
   },
 
   genres: {
+    radioPlaylistName: (from, to) => (to ? `Radio da ${from} a ${to}` : `Radio ${from}`),
+    steerPlaylistName: (title, genre) => `Radio da ${title}, verso ${genre}`,
+    findAny: "Cerca un genere o un mood (qualsiasi genere: Invio)",
+    findListed: "Cerca un genere o un mood",
+    openTyped: (name) => `Apri il genere "${name}"`,
     settingsTitle: "Generi",
     settingsBody:
       "I generi nelle statistiche, le pagine dei generi e la radio verso un genere vengono da Last.fm. Serve una chiave API gratuita: creala con un account Last.fm e incollala qui. Resta su questo dispositivo.",
@@ -118,7 +123,6 @@ export const it: Messages = {
     albums: "Album",
     nothing: "Niente su YouTube Music per questo genere.",
     panelTitle: "Generi (Last.fm)",
-    anyGenre: "Un genere qualsiasi...",
     statsTitle: "Generi",
     stillLooking: (n) => `Sto ancora cercando i generi di ${count(n, "artista", "artisti")}...`,
     lookupFailed: "Last.fm non ha risposto: mancano alcuni generi.",
@@ -126,6 +130,8 @@ export const it: Messages = {
   },
 
   home: {
+    loadingAll: "Carico tutto...",
+    openMood: (name) => `Apri ${name}: le sue playlist`,
     discover: "Scopri",
     forYou: "Per te",
     saveAsPlaylist: "Salva come playlist",
@@ -136,6 +142,9 @@ export const it: Messages = {
   },
 
   library: {
+    yourPlaylists: "Le tue playlist",
+    filter: "Filtra per nome",
+    noMatch: "Niente con questo nome.",
     backup: "Backup della libreria (esporta o importa)",
     newShort: "Nuova",
     create: "Crea",

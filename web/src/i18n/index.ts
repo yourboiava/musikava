@@ -19,18 +19,42 @@ export const LANGUAGES: { id: Lang; name: string }[] = [
 
 const MESSAGES: Record<Lang, Messages> = { en, "pt-BR": pt, it, vi: withEnglish(vi) };
 const KEY = "musike:lang";
+/** The server's MUSIKE_LANG, last seen: the language until the user picks one. */
+const DEFAULT_KEY = "musike:lang-default";
 
 export const isLang = (v: unknown): v is Lang => v === "en" || v === "pt-BR" || v === "it" || v === "vi";
 
-/** Musike speaks English until the user picks another language in Settings. */
-function readLang(): Lang {
+const chosen = (): Lang | null => {
   try {
     const saved = localStorage.getItem(KEY);
-    if (isLang(saved)) return saved;
+    return isLang(saved) ? saved : null;
+  } catch {
+    return null; // private mode
+  }
+};
+
+/**
+ * The language picked in Settings on this device; until then the server's (MUSIKE_LANG: in the page it serves, or
+ * last seen when connecting); English without either.
+ */
+function readLang(): Lang {
+  const fromPage = document.querySelector<HTMLMetaElement>('meta[name="musike-lang"]')?.content;
+  if (isLang(fromPage)) rememberDefault(fromPage);
+  let seen: string | null = null;
+  try {
+    seen = localStorage.getItem(DEFAULT_KEY);
   } catch {
     /* private mode */
   }
-  return "en";
+  return chosen() ?? (isLang(fromPage) ? fromPage : isLang(seen) ? seen : "en");
+}
+
+function rememberDefault(lang: Lang) {
+  try {
+    localStorage.setItem(DEFAULT_KEY, lang);
+  } catch {
+    /* private mode */
+  }
 }
 
 function apply(lang: Lang) {
@@ -61,6 +85,15 @@ export const useI18n = create<I18nState>((set) => ({
     set({ lang, t: MESSAGES[lang] });
   },
 }));
+
+/** The server says which language it speaks by default (MUSIKE_LANG): used on this device until one is picked. */
+export function serverLang(lang: unknown) {
+  if (!isLang(lang)) return;
+  rememberDefault(lang);
+  if (chosen() || useI18n.getState().lang === lang) return;
+  apply(lang);
+  useI18n.setState({ lang, t: MESSAGES[lang] });
+}
 
 /** The current language's messages; re-renders when the language changes. */
 export const useT = () => useI18n((s) => s.t);

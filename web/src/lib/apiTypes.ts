@@ -1,4 +1,4 @@
-import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, PlayEntry, Playlist, PlaylistCard, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
+import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, MoreLink, PlayEntry, Playlist, PlaylistCard, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
 
 /**
  * What the app needs from a backend. The web app and the desktop app talk to the Musike server over HTTP
@@ -24,6 +24,8 @@ export interface AuthStatus {
   /** No password set yet: the first visit creates the admin. */
   setup: boolean;
   user: AuthUser | null;
+  /** The server's default language (MUSIKE_LANG), for devices that haven't picked one. */
+  lang?: string;
 }
 
 export interface UserInfo extends AuthUser {
@@ -187,6 +189,8 @@ export interface MusikeApi {
   moods(): Promise<Genre[]>;
   /** Discover on Home: YouTube Music's picks, the same for everyone. */
   home(signal?: AbortSignal): Promise<HomeFeed>;
+  /** A Discover shelf's "See all": its YouTube Music page in full. */
+  discoverMore(link: MoreLink, signal?: AbortSignal): Promise<HomeSection>;
   /**
    * Genres from Last.fm: on when there's a key, the server's (MUSIKE_LASTFM_KEY) or, where the app is its own server
    * (the desktop app on this computer, the phone on its own), the one set in Settings (`own`).

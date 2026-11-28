@@ -13,6 +13,7 @@ import { cn } from "../lib/format";
 import { askGenreRadio, genreLabel, startGenreRadio, useLastfm } from "../lib/genres";
 import { paths } from "../lib/routes";
 import type { AlbumCard, AnyGenre, ArtistCard, GenreArtist, GenrePage, Track } from "../lib/types";
+import { replacingRadio } from "../lib/radio";
 
 type View = "artists" | "tracks" | "albums";
 
@@ -137,7 +138,7 @@ function GenreView({ ytId, tag, lang }: { ytId?: string; tag?: string; lang: Lan
             disabled={starting}
             onClick={async () => {
               setStarting(true);
-              await startGenreRadio(tagKey, null);
+              await replacingRadio(() => startGenreRadio(tagKey, null));
               setStarting(false);
             }}
             className="flex h-10 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-60"

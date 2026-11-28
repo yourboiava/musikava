@@ -1,0 +1,94 @@
+# The iPhone app, not signed, for this fork: on every push to the "local" or "community" branch that touches the app,
+# or by hand (Actions > iOS IPA > Run workflow). The .ipa is in the run's artifacts, and musike-ship release puts it
+# in the release when the build passes.
+#
+# Not signed on purpose (no Apple account needed here): whoever installs it signs it with their own Apple ID
+# (AltStore, Sideloadly and the like). Not tried on an iPhone by this fork: the run starts it in the iOS Simulator
+# and keeps a screenshot (artifact musike-ios-simulator-...), which shows it opens, not that everything works.
+name: iOS IPA
+
+on:
+  push:
+    branches: [local, community]
+    paths: ["web/**", "server/src/**", "mobile/**", "pnpm-lock.yaml", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The web app in phone mode, synced into the Xcode project, archived and zipped as an .ipa (mobile/scripts).
+      - run: pnpm --filter @musike/mobile ipa
+
+      # The same project for the Simulator: it must open and stay open, with something on screen.
+      - name: Simulator build
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Simulator run
+        run: |
+          app=$(find "$RUNNER_TEMP/sim/Build/Products" -maxdepth 2 -name 'App.app' -type d | head -1)
+          [ -n "$app" ] || { echo "::error::No App.app from the Simulator build"; exit 1; }
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          [ -n "$udid" ] && [ "$udid" != null ] || { echo "::error::No iPhone simulator on this runner"; exit 1; }
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$app"
+          xcrun simctl launch "$udid" "$bundle"
+          sleep 30
+          mkdir -p shots
+          xcrun simctl io "$udid" screenshot shots/home.png
+          # Still running after 30 seconds: it didn't crash on the way in.
+          if ! xcrun simctl spawn "$udid" launchctl list | grep -q "$bundle"; then
+            echo "::error::Musike isn't running in the Simulator any more (it closed or crashed)"
+            xcrun simctl spawn "$udid" log show --last 2m --predicate "process == 'App'" --style compact | tail -80 || true
+            exit 1
+          fi
+          # Something on the page, not one flat colour (a blank web view): the status bar left out, it has its own.
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          img = Image.open("shots/home.png").convert("RGB")
+          w, h = img.size
+          img = img.crop((0, int(h * 0.12), w, int(h * 0.9))).resize((200, 400))
+          colours = len(img.getcolors(200 * 400) or [])
+          print(f"colours on screen: {colours}")
+          if colours < 12:
+              raise SystemExit("::error::The screen is (almost) one colour: the app's page didn't show")
+          PY
+      - name: Summary
+        if: always()
+        run: |
+          ipa=$(ls release/*-iOS.ipa 2>/dev/null || true)
+          { echo "### iOS (not signed, not tried on an iPhone)"; [ -n "$ipa" ] && echo "- $(basename "$ipa")"; echo "- commit: ${GITHUB_SHA::7}"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: musike-ios-${{ github.ref_name }}-${{ github.run_number }}
+          path: release/*-iOS.ipa
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: musike-ios-simulator-${{ github.ref_name }}-${{ github.run_number }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -18,6 +18,7 @@ services:
       MUSIKE_DIRECT_AUDIO: "first"
       # Your country, for search results (the default is BR).
       MUSIKE_LOCATION: "IT"
+      MUSIKE_LANG: "it"
       # Genres from Last.fm (statistics, genre pages, radio towards a genre): a free API key, kept in .env.
       MUSIKE_LASTFM_KEY: ${MUSIKE_LASTFM_KEY:-}
       # yt-dlp gets YouTube's proof-of-origin tokens from the "pot" service below. Cookies, if you add them, go

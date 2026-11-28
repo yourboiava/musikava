@@ -1,5 +1,6 @@
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Link } from "react-router";
 import { useT } from "../i18n";
 import { cn } from "../lib/format";
 import { IconButton } from "./IconButton";
@@ -116,17 +117,30 @@ export function RowArrows({ row, className }: { row: RowScroll<HTMLElement>; cla
 }
 
 /** A titled row that scrolls sideways: albums, singles, videos, artists, playlists. */
-export function ScrollRow({ title, children }: { title: string; children: ReactNode }) {
+export function ScrollRow({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   const row = useRowScroll<HTMLUListElement>();
   return (
     <section className="flex flex-col gap-3 pt-6">
       <div className="flex items-center justify-between gap-4 px-4 md:px-6">
-        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-        <RowArrows row={row} />
+        <h2 className="min-w-0 truncate text-xl font-semibold tracking-tight">{title}</h2>
+        <div className="flex shrink-0 items-center gap-3">
+          <RowArrows row={row} />
+          {action}
+        </div>
       </div>
       <ul ref={row.ref} className={ROW_CLASS}>
         {children}
       </ul>
     </section>
+  );
+}
+
+/** "See all", next to a row's title: the page with everything the row has the first of. */
+export function SeeAll({ to, state }: { to: string; state?: unknown }) {
+  const t = useT();
+  return (
+    <Link to={to} state={state} className="text-sm font-medium whitespace-nowrap text-fg-2 hover:text-fg">
+      {t.home.seeAll}
+    </Link>
   );
 }

@@ -5,7 +5,7 @@ import { Artwork } from "../components/Artwork";
 import { LogoMark } from "../components/Brand";
 import { PageHeader, Section } from "../components/Page";
 import { PlaylistRow } from "../components/PlaylistTiles";
-import { ROW_CLASS, RowArrows, useRowScroll } from "../components/ScrollRow";
+import { ROW_CLASS, RowArrows, useRowScroll, SeeAll } from "../components/ScrollRow";
 import { TrackList, TrackListSkeleton } from "../components/TrackList";
 import { useRemote } from "../hooks/useRemote";
 import { useI18n, useT } from "../i18n";
@@ -103,6 +103,17 @@ function SectionTile({ section, mix = false }: { section: TileSection; mix?: boo
  * Discover (from Ernani1234/musike#54): this person's Weekly Mix, then YouTube Music's picks: charts, new albums,
  * moods as tiles in one row; curated playlists and video charts as rows of covers. Each source fails on its own.
  */
+/**
+ * A Discover row's "See all": a mood's own page, the YouTube Music playlist it is, or the shelf in full (its YouTube
+ * Music page read again, past the first ones). Not for a row that already holds all there is.
+ */
+function SectionSeeAll({ section }: { section: HomeSection }) {
+  if (section.genreId) return <SeeAll to={paths.genre(section.genreId)} state={{ name: section.title }} />;
+  if (section.more?.browseId.startsWith("VL")) return <SeeAll to={paths.ytPlaylist(section.more.browseId)} state={{ name: section.title }} />;
+  if (section.more || section.items.length > 8) return <SeeAll to={paths.section} state={{ section }} />;
+  return null;
+}
+
 function DiscoverSections() {
   const lang = useI18n((s) => s.lang);
   const t = useT();
@@ -154,7 +165,7 @@ function DiscoverSections() {
         </p>
       )}
       {rows.map((section, i) => (
-        <PlaylistRow key={`${section.title}:${i}`} title={section.title} playlists={section.items} />
+        <PlaylistRow key={`${section.title}:${i}`} title={section.title} playlists={section.items} action={<SectionSeeAll section={section} />} />
       ))}
     </>
   );

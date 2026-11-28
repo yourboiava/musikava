@@ -55,8 +55,13 @@ export const config = {
    * Searched before the system PATH, and where "Instalar" puts the tools when set.
    */
   binDir: process.env.MUSIKE_BIN_DIR || null,
+  /**
+   * MUSIKE_LANG: the app's language on devices that haven't picked one in Settings (en, it, pt-BR, vi), and
+   * YouTube Music's when a request doesn't say.
+   */
+  appLang: appLangOf(process.env.MUSIKE_LANG),
   /** YouTube Music language when a request doesn't say (the app always does). */
-  lang: process.env.MUSIKE_LANG ?? "en",
+  lang: youtubeHl(appLangOf(process.env.MUSIKE_LANG)),
   location: process.env.MUSIKE_LOCATION ?? "BR",
   /** Last.fm API key (free, last.fm/api/account/create): genres in the statistics, genre pages, radio between genres. */
   lastfmKey: (process.env.MUSIKE_LASTFM_KEY ?? "").trim(),
@@ -70,4 +75,14 @@ function trustProxy(v: string): boolean | string[] {
   const list = v.split(",").map((s) => s.trim()).filter(Boolean);
   if (!list.length) return false;
   return list.length === 1 && list[0] === "true" ? true : list;
+}
+
+/** "it", "IT", "it-IT", "it_IT.UTF-8" -> "it"; "pt", "pt-BR" -> "pt-BR"; unknown or unset -> "en". */
+export function appLangOf(v: string | undefined): "en" | "pt-BR" | "it" | "vi" {
+  const code = (v ?? "").trim().toLowerCase().split(/[-_.]/)[0];
+  return code === "it" ? "it" : code === "pt" ? "pt-BR" : code === "vi" ? "vi" : "en";
+}
+
+function youtubeHl(lang: "en" | "pt-BR" | "it" | "vi") {
+  return lang === "pt-BR" ? "pt" : lang;
 }

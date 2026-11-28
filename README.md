@@ -7,7 +7,7 @@
 **Your music, uninterrupted.**
 
 A personal music player for YouTube's catalog: any song or music video, as **audio** or **video**, with no ads, no account and no subscription.
-This fork runs as a **Windows** app, as an **Android** and **Android TV** app that needs no computer and plays in **Android Auto** and in **Docker**. For macOS, Linux and iPhone and NPM there are the [original Musike's builds](#option-2-macos-app).
+This fork runs as a **Windows** app, as an **Android** and **Android TV** app that needs no computer and plays in **Android Auto** and in **Docker**. It also builds an [iPhone app](#option-5-iphone-app), not signed and not tried on an iPhone. For macOS, Linux and NPM there are the [original Musike's builds](#option-2-macos-app).
 
 ![MIT license](https://img.shields.io/badge/license-MIT-c3ec52?style=flat-square&labelColor=121318)
 ![Windows](https://img.shields.io/badge/desktop-Windows-c3ec52?style=flat-square&labelColor=121318)
@@ -75,10 +75,11 @@ Musike started from the idea behind the old Discord music bots: a server that fe
 
 **Library**
 - Follow artists, save albums and YouTube playlists to your library; open a YouTube playlist from search, or by pasting or sharing its link, and save a copy as your own playlist
+- **The Library page:** Favorites, Recently played and the radio playlist on top, then your playlists, the artists you follow, the albums and the saved playlists, each a row of the first 20 that scrolls sideways, with **See all**: all of them, with a filter by name
 - **Put things in order:** drag up next in the queue (also the queue of a device you control from Devices: the move happens there), and the tracks of your playlists, made here or saved as a copy (the arrows beside Shuffle, or the playlist's menu > Change the order), by the handle at the start of a row; on a phone you can also hold a row for a moment and then move it
 - **Radio playlist:** starting a radio also makes a playlist of what it queued. Tick the tracks you like, regenerate the others from the radio of the kept ones, and save it with only the ticked tracks when it's right ([how](#radio-playlist))
 - **Import from Spotify:** your Spotify playlists and Liked Songs, exported with Exportify, become Musike playlists and Favorites, each song found on YouTube Music ([how](#importing-from-spotify)). From the [upstream pull request #50](https://github.com/Ernani1234/musike/pull/50), tried here first
-- **Discover on Home:** your **Weekly Mix** (40 new tracks every Monday, from the radio of what you played most in the last four weeks and of your favorites, nothing you already have; per account, and **Save as playlist** keeps one), then YouTube Music's own picks: quick picks, curated playlists, new albums, a few moods, and the top artists and video charts of the server's country (`MUSIKE_LOCATION`) and of the world. Heavy shelves are one tile that opens in full. Off in **Settings > Layout > Home**. From the [upstream pull request #54](https://github.com/Ernani1234/musike/pull/54), with the Weekly Mix per account
+- **Discover on Home:** your **Weekly Mix** (40 new tracks every Monday, from the radio of what you played most in the last four weeks and of your favorites, nothing you already have; per account, and **Save as playlist** keeps one), then YouTube Music's own picks: quick picks, curated playlists, new albums, a few moods, and the top artists and video charts of the server's country (`MUSIKE_LOCATION`) and of the world. Heavy shelves are one tile that opens in full; rows of playlists have **See all** when YouTube Music has more of them (or a mood's own page), and a shelf opened in full is read again from its YouTube Music page, past the first ones (new releases: all of them, not 30). The video charts are the few playlists YouTube Music has for a country (each up to 100 videos). Off in **Settings > Layout > Home**. From the [upstream pull request #54](https://github.com/Ernani1234/musike/pull/54), with the Weekly Mix per account
 - **Genres** from [Last.fm](#genres-lastfm), with a free API key (on the server, or in Settings in the desktop app and on the phone on their own): the genres you listen to in your statistics, a page for any genre (its most listened songs, artists and albums), a radio that moves from one genre to another, and the queue or the radio playlist steered towards a genre ("more jazz")
 - **Moods** next to the genres in Search (Relax, Workout, Focus...): they open the same way, with their artists and songs
 - Recent searches remember what you opened (song, video, artist, album, playlist), each removable
@@ -126,7 +127,7 @@ The Android and Windows apps work on their own, with no other computer. Connecte
 | **Who asks YouTube for the music** | The device, from its own connection | The server: the device only talks to it |
 | **Video** | Windows: yes, it has its own yt-dlp and FFmpeg. Android: no, audio with the artwork | Yes, from the server |
 | **Devices, remote control, changes showing up live** | No | Yes |
-| **Listening statistics** | Totals per track: no charts over time, by hour or by weekday, no streaks | Every play with its time: all the charts |
+| **Listening statistics** | Windows: every play with its time, all the charts. Android: every play with its time from this version on (the last 30,000; the older ones folded into totals), all the charts; plays from before it count in the totals only | Every play with its time: all the charts |
 | **When the server can't be reached** | Nothing changes | Android keeps playing and searching from its own copy of the library, audio only, and sends the changes when the server is back. Windows offers to try again, or to use this computer's own library, which is a separate one |
 | **YouTube's bot check** | Depends on the device's connection: mobile data, shared by many people, gets it more often | Depends on the server's connection: rarely from home, more often through a VPN (the [pot service](#docker-behind-a-vpn) helps) |
 | **Android Auto** | Yes | Yes |
@@ -152,7 +153,7 @@ Setting up `https://`:
 **Listen**
 - Paste a **YouTube link** (a video, a song or a Short) in the search box: it shows up on top, ready to play
 - Paste a **YouTube link** to play it right away
-- **Browse by genre:** the **Genres** button opens the moods and one list of genres: YouTube Music's (Rock, Pop, Hip-hop, Indie, Metal, Jazz…) and, with [Last.fm](#genres-lastfm), its most used ones too. See each genre's bands and artists (with "Load more") or all its songs in one list
+- **Browse by genre:** the **Genres** button opens one search on top, the genres (YouTube Music's: Rock, Pop, Hip-hop, Indie, Metal, Jazz…, and, with [Last.fm](#genres-lastfm), its most used ones too) and the moods under them. Typing narrows both lists; with Last.fm, Enter opens any genre by name, even one not listed. See each genre's bands and artists (with "Load more") or all its songs in one list
 - **Artists:** greatest hits, plus every album and single
 - **Albums:** open any album and play it in its original order, shuffle it, or save it as a playlist in one click
 - **Search a list:** type several songs separated by commas ("Bohemian Rhapsody, Hotel California, …"). Musike finds each one, picks the best match (you can swap it) and lets you play, favorite or send them all to a playlist
@@ -180,7 +181,7 @@ Setting up `https://`:
 - Responsive from 320 px phones to ultrawide monitors; lock screen, headphone and media key controls (Media Session); picks up the queue where you left off
 
 **Desktop app** (Windows in this fork; macOS and Linux from the original Musike)
-- Native window with its own title bar, no browser
+- Native window with its own title bar, no browser. The window's title is the track playing (or paused), so is the taskbar preview's
 - Windows installer with desktop and Start menu shortcuts; macOS app for Apple Silicon and Intel; Linux `.deb` and AppImage for x64 and arm64
 - Updating keeps your library (it's backed up automatically before each update)
 - Downloads and maintains the tools it needs (yt-dlp, Deno, FFmpeg)
@@ -189,7 +190,7 @@ Setting up `https://`:
 - **Standalone:** no computer, no server. The phone searches YouTube Music and plays the audio straight from YouTube
 - Same app as on the computer: search, genres, artists, albums, Search a list, playlists, favorites, themes and colors
 - Keeps playing with the screen off, with controls in the notification, on the lock screen and on headphones; pauses for calls and when headphones are unplugged
-- **iPhone:** the same app for iOS, sideloaded with your own Apple ID (original Musike only)
+- **iPhone:** the same app for iOS, sideloaded with your own Apple ID. This fork builds it too, [not signed and not tried on an iPhone](#option-5-iphone-app)
 - **Android TV:** the same app appears in the TV launcher and switches to a bigger interface you navigate with the remote. **Now Playing** fills the screen: the cover (or the video), the title and the controls on the left, the queue or the lyrics on the right, large enough to read from the sofa. Select the cover in the player bar to open it, Back closes it
 - On its own, audio only. The Android app of this fork, connected to a Musike server, plays video too
 
@@ -273,7 +274,7 @@ flowchart LR
 1. **Catalog:** the server queries YouTube Music with [youtubei.js](https://github.com/LuanRT/YouTube.js): search, suggestions, genres, artists, albums, radio and picking the official music video.
 2. **Playback:** yt-dlp resolves the stream URLs (AAC audio, MP4 video), running YouTube's player code with Deno. Those URLs are tied to the IP that resolved them, so the server **proxies** the bytes, forwarding the `Range` header so seeking is instant. Nothing is written to disk for audio.
 3. **HD video and videos without an SD version:** yt-dlp downloads and merges video + audio with FFmpeg, keeps it in a cache (least-recently-played first, 2 GB by default) and the server serves the file with Range support.
-4. **Library:** playlists, favorites, history, saved artists, albums and playlists, and the play log live in `musike.db`, a SQLite database (Node's built-in `node:sqlite`, so nothing to install). Each change is one transaction. The Windows and Android apps on their own keep a single `library.json` instead, written atomically, with totals per track rather than every play. A server upgraded from an earlier version moves its `library.json` into the database on the first start and keeps the file as `library.json.imported`.
+4. **Library:** playlists, favorites, history, saved artists, albums and playlists, and the play log live in `musike.db`, a SQLite database (Node's built-in `node:sqlite`, so nothing to install). Each change is one transaction. The Windows app on its own has its own `musike.db` too. The Android app on its own keeps a single `library.json` instead, written atomically: totals per track and, from this version on, the last 30,000 plays with their time (older ones fold into the totals). A server upgraded from an earlier version moves its `library.json` into the database on the first start and keeps the file as `library.json.imported`.
 5. **Web:** a single `<video>` element moves around the page (panel, full screen, mini player, cinema mode) without interrupting playback.
 
 **The apps on their own:** the Windows app runs this same server inside itself, with its own yt-dlp, Deno and FFmpeg, and shows it in its window. The Android app has no server process: it runs Musike's server code itself (catalog and library, from `server/src`) and asks YouTube for the audio stream from the phone, so the stream URL belongs to the phone's own connection and the player reads it directly, without a proxy. Which YouTube client it uses is read from [`mobile/streaming.json`](mobile/streaming.json), so it can be adjusted without releasing a new app. On its own the phone plays audio only.
@@ -288,7 +289,8 @@ This fork builds and uses the **Android** and **Windows** apps and the **Docker*
 
 - **Android:** `Musike-Setup-<version>-Android.apk`, always at `https://github.com/yourboiava/musike/releases/latest/download/Musike-Setup-1.5.1-Android.apk` while the version stays 1.5.1. Signed with this fork's key and installed as `app.musike.android.fork`, next to the original app, not over it. Updates install over the previous build of the fork. See [Option 4](#option-4-android-app), and [Android Auto](#android-auto) for the car.
 - **Windows:** `Musike-Setup-<version>-Windows.exe`. Same app ID as the original: it replaces it and keeps its library. See [Option 1](#option-1-windows-app).
-- **macOS, Linux and iPhone:** not built here. The original Musike's builds work, without this fork's changes.
+- **iPhone:** `Musike-Setup-<version>-iOS.ipa`, not signed and not tried on an iPhone: see [Option 5](#option-5-iphone-app).
+- **macOS and Linux:** not built here. The original Musike's builds work, without this fork's changes.
 - **Server:** the image `ghcr.io/yourboiava/musike:latest` (amd64 and arm64), with the compose file of [Option 6](#option-6-docker). Or built from source:
 
   ```bash
@@ -313,11 +315,11 @@ On first launch, a screen shows the official tools being downloaded: **yt-dlp** 
 | Folder | Contents |
 |---|---|
 | `bin` | Musike's own yt-dlp, Deno and FFmpeg (updatable in Settings) |
-| `data` | `library.json` with playlists, favorites and history |
+| `data` | `musike.db` (SQLite) with playlists, favorites, history and every play with its time. A `library.json` from an earlier version moves into it on the first start, kept as `library.json.imported` |
 | `cache` | HD videos already downloaded |
 | `backups` | copies of the library made at each update |
 
-**To update, just install the new version over the old one.** `%APPDATA%\Musike` is separate from the program folder, and neither updating nor uninstalling deletes it. To be safe, the installer also copies the library to `backups\library-before-install-<version>.json` before replacing the old version, and the app keeps another dated copy on the first launch of each version (the 5 most recent). To restore one, close Musike and copy it over `data\library.json`.
+**To update, just install the new version over the old one.** `%APPDATA%\Musike` is separate from the program folder, and neither updating nor uninstalling deletes it. To be safe, the installer also copies the library to `backups\library-before-install-<version>.json` before replacing the old version, and the app keeps another dated copy on the first launch of each version (the 5 most recent): `library-<date>-before-<version>.db`, with a `.db-wal` next to it when there was one (and `.json` from the versions before SQLite). To restore one, close Musike and copy it over `data\musike.db` (its `.db-wal` as `data\musike.db-wal`), or a `.json` over `data\library.json`. With this computer's own library, `data\backups` also gets a copy every day, as on a server.
 
 > The installer isn't code-signed yet. On first run Windows shows "Windows protected your PC": click **More info**, then **Run anyway**.
 
@@ -364,7 +366,11 @@ To build the APK yourself you need JDK 21 and the Android SDK (Android Studio in
 
 ### Option 5: iPhone app
 
-Not built by this fork. The [original Musike](https://github.com/Ernani1234/musike#option-5-iphone-app) has an iPhone app to sideload, without this fork's changes. To build this fork yourself on a Mac with Xcode (untested here): `pnpm install && pnpm --filter @musike/mobile ipa`. Or install it from Safari as an app, from your Musike server: see [Option 8](#option-8-from-the-browser-as-an-app).
+`Musike-Setup-<version>-iOS.ipa` in [this fork's releases](https://github.com/yourboiava/musike/releases/latest), when its build passed. **Not signed and not tried on an iPhone:** GitHub builds it on a Mac (Actions > **iOS IPA**) and only checks that it opens in the iOS Simulator (a screenshot is in the run's artifacts). It's the same app as the Android one, without what is Android's own (Android Auto, Android TV, the Android full screen).
+
+To install it, sign it with your own Apple ID: [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io). With a free Apple ID the signature lasts 7 days (AltStore renews it by itself when the computer running AltServer is on the same network), and at most 3 apps signed this way at once; with a paid developer account, a year.
+
+To build it yourself on a Mac with Xcode: `pnpm install && pnpm --filter @musike/mobile ipa`. Or install it from Safari as an app, from your Musike server: see [Option 8](#option-8-from-the-browser-as-an-app).
 
 ### Option 6: Docker
 
@@ -384,6 +390,7 @@ services:
       MUSIKE_AUTH: "on"            # accounts: open Musike right away and create the admin
       MUSIKE_DIRECT_AUDIO: "first" # audio straight from YouTube, about half a second to start
       MUSIKE_LOCATION: "IT"        # country for search results (the default is BR)
+      MUSIKE_LANG: "it"            # the app's language until a device picks one (the default is en)
       YTDLP_EXTRA_ARGS: "--extractor-args youtubepot-bgutilhttp:base_url=http://pot:4416"
     depends_on: [pot]
     restart: unless-stopped
@@ -469,7 +476,7 @@ Not built by this fork. The [original Musike](https://github.com/Ernani1234/musi
 
 ## Radio playlist
 
-**Start radio** (on a track, in Now Playing, or in a track's menu) queues tracks like the one you started from, and also makes a playlist of them: **Radio from** and the track's title. It's a playlist you shape before keeping it:
+**Start radio** (on a track, in Now Playing, or in a track's menu) queues tracks like the one you started from, and also makes a playlist of them: **Radio from** and the track's title. A [radio towards a genre](#genres-lastfm) makes one too (**Radio from Jazz to Rock**), and so does the queue steered towards a genre (**Radio from** the track playing, **towards Rock**), with what the queue then holds. It's a playlist you shape before keeping it:
 
 The card at the top of the playlist sums it up: tick what you like, **Regenerate** replaces the rest, **Save** keeps only the ticked tracks.
 
@@ -478,7 +485,7 @@ The card at the top of the playlist sums it up: tick what you like, **Regenerate
 3. **Regenerate:** the tracks not ticked give way to new ones. They come from the radios of the kept tracks first, then of the ones going out, then of the new ones found, a few radios at a time, until the playlist is as long as before. The kept tracks come first, and a track taken out once doesn't come back (its radio can still lead to others), so you can regenerate again and again. The queue playing isn't touched: play the playlist when you want to hear it.
 4. **Save:** the playlist keeps **only the ticked tracks**, in the order they're in, and the others are dropped. The button says how many (**Save 12 tracks**) and stays off until at least one track is ticked: to keep the whole radio, **Keep all** first. From then on it's a playlist like the others, renamed if you like, and it stays when another radio starts. The queue playing isn't touched.
 
-There is one radio playlist at a time. Starting another radio replaces it:
+There is one radio playlist at a time. Starting another radio (a radio towards a genre, steering the queue) replaces it:
 - as it was made, without asking;
 - changed (tracks ticked, regenerated, renamed, tracks added, taken out or moved), only after asking. **Delete it and start the radio** (in red) replaces it, **Save the N ticked tracks, then start the radio** keeps it as a playlist first, with only the ticked tracks (with none ticked this button is off: delete or cancel), **Cancel** leaves everything as it is. While asking, the track playing goes on.
 
@@ -488,7 +495,7 @@ It lives in your library like your playlists, so it works the same in the browse
 
 Until cloud sync exists, Musike exports everything to a file that **any instance** can read: web, desktop, Android, Docker, another computer.
 
-1. On the source, open **Settings > Your data > Export** (or the database icon in the Library). A `musike-backup-YYYY-MM-DD.musike.json` file is saved (on Android, the share sheet opens so you can save or send it).
+1. On the source, open **Settings > Your data > Export** (or the database icon in the Library). A `musike-backup-YYYY-MM-DD.musike.json` file is saved (on Android, the share sheet opens so you can save or send it). From this version on it also has every play with its time, so the statistics over time come back with it (and come with the library copied from the phone or the computer into a server account).
 2. On the destination, **Settings > Your data > Import** and pick the file.
 3. Check the preview (how many playlists, tracks, favorites) and choose:
    - **Merge with my library** (default): adds what's missing and never deletes. Playlists with the same name get the new tracks; importing twice duplicates nothing.
@@ -654,7 +661,7 @@ Server environment variables (all optional):
 | `MUSIKE_VIDEO_MAX_HEIGHT` | `1080` | The highest video quality offered (1440, 2160 for 4K). Higher qualities take long to download, fill the cache, and above 1080 come only as VP9 or AV1, which older devices decode slowly |
 | `MUSIKE_BACKUPS` | `7` | Daily copies of the library kept in `<data>/backups` (0: none). See [Backups](#backups) |
 | `MUSIKE_BIN_DIR` | | Private tools folder (the desktop app uses `%APPDATA%\Musike\bin`) |
-| `MUSIKE_LANG` | `en` | YouTube Music language when a request doesn't say (the app always sends the chosen language) |
+| `MUSIKE_LANG` | `en` | The app's language on devices that haven't picked one in Settings: `en`, `it`, `pt-BR`, `vi` (the browser, and the phone and desktop apps connected to this server). Also YouTube Music's language when a request doesn't say |
 | `MUSIKE_LOCATION` | `BR` | Country for YouTube Music results, as a two-letter code (`IT`, `US`) |
 | `MUSIKE_LASTFM_KEY` | | Last.fm API key: [genres](#genres-lastfm) in the statistics, genre pages, radio towards a genre |
 | `LOG_LEVEL` | `warn` | Server log detail: `info` or `debug` for more, `error` for less |
@@ -816,7 +823,7 @@ Many videos have no combined SD version; the server downloads and merges video a
 Musike only accepts music videos from the artist's own channel, so it never plays covers or wrong versions. The song keeps playing as audio.
 
 **iPhone**
-iOS limits background playback for PWAs; Audio mode works better than Video.
+iOS limits background playback for PWAs; Audio mode works better than Video. The fork's iPhone app ([Option 5](#option-5-iphone-app)) isn't tried on an iPhone: what doesn't work there can be told in an issue.
 
 ## Roadmap
 

@@ -20,8 +20,10 @@ export const androidFullscreen =
     ? (on: boolean, landscape: boolean) => Device.fullscreen({ on, landscape }).catch(() => {})
     : null;
 
-// How the app fits into Android itself: Android TV, the Back button and the system bars.
-if (Capacitor.isNativePlatform()) {
+// How the app fits into Android itself: Android TV, the Back button and the system bars. (The iPhone build has none
+// of Android's plugins; its status bar follows the theme the same way, below.)
+const android = Capacitor.getPlatform() === "android";
+if (android) {
   // One APK for phones and TVs: on a TV, switch to the remote-friendly 10-foot UI (web/src/tv).
   void Device.info()
     .then(({ tv }) => {
@@ -43,7 +45,9 @@ if (Capacitor.isNativePlatform()) {
     if (idx > 0) window.history.back();
     else void App.minimizeApp();
   });
+}
 
+if (Capacitor.isNativePlatform()) {
   // Status and navigation bar icons stay readable in both themes.
   const syncBars = () => {
     const light = document.documentElement.dataset.theme === "light";

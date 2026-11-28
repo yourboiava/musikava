@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
@@ -11,7 +12,9 @@ import {
   genreArtists,
   genres,
   home,
+  isMoreLink,
   moods,
+  moreSection,
   weeklyMix,
   searchAlbums,
   searchArtists,
@@ -156,6 +159,11 @@ function phoneApi(lib: library.LibraryStore): MusikeApi {
       return matchGenre(getLang(), { id: given.id ?? undefined, tag: given.tag ? tagOf(given.tag) : undefined });
     }),
   home: (signal) => call(() => home(getLang()), signal),
+  discoverMore: (link, signal) =>
+    call(async () => {
+      if (!isMoreLink(link)) throw fail(400, "invalidMoreLink");
+      return moreSection(link, getLang());
+    }, signal),
   weeklyMix: (signal) =>
     call(async () => {
       const [l, top] = await Promise.all([lib.getLibraryLite(), lib.topPlays(Date.now() - 28 * 24 * 3600_000, 30)]);
@@ -360,7 +368,8 @@ export async function explainStreamError(url: string, error?: MediaError | null)
 }
 
 /** Where the library and the music come from: this phone, or a Musike server (Settings > Server). */
-export const connection: Connection = makeConnection(saved, api, () => lib.getLibrary());
+// The phone's own library, with its plays' times, copied into an account (Settings > Server).
+export const connection: Connection = makeConnection(saved, api, () => library.exportLibrary(lib));
 
 /** A picture (the listening report) through Android's share sheet: written to the app's cache, then shared. */
 export async function shareImage(blob: Blob, name: string, title: string): Promise<"shared" | "saved" | "cancelled"> {
@@ -411,8 +420,11 @@ export const capabilities = {
   playLog: !!server,
 };
 
-/** Android Auto's lists and searches (native/car.ts), loaded only in the app. */
-export const startCar: (() => void) | null = () => void import("./car").then((m) => m.startCar());
+// The iPhone build runs this same code: Android's own plugins (Android Auto, the device's full screen) aren't there.
+const onAndroid = Capacitor.getPlatform() === "android";
+
+/** Android Auto's lists and searches (native/car.ts), loaded only in the Android app. */
+export const startCar: (() => void) | null = onAndroid ? () => void import("./car").then((m) => m.startCar()) : null;
 
 /**
  * YouTube links opened with Musike, or shared to it (MainActivity turns a share into the same link). The App plugin
@@ -424,13 +436,15 @@ export const openedLinks: ((open: (url: string) => void) => () => void) | null =
 };
 
 /** Settings > Android Auto: opening the app from the car, and the car's log. */
-export const car: CarSettings | null = {
-  info: () => Playback.carInfo(),
-  openBackgroundSettings: () => Playback.openBackgroundSettings(),
-  shareLog: async (text) => {
-    await Share.share({ title: "Musike Android Auto", text, dialogTitle: "Musike Android Auto" }).catch(() => {});
-  },
-};
+export const car: CarSettings | null = onAndroid
+  ? {
+      info: () => Playback.carInfo(),
+      openBackgroundSettings: () => Playback.openBackgroundSettings(),
+      shareLog: async (text) => {
+        await Share.share({ title: "Musike Android Auto", text, dialogTitle: "Musike Android Auto" }).catch(() => {});
+      },
+    }
+  : null;
 
 /** The cinema view's full screen: the app hides the system bars and turns the screen itself (native/android.ts). */
 export const appFullscreen: ((on: boolean, landscape: boolean) => Promise<void>) | null = androidFullscreen;

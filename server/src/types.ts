@@ -111,7 +111,18 @@ export interface Library {
   ytPlaylists: SavedYtPlaylist[];
   /** Play counts, most recently played first. Kept apart from the rest: GET /api/library leaves it out. */
   plays: PlayEntry[];
+  /**
+   * In backups from this version on: the plays with their time, oldest first. The totals in `plays` count them too;
+   * what the totals have beyond them has no date of its own.
+   */
+  log?: LoggedPlay[];
 }
+
+/**
+ * Plays with their time: [track id, when (ms), how many, restored]. Restored (1): plays from before the log or from a
+ * backup that had totals only, dated at the last of them.
+ */
+export type LoggedPlay = [string, number, number, 0 | 1];
 
 import { tr, type Text } from "./i18n.js";
 

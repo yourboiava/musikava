@@ -34,7 +34,8 @@ interface LibraryState extends Library {
   removeFavorites: (ids: string[]) => Promise<void>;
   removeManyFromPlaylist: (id: string, trackIds: string[]) => Promise<void>;
   /** The radio playlist for a radio just started, with the tracks it queued (see the player's startRadio). */
-  makeRadioPlaylist: (seed: Track, tracks: Track[]) => Promise<void>;
+  /** `name`: the default is "Radio from <seed>". */
+  makeRadioPlaylist: (seed: Track, tracks: Track[], name?: string) => Promise<void>;
   /** A track of the radio playlist kept, or no longer kept. */
   toggleKeep: (id: string, trackId: string) => Promise<void>;
   /** The radio playlist's kept tracks, all at once (all of them, or none). */
@@ -219,9 +220,9 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     }
   },
 
-  makeRadioPlaylist: async (seed, tracks) => {
+  makeRadioPlaylist: async (seed, tracks, name) => {
     try {
-      const p = await api.createRadioPlaylist(getT().radio.playlistName(seed.title), seed.id, tracks);
+      const p = await api.createRadioPlaylist(name ?? getT().radio.playlistName(seed.title), seed.id, tracks);
       // One at a time: the one there was went on the server too.
       set((s) => ({ playlists: [p, ...s.playlists.filter((x) => !x.radio && x.id !== p.id)] }));
     } catch {

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { api, authEvents, type AuthUser } from "../lib/api";
+import { serverLang } from "../i18n";
 
 /** What one browser remembers between users: cleared when someone else signs in, or on sign-out. */
 const PER_USER_KEYS = ["musike:player", "musike:recent-searches"];
@@ -63,6 +64,7 @@ export const useAuth = create<AuthState>((set, get) => {
     load: async () => {
       try {
         const s = await api.authStatus();
+        serverLang(s.lang);
         set({ status: "ready", enabled: s.enabled, setup: s.setup, user: s.user });
       } catch {
         // Server unreachable: open the app, which says so where it matters.

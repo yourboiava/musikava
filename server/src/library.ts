@@ -5,6 +5,7 @@ import {
   HttpError,
   VIDEO_ID,
   type Library,
+  type LoggedPlay,
   type PlayEntry,
   type Playlist,
   type RadioInfo,
@@ -36,6 +37,8 @@ export type PlayRow = [string, number, number, 0 | 1];
 
 /** At most this many rows of the play log at once (years of listening). */
 export const PLAY_LOG_LIMIT = 200_000;
+/** Plays kept one by one with their time in the JSON library (the phone), the oldest going first: years of it. */
+export const LOG_LIMIT = 30_000;
 
 /** Tracks put in the order of `ids`; the ones `ids` leaves out follow, in the order they had. */
 export function inOrder<T extends { id: string }>(tracks: T[], ids: string[]): T[] {
@@ -338,6 +341,35 @@ function cleanPlays(input: unknown): PlayEntry[] {
   return cleanList(input, sanitizePlay, MAX_IMPORT_PLAYS).map(({ id: _id, ...entry }) => entry);
 }
 
+/** A play log's rows read from a backup or a file: valid rows of tracks known (`known`), each once, oldest first. */
+function cleanLog(input: unknown, known: Set<string> | null): LoggedPlay[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const out: LoggedPlay[] = [];
+  for (const raw of input.slice(0, PLAY_LOG_LIMIT)) {
+    if (!Array.isArray(raw)) continue;
+    const [id, at, n, restored] = raw as unknown[];
+    if (typeof id !== "string" || !VIDEO_ID.test(id) || (known && !known.has(id))) continue;
+    if (typeof at !== "number" || !Number.isSafeInteger(at) || at <= 0) continue;
+    const key = `${id}|${at}|${restored ? 1 : 0}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const count = typeof n === "number" && Number.isSafeInteger(n) && n >= 1 ? Math.min(n, 1e6) : 1;
+    out.push([id, at, count, restored ? 1 : 0]);
+  }
+  return out.sort((a, b) => a[1] - b[1]);
+}
+
+/**
+ * A library to save or copy elsewhere (a backup, the phone's or this computer's library into a server account): the
+ * lists, the play totals and, where the store has them, the plays with their time.
+ */
+export async function exportLibrary(store: LibraryStore): Promise<Library> {
+  const [lite, plays, log] = await Promise.all([store.getLibraryLite(), store.allPlays(), store.playLog(0, Date.now() + CLOCK_SKEW_MS)]);
+  const rows = log.dated ? log.rows.map(([id, at, n, restored]): LoggedPlay => [id, at, n, restored ? 1 : 0]) : [];
+  return { ...lite, plays, ...(rows.length ? { log: rows } : {}) };
+}
+
 /** Keeps the valid entries of an untrusted list, without duplicates. */
 function cleanList<T extends { id: string }>(input: unknown, sanitize: (raw: unknown) => T, limit = SAVED_LIMIT): T[] {
   if (!Array.isArray(input)) return [];
@@ -381,7 +413,7 @@ export function cleanLibrary(input: unknown): Library {
     artists: cleanList(lib.artists, sanitizeArtist),
     albums: cleanList(lib.albums, sanitizeAlbum),
     ytPlaylists: cleanList(lib.ytPlaylists, sanitizeYtPlaylist),
-    plays: cleanPlays(lib.plays),
+    ...((plays) => ({ plays, log: cleanLog(lib.log, new Set(plays.map((p) => p.track.id))) }))(cleanPlays(lib.plays)),
   };
 }
 
@@ -460,11 +492,67 @@ export function importLists(lib: Library, incoming: Library, mode: "merge" | "re
   return result;
 }
 
+/**
+ * The JSON library's plays as the statistics read them, oldest first: the log's rows, and what a track's total has
+ * beyond them (should the two ever part) as one restored row at its last play.
+ */
+function playRows(plays: PlayEntry[], log: LoggedPlay[]): PlayRow[] {
+  const known = new Map(plays.map((p) => [p.track.id, p]));
+  const sums = new Map<string, number>();
+  const rows: PlayRow[] = [];
+  for (const [id, at, n, restored] of log) {
+    if (!known.has(id)) continue;
+    rows.push([id, at, n, restored]);
+    sums.set(id, (sums.get(id) ?? 0) + n);
+  }
+  for (const p of plays) {
+    const extra = p.count - (sums.get(p.track.id) ?? 0);
+    if (extra > 0) rows.push([p.track.id, p.lastPlayed, extra, 1]);
+  }
+  return rows.sort((a, b) => a[1] - b[1]);
+}
+
+/**
+ * The log of a library saved before there was one: each track's total as one restored row at its last play, as a
+ * server does with such a library. The plays from then on come with their time.
+ */
+function seedLog(plays: PlayEntry[]): LoggedPlay[] {
+  return plays.map((p): LoggedPlay => [p.track.id, p.lastPlayed, p.count, 1]).sort((a, b) => a[1] - b[1]);
+}
+
+/**
+ * At most LOG_LIMIT rows, of tracks the totals still have. The oldest plays don't go: they fold into one restored row
+ * per track (at the last of them), so the counts stay right and the newer plays keep their time.
+ */
+function trimLog(log: LoggedPlay[], plays: PlayEntry[]): LoggedPlay[] {
+  const known = new Set(plays.map((p) => p.track.id));
+  const kept = log.filter((r) => known.has(r[0]));
+  if (kept.length <= LOG_LIMIT) return kept;
+  const folded = new Map<string, LoggedPlay>();
+  const cut = kept.length - LOG_LIMIT + known.size;
+  for (const [id, at, n] of kept.slice(0, cut)) {
+    const f = folded.get(id);
+    folded.set(id, f ? [id, Math.max(f[1], at), f[2] + n, 1] : [id, at, n, 1]);
+  }
+  return [...folded.values(), ...kept.slice(cut)].sort((a, b) => a[1] - b[1]);
+}
+
+/** One more play in the log, in time order (a play queued offline comes in late, with its own time). */
+function withPlay(log: LoggedPlay[], play: LoggedPlay, plays: PlayEntry[]): LoggedPlay[] {
+  const next = [...log, play];
+  if (log.length && log[log.length - 1]![1] > play[1]) next.sort((a, b) => a[1] - b[1]);
+  // The totals dropped a track (PLAYS_LIMIT): its logged plays go with it.
+  return plays.length >= PLAYS_LIMIT || next.length > LOG_LIMIT ? trimLog(next, plays) : next;
+}
+
 /** The library as one JSON document (the Android and desktop apps). */
 export function jsonLibrary(storage: LibraryStorage): LibraryStore {
   let state: Library | null = null;
   // Kept in the same document, next to the library (not part of it: backups leave it out).
   let recent: RecentItem[] = [];
+  // Each play with its time, oldest first (LOG_LIMIT of them), next to the totals in `plays`: the statistics by day,
+  // week, month. Libraries from before it have totals only; their plays stay as they were, undated.
+  let log: LoggedPlay[] = [];
   let writeChain: Promise<void> = Promise.resolve();
 
   async function load(): Promise<Library> {
@@ -472,6 +560,8 @@ export function jsonLibrary(storage: LibraryStorage): LibraryStore {
     const json = await storage.read();
     const lib = (json ? JSON.parse(json) : {}) as Partial<Library> & { recent?: RecentItem[] };
     recent = Array.isArray(lib.recent) ? lib.recent : [];
+    // A library from before the log: its totals become restored rows (their dates the last plays'); none if empty.
+    log = Array.isArray(lib.log) ? cleanLog(lib.log, null) : seedLog(lib.plays ?? []);
     // Libraries saved by older versions lack the newer lists.
     state = {
       favorites: lib.favorites ?? [],
@@ -487,7 +577,8 @@ export function jsonLibrary(storage: LibraryStorage): LibraryStore {
 
   /** Serialized writes so concurrent requests never interleave. */
   function persist(): Promise<void> {
-    const snapshot = JSON.stringify({ ...state, recent }, null, 2);
+    // On one line: written again whole at every change, so the smaller the quicker (most of all on a phone).
+    const snapshot = JSON.stringify({ ...state, recent, log });
     writeChain = writeChain.then(() => storage.write(snapshot));
     return writeChain;
   }
@@ -515,17 +606,17 @@ export function jsonLibrary(storage: LibraryStorage): LibraryStore {
     },
 
     async playLog(since, until) {
-      const plays = (await load()).plays.filter((p) => p.lastPlayed >= since && p.lastPlayed <= until);
-      return {
-        rows: plays.map((p): PlayRow => [p.track.id, p.lastPlayed, p.count, 1]),
-        tracks: plays.map((p) => p.track),
-        dated: false,
-      };
+      const lib = await load();
+      const rows = playRows(lib.plays, log).filter((r) => r[1] >= since && r[1] <= until);
+      const byId = new Map(lib.plays.map((p) => [p.track.id, p.track]));
+      // Dated as soon as one play has its own time; until then, as before the log, totals only.
+      const dated = log.some((r) => !r[3]);
+      return { rows, tracks: [...new Set(rows.map((r) => r[0]))].map((id) => byId.get(id)!), dated };
     },
 
     async firstPlay() {
-      const plays = (await load()).plays;
-      return plays.length ? Math.min(...plays.map((p) => p.lastPlayed)) : null;
+      const rows = playRows((await load()).plays, log);
+      return rows.length ? rows[0]![1] : null;
     },
 
     async removeFromHistory(id) {
@@ -539,14 +630,26 @@ export function jsonLibrary(storage: LibraryStorage): LibraryStore {
       const lib = await load();
       lib.history = lib.history.filter((t) => t.id !== id);
       lib.plays = lib.plays.filter((p) => p.track.id !== id);
+      log = log.filter((r) => r[0] !== id);
       recent = recent.filter((x) => x.kind !== "track" || x.id !== id);
       await persist();
       return lib.history;
     },
 
     async topPlays(since, limit) {
-      return (await load()).plays
-        .filter((p) => p.lastPlayed >= since)
+      const lib = await load();
+      if (!since || !log.some((r) => !r[3])) {
+        return lib.plays
+          .filter((p) => p.lastPlayed >= since)
+          .sort((a, b) => b.count - a.count || b.lastPlayed - a.lastPlayed)
+          .slice(0, limit);
+      }
+      // The plays since then, counted from the log (and the undated ones, at the time they have).
+      const counts = new Map<string, number>();
+      for (const [id, at, n] of playRows(lib.plays, log)) if (at >= since) counts.set(id, (counts.get(id) ?? 0) + n);
+      return lib.plays
+        .filter((p) => counts.has(p.track.id))
+        .map((p) => ({ ...p, count: counts.get(p.track.id)! }))
         .sort((a, b) => b.count - a.count || b.lastPlayed - a.lastPlayed)
         .slice(0, limit);
     },
@@ -631,6 +734,7 @@ export function jsonLibrary(storage: LibraryStorage): LibraryStore {
         { track, count: (before?.count ?? 0) + 1, lastPlayed: Math.max(before?.lastPlayed ?? 0, when) },
         ...lib.plays.filter((p) => p.track.id !== track.id),
       ].slice(0, PLAYS_LIMIT);
+      log = withPlay(log, [track.id, when, 1, 0], lib.plays);
       await persist();
       return lib.history;
     },
@@ -731,6 +835,17 @@ export function jsonLibrary(storage: LibraryStorage): LibraryStore {
       const incoming = cleanLibrary(input);
       const lib = await load();
       const result = importLists(lib, incoming, mode);
+      // The log: the dated plays, the backup's with ours (the same play once); the undated ones, rebuilt below from
+      // the totals, at the latest date either side gave them.
+      const rowsIn = [...(mode === "replace" ? [] : log), ...(incoming.log ?? [])];
+      const dated = new Map<string, LoggedPlay>();
+      const undatedAt = new Map<string, number>();
+      for (const r of rowsIn) {
+        if (r[3]) undatedAt.set(r[0], Math.max(undatedAt.get(r[0]) ?? 0, r[1]));
+        else dated.set(`${r[0]}|${r[1]}`, r);
+      }
+      // A backup with totals only (an older version): what it has more happened by its last play.
+      if (!incoming.log?.length) for (const p of incoming.plays) undatedAt.set(p.track.id, Math.max(undatedAt.get(p.track.id) ?? 0, p.lastPlayed));
       if (mode === "replace") {
         lib.plays = [...incoming.plays].sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, PLAYS_LIMIT);
         result.playsAdded = lib.plays.length;
@@ -744,6 +859,21 @@ export function jsonLibrary(storage: LibraryStorage): LibraryStore {
         }
         lib.plays = [...plays.values()].sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, PLAYS_LIMIT);
       }
+      const sums = new Map<string, { n: number; first: number }>();
+      for (const [id, at, n] of dated.values()) {
+        const x = sums.get(id);
+        sums.set(id, x ? { n: x.n + n, first: Math.min(x.first, at) } : { n, first: at });
+      }
+      const rows = [...dated.values()];
+      lib.plays = lib.plays.map((p) => {
+        const x = sums.get(p.track.id);
+        // A total is never below the plays logged for it.
+        const count = Math.max(p.count, x?.n ?? 0);
+        const extra = count - (x?.n ?? 0);
+        if (extra > 0) rows.push([p.track.id, undatedAt.get(p.track.id) ?? (x ? Math.min(p.lastPlayed, x.first - 1) : p.lastPlayed), extra, 1]);
+        return count === p.count ? p : { ...p, count };
+      });
+      log = trimLog(rows.sort((a, b) => a[1] - b[1]), lib.plays);
       await persist();
       return result;
     },

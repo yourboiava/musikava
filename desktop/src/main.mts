@@ -22,8 +22,10 @@ const userData = app.getPath("userData");
 process.env.MUSIKE_DATA_DIR = path.join(userData, "data");
 process.env.MUSIKE_CACHE_DIR = path.join(userData, "cache");
 process.env.MUSIKE_BIN_DIR = path.join(userData, "bin");
-// The desktop app keeps library.json (one user; the update backups below copy that file).
-process.env.MUSIKE_LIBRARY = "json";
+// The library in SQLite (data/musike.db), as on a server: plays kept with their time for the statistics, nothing
+// written again whole at each change. A library.json from an earlier version moves in by itself at the first start
+// (kept as library.json.imported). Electron's Node has node:sqlite.
+process.env.MUSIKE_LIBRARY = "sqlite";
 process.env.MUSIKE_WEB_DIST = app.isPackaged ? path.join(process.resourcesPath, "web") : path.resolve(here, "..", "..", "web", "dist");
 
 // A copy of the library from before each update, in userData/backups (the installer makes one too).
@@ -37,6 +39,8 @@ const loadServer = async () => ({
   ...(await import("../../server/src/i18n.js")),
   HttpError: (await import("../../server/src/types.js")).HttpError,
   lastfm: await import("../../server/src/lastfm.js"),
+  openServerLibrary: (await import("../../server/src/storage.js")).openServerLibrary,
+  exportLibrary: (await import("../../server/src/library.js")).exportLibrary,
 });
 
 const THEME = {
@@ -431,12 +435,21 @@ ipcMain.handle("musike:lastfm-key", async (event, input: unknown): Promise<Lastf
   return { ok: true, enabled: s.lastfm.lastfmEnabled() };
 });
 
-/** This computer's own library (library.json), to copy into an account on the server. */
-ipcMain.handle("musike:local-library", (event) => {
+/**
+ * This computer's own library, to copy into an account on the server: read from musike.db (opened just for this:
+ * with a server, this computer's own doesn't run), with the plays' times.
+ */
+ipcMain.handle("musike:local-library", async (event) => {
   const remote = readSettings().server;
   if (!fromThisApp(event) && originOf(event.senderFrame?.url ?? "") !== remote) return null;
   try {
-    return JSON.parse(readFileSync(path.join(userData, "data", "library.json"), "utf8")) as unknown;
+    const s = await loadServer();
+    const store = await s.openServerLibrary(path.join(userData, "data"));
+    try {
+      return await s.exportLibrary(store.library);
+    } finally {
+      store.close();
+    }
   } catch {
     return null;
   }
