@@ -23,6 +23,7 @@ const QUICK_MS = 2000;
 const RETRY_MS = 20_000;
 /** A server that doesn't answer within this long counts as out of reach (a page from YouTube can take a while). */
 const TIMEOUT_MS = 20_000;
+const HOME_TIMEOUT_MS = 60_000;
 /** A request taking longer than this: the server's health is checked, so a network that hangs doesn't hold the app. */
 const SLOW_MS = 4000;
 const HEALTH_TIMEOUT_MS = 3000;
@@ -420,6 +421,9 @@ export function offlineCapable({ url, server, phone }: Options) {
   for (const k of CATALOG) {
     (api as unknown as Record<string, unknown>)[k] = either(bind(k), (local[k] as (...a: unknown[]) => Promise<unknown>).bind(local));
   }
+  // Discover's feed can take the server a while the first time (a dozen YouTube Music pages): waited for longer
+  // before the phone's own feed stands in (which has only what the phone itself gets from YouTube).
+  api.home = either(bind("home"), local.home.bind(local), HOME_TIMEOUT_MS) as MusikeApi["home"];
 
   // Reads: the server's, which also refresh the copy now and then; offline, the copy's.
   api.library = either(

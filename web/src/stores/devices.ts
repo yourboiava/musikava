@@ -78,7 +78,8 @@ export type Command =
   | { action: "quality"; quality: Quality }
   | { action: "jumpTo" | "removeAt"; index: number; id: string }
   | { action: "moveTo"; from: number; to: number; id: string }
-  | { action: "clearUpcoming" };
+  | { action: "clearUpcoming" }
+  | { action: "setUpcoming"; tracks: Track[] };
 
 /** Closing codes from the server (sync.ts CLOSE). */
 const REPLACED = 4001;
@@ -368,6 +369,17 @@ export const useDevices = create<DevicesState>((set, get) => {
       show();
     },
     clearUpcoming: () => toTarget({ action: "clearUpcoming" }),
+    setUpcoming: (tracks) => {
+      if (!tracks.length) return;
+      toTarget({ action: "setUpcoming", tracks });
+      // Here at once; the device's new queue follows.
+      const known = target && queues.get(target.id);
+      const at = target?.state?.index;
+      if (known && target && at !== undefined) {
+        queues.set(target.id, { ...known, tracks: [...known.tracks.slice(0, at - known.offset + 1), ...tracks] });
+        show();
+      }
+    },
     setAutoRadio: (on) => {
       assume({ autoRadio: on });
       toTarget({ action: "autoRadio", on });
@@ -469,6 +481,9 @@ export const useDevices = create<DevicesState>((set, get) => {
         }
         case "clearUpcoming":
           p.clearUpcoming();
+          break;
+        case "setUpcoming":
+          p.reorderUpcoming(c.tracks);
           break;
       }
     });

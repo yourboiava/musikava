@@ -431,6 +431,15 @@ export interface GenreRadio {
  */
 export type RadioMode = "fade" | "mix";
 
+/**
+ * A genre is anything Last.fm's listeners tag with: a word with no songs tagged ("akijaohgoadsg", a typo) is no genre
+ * to go to. Refused, rather than a radio that quietly ignores it.
+ */
+const FEWEST_TAGGED = 5;
+function known(name: string, tracks: unknown[], artists: unknown[]) {
+  if (tracks.length < FEWEST_TAGGED && artists.length < FEWEST_TAGGED) throw new HttpError(404, msg("unknownGenre", { genre: name.trim() }));
+}
+
 export async function genreRadio(from: string, to: string | null, find: Finder, n = 30, mode: RadioMode = "fade"): Promise<GenreRadio> {
   const a = tagKey(from);
   const b = to ? tagKey(to) : null;
@@ -439,11 +448,13 @@ export async function genreRadio(from: string, to: string | null, find: Finder, 
   // Some songs aren't on YouTube Music: a few more are asked for than kept.
   const extra = (k: number) => Math.ceil(k * 1.4);
   const [tracksA, artistsA] = await Promise.all([tagTracks(a, 150), tagArtists(a, 200)]);
+  known(from, tracksA, artistsA);
   if (!b || b === a) {
     const found = await mapFew(spread(shuffle(tracksA), extra(n), used, lastArtist), (t) => findSong(t, find));
     return { from: a, to: null, tracks: found.slice(0, n) };
   }
   const [tracksB, artistsB] = await Promise.all([tagTracks(b, 150), tagArtists(b, 200)]);
+  known(to!, tracksB, artistsB);
   const inA = new Set([...artistsA, ...tracksA.map((t) => t.artist)].map(plain));
   const inB = new Set([...artistsB, ...tracksB.map((t) => t.artist)].map(plain));
   const both = [...tracksA, ...tracksB].filter((t) => inA.has(plain(t.artist)) && inB.has(plain(t.artist)));

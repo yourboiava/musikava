@@ -1,7 +1,7 @@
 import { ArrowRightIcon, ArrowsMergeIcon, RadioIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useRemote } from "../hooks/useRemote";
-import { useT } from "../i18n";
+import { useI18n, useT } from "../i18n";
 import { api } from "../lib/api";
 import { genreLabel, genreOfTrack, startGenreRadio, steerQueue, useGenreRadioAsk } from "../lib/genres";
 import type { RadioMode } from "../lib/types";
@@ -26,6 +26,15 @@ export function GenreRadioDialog() {
   const [busy, setBusy] = useState(false);
   // Last.fm's most used genres, to pick from: asked when the dialog opens (once per session).
   const popular = useRemote(open ? "tags:popular" : "tags:closed", () => (open ? api.popularTags() : Promise.resolve([] as string[])));
+  // What to suggest while typing: the genres known to both lists (YouTube Music's with a tag, Last.fm's most used).
+  const lang = useI18n((s) => s.lang);
+  const all = useRemote(open ? `genres-all:${lang}:true` : "genres-all:closed", () => (open ? api.allGenres() : Promise.resolve([])));
+  const known = [
+    ...new Set([
+      ...(all.status === "ok" ? all.data.flatMap((g) => (g.tag ? [genreLabel(g.tag)] : [])) : []),
+      ...(popular.status === "ok" ? popular.data.map(genreLabel) : []),
+    ]),
+  ];
   const close = () => useGenreRadioAsk.setState({ open: false, from: null, seed: null, purpose: "play", playlistId: null });
 
   useEffect(() => {
@@ -55,8 +64,8 @@ export function GenreRadioDialog() {
     run(async () => {
       if (!target) return false;
       if (purpose === "queue") return replacingRadio(() => steerQueue(from, target, mode));
-      if (playlistId) await useLibrary.getState().regenerateRadio(playlistId, { to: target, mode });
-      return true;
+      // Not done (a genre Last.fm doesn't know...): the dialog stays, to fix what was typed.
+      return playlistId ? useLibrary.getState().regenerateRadio(playlistId, { to: target, mode }) : false;
     });
 
   const suggestions = popular.status === "ok" ? popular.data.filter((g) => g !== from).slice(0, 14) : [];
@@ -95,10 +104,18 @@ export function GenreRadioDialog() {
                 onChange={(e) => setTo(e.target.value)}
                 placeholder={t.genres.towardsPlaceholder}
                 maxLength={60}
+                list="genre-suggestions"
+                autoComplete="off"
                 autoFocus
                 className="h-11 rounded-[12px] bg-surface-1 px-3.5 text-[15px] ring-1 ring-line outline-none placeholder:text-fg-3 focus:ring-accent"
               />
             </label>
+            <datalist id="genre-suggestions">
+              {known.map((g) => (
+                <option key={g} value={g} />
+              ))}
+            </datalist>
+            <p className="-mt-2 text-xs text-fg-3">{t.genres.towardsHint}</p>
             {suggestions.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {suggestions.map((g) => (

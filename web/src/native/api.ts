@@ -244,14 +244,14 @@ function phoneApi(lib: library.LibraryStore): MusikeApi {
   // On the phone on its own: kept in the app's storage, like the rest of its settings.
   profileSettings: async () => {
     try {
-      const v = JSON.parse(localStorage.getItem(ACCOUNT_SETTINGS) ?? "{}") as { accent?: string; profilePeriod?: string };
-      return { accent: v.accent ?? null, profilePeriod: v.profilePeriod ?? null };
+      const v = JSON.parse(localStorage.getItem(ACCOUNT_SETTINGS) ?? "{}") as { accent?: string; profilePeriod?: string; greetName?: string };
+      return { accent: v.accent ?? null, profilePeriod: v.profilePeriod ?? null, greetName: v.greetName ?? null };
     } catch {
-      return { accent: null, profilePeriod: null };
+      return { accent: null, profilePeriod: null, greetName: null };
     }
   },
   setProfileSettings: async (patch) => {
-    let v: { accent: string | null; profilePeriod: string | null } = { accent: null, profilePeriod: null };
+    let v: { accent: string | null; profilePeriod: string | null; greetName?: string | null } = { accent: null, profilePeriod: null };
     try {
       v = { ...v, ...(JSON.parse(localStorage.getItem(ACCOUNT_SETTINGS) ?? "{}") as object), ...patch };
       localStorage.setItem(ACCOUNT_SETTINGS, JSON.stringify(v));

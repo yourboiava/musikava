@@ -63,6 +63,7 @@ export const it: Messages = {
   },
 
   genres: {
+    towardsHint: "Un tag di Last.fm: un genere, un sottogenere, una scena. Mentre scrivi compaiono i suggerimenti; una parola per cui Last.fm non ha brani viene rifiutata.",
     radioPlaylistName: (from, to) => (to ? `Radio da ${from} a ${to}` : `Radio ${from}`),
     steerPlaylistName: (title, genre) => `Radio da ${title}, verso ${genre}`,
     findAny: "Cerca un genere o un mood (qualsiasi genere: Invio)",
@@ -100,7 +101,6 @@ export const it: Messages = {
     steeringMix: (genre) => `Aggiungo più ${genre}...`,
     steeredFade: (genre, n) => `In coda: verso ${genre}, ${count(n, "brano", "brani")}`,
     steeredMix: (genre, n) => `${count(n, "brano", "brani")} di ${genre} mescolati nella coda`,
-    notRemote: "La coda di un dispositivo che comandi non si può orientare da qui.",
     kicker: "Genere (Last.fm)",
     radio: "Radio del genere",
     towardsAnother: "Verso un altro genere",
@@ -621,7 +621,7 @@ export const it: Messages = {
     greetName: "Nome nel saluto",
     greetNamePlaceholder: "Il tuo nome (facoltativo)",
     greetNameAccount: (account) => `Il tuo nome (vuoto: ${account})`,
-    greetNameHint: "La pagina iniziale ti saluta con questo: \"Buonasera, Ava\". Vuoto: niente nome, o quello dell'account col server.",
+    greetNameHint: "La pagina iniziale ti saluta con questo: \"Buonasera, Ava\". Col server vale su tutti i tuoi dispositivi. Vuoto: niente nome, o quello dell'account col server.",
     reset: "Ripristina predefiniti",
   },
 

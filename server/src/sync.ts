@@ -92,7 +92,9 @@ export type Command =
   | { action: "jumpTo" | "removeAt"; index: number; id: string }
   /** A track of up next moved from one position of the queue to another (dragged on the controlling device). */
   | { action: "moveTo"; from: number; to: number; id: string }
-  | { action: "clearUpcoming" };
+  | { action: "clearUpcoming" }
+  /** Up next replaced (the queue steered towards a genre on the controlling device). */
+  | { action: "setUpcoming"; tracks: Track[] };
 
 /** What every device of an account is told about each device. `age`: milliseconds since its last report. */
 export interface DeviceInfo {
@@ -261,6 +263,10 @@ function commandOf(v: unknown): Command | null {
     }
     case "clearUpcoming":
       return { action: "clearUpcoming" };
+    case "setUpcoming": {
+      const tracks = tracksOf(c.tracks);
+      return tracks.length ? { action: "setUpcoming", tracks } : null;
+    }
     default:
       return null;
   }

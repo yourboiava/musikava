@@ -47,7 +47,7 @@ interface LibraryState extends Library {
    * kept), as many as there were; tracks taken out before don't come back.
    */
   /** `steer`: towards a genre, over to it (`fade`) or with more of it (`mix`); the kept tracks stay either way. */
-  regenerateRadio: (id: string, steer?: { to: string; mode: RadioMode }) => Promise<void>;
+  regenerateRadio: (id: string, steer?: { to: string; mode: RadioMode }) => Promise<boolean>;
   /** The radio playlist as a playlist like the others. */
   /** Saved with its ticked tracks only (the others go): false when it couldn't be. */
   saveRadioPlaylist: (id: string) => Promise<boolean>;
@@ -253,7 +253,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
 
   regenerateRadio: async (id, steer) => {
     const p = get().playlists.find((x) => x.id === id);
-    if (!p?.radio || get().regenerating) return;
+    if (!p?.radio || get().regenerating) return false;
     const radio = p.radio;
     const keptIds = new Set(radio.kept);
     const kept = p.tracks.filter((t) => keptIds.has(t.id));
@@ -317,7 +317,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
       const added = !steer ? fresh : steer.mode === "fade" ? [...steered, ...fresh] : alternate(fresh, steered);
       if (!added.length) {
         toast(getT().radio.nothingNew);
-        return;
+        return false;
       }
       const updated = await api.updateRadioPlaylist(id, {
         tracks: [...kept, ...added],
@@ -326,8 +326,11 @@ export const useLibrary = create<LibraryState>((set, get) => ({
       });
       set((s) => ({ playlists: replacePlaylist(s.playlists, updated) }));
       toast(getT().radio.regenerated(added.length));
+      return true;
     } catch (e) {
+      // A genre Last.fm doesn't know, among others: nothing changed, the playlist is as it was.
       toast((e as Error).message, "error");
+      return false;
     } finally {
       set({ regenerating: null });
     }

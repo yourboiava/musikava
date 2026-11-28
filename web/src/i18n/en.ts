@@ -68,6 +68,7 @@ export const en = {
   },
 
   genres: {
+    towardsHint: "A Last.fm tag: a genre, a subgenre, a scene. Suggestions show while you type; a word Last.fm has no songs for is refused.",
     radioPlaylistName: (from: string, to: string | null) => (to ? `Radio from ${from} to ${to}` : `${from} radio`),
     steerPlaylistName: (title: string, genre: string) => `Radio from ${title}, towards ${genre}`,
     findAny: "Find a genre or a mood (any genre: Enter)",
@@ -106,7 +107,6 @@ export const en = {
     steeringMix: (genre: string) => `Adding more ${genre}...`,
     steeredFade: (genre: string, n: number) => `Up next: over to ${genre}, ${count(n, "track", "tracks")}`,
     steeredMix: (genre: string, n: number) => `${count(n, "track", "tracks")} of ${genre} mixed into up next`,
-    notRemote: "The queue of a device you control can't be steered from here.",
     kicker: "Genre (Last.fm)",
     radio: "Genre radio",
     towardsAnother: "Towards another genre",
@@ -628,7 +628,7 @@ export const en = {
     greetName: "Name in the greeting",
     greetNamePlaceholder: "Your name (optional)",
     greetNameAccount: (account: string) => `Your name (empty: ${account})`,
-    greetNameHint: "Home says hello with it: \"Good evening, Ava\". Empty: no name, or the account's with a server.",
+    greetNameHint: "Home says hello with it: \"Good evening, Ava\". With a server it goes to all your devices. Empty: no name, or the account's with a server.",
     reset: "Reset to defaults",
   },
 

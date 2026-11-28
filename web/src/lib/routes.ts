@@ -9,6 +9,8 @@ export const paths = {
   artist: (id: string) => `/search/artist/${id}`,
   album: (id: string) => `/search/album/${id}`,
   ytPlaylist: (id: string) => `/search/playlist/${id}`,
+  /** Discover in full: every shelf as a tile, every row of playlists. */
+  discover: "/discover",
   /** A Discover shelf in full (its items come with the link, from Home). */
   section: "/discover/section",
   /** A genre as Last.fm knows it (its songs, artists, albums and radio). */

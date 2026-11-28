@@ -89,7 +89,8 @@ export function httpBackend(opts: HttpBackendOptions) {
     radio: (id: string) => request<{ tracks: Track[] }>(`/api/radio/${id}`).then((r) => r.tracks),
     genres: () => request<{ genres: Genre[] }>("/api/genres").then((r) => r.genres),
     moods: () => request<{ moods: Genre[] }>("/api/moods").then((r) => r.moods),
-    lastfm: () => request<{ enabled: boolean; own?: boolean }>("/api/lastfm").catch(() => ({ enabled: false })),
+    // An error isn't "off": the app asks again later (lib/genres.ts).
+    lastfm: () => request<{ enabled: boolean; own?: boolean }>("/api/lastfm"),
     genresOfArtists: (names: string[]) =>
       request<{ tags: Record<string, GenreTag[]>; pending: string[] }>("/api/genres/artists", { method: "POST", json: { names } }),
     popularTags: () => request<{ tags: string[] }>("/api/tags/popular").then((r) => r.tags),
@@ -170,10 +171,8 @@ export function httpBackend(opts: HttpBackendOptions) {
       ),
     playLog: (since: number, until: number, signal?: AbortSignal) =>
       request<PlayLog>(`/api/profile/log?since=${Math.round(since)}&until=${Math.round(until)}`, { signal }),
-    profileSettings: (signal?: AbortSignal) =>
-      request<{ accent: string | null; profilePeriod: string | null }>("/api/profile/settings", { signal }),
-    setProfileSettings: (patch: { accent?: string | null; profilePeriod?: string | null }) =>
-      request<{ accent: string | null; profilePeriod: string | null }>("/api/profile/settings", { method: "PUT", json: patch }),
+    profileSettings: (signal?: AbortSignal) => request<{ accent: string | null; profilePeriod: string | null; greetName?: string | null }>("/api/profile/settings", { signal }),
+    setProfileSettings: (patch: { accent?: string | null; profilePeriod?: string | null; greetName?: string | null }) => request<{ accent: string | null; profilePeriod: string | null; greetName?: string | null }>("/api/profile/settings", { method: "PUT", json: patch }),
     profileImage: (signal?: AbortSignal) => request<{ image: string | null }>("/api/profile/image", { signal }).then((r) => r.image),
     setProfileImage: (image: string | null) =>
       request<{ image: string | null }>("/api/profile/image", { method: "PUT", json: { image } }).then((r) => r.image),

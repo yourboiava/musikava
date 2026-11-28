@@ -158,6 +158,8 @@ export interface RunningServer {
 interface AccountSettings {
   accent: string | null;
   profilePeriod: string | null;
+  /** The name Home greets you with ("" chosen empty: the account's username); null: never set. */
+  greetName: string | null;
 }
 
 const PROFILE_PERIODS = new Set(["7d", "1m", "3m", "12m", "all"]);
@@ -167,8 +169,11 @@ function cleanSettings(v: Record<string, unknown>): AccountSettings {
   return {
     accent: typeof v.accent === "string" && /^#[0-9a-f]{6}$/i.test(v.accent) ? v.accent.toLowerCase() : null,
     profilePeriod: typeof v.profilePeriod === "string" && PROFILE_PERIODS.has(v.profilePeriod) ? v.profilePeriod : null,
+    greetName: typeof v.greetName === "string" ? v.greetName.replace(/\s+/g, " ").trim().slice(0, GREET_NAME_MAX) : null,
   };
 }
+
+const GREET_NAME_MAX = 40;
 
 /** The profile's "most played lately". */
 const PROFILE_RANGE_MS = 91 * 24 * 3600_000;
@@ -534,13 +539,14 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     };
   });
 
-  // Settings that follow the account to every device (the accent colour, the profile's default period).
+  // Settings that follow the account to every device (the accent colour, the profile's default period, the name
+  // Home greets you with).
   const settingsOf = (req: FastifyRequest) => path.join(config.dataDir, "settings", `${req.user?.id ?? DEFAULT_USER}.json`);
   const readSettings = async (req: FastifyRequest): Promise<AccountSettings> => {
     try {
       return cleanSettings(JSON.parse(await fs.promises.readFile(settingsOf(req), "utf8")));
     } catch {
-      return { accent: null, profilePeriod: null };
+      return { accent: null, profilePeriod: null, greetName: null };
     }
   };
   app.get("/api/profile/settings", async (req) => readSettings(req));
@@ -905,6 +911,14 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   }
 
   pruneCache().catch(() => {});
+  // Discover on Home asks YouTube Music for a dozen pages (charts, moods, new releases): made ready in the server's
+  // language (MUSIKE_LANG) a little after starting and kept ready, so Home doesn't wait for them, nor does a phone
+  // give up on a slow first answer and fall back on its own feed.
+  const warmHome = () => void home(config.appLang).catch(() => {});
+  const firstWarm = setTimeout(warmHome, 15_000);
+  const keepWarm = setInterval(warmHome, 14 * 60_000);
+  firstWarm.unref();
+  keepWarm.unref();
   const stopChannel = config.ytdlpChannel ? keepChannel(config.ytdlpChannel) : () => {};
   const stopBackups = keepBackups(store);
   return {
@@ -914,6 +928,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     accounts: !users ? "off" : users.needsSetup() ? "setup" : "on",
     setupCode: users?.needsSetup() ? code : null,
     close: async () => {
+      clearTimeout(firstWarm);
+      clearInterval(keepWarm);
       stopChannel();
       stopBackups();
       sync.close();

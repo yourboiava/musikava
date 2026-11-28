@@ -254,8 +254,8 @@ export interface MusikeApi {
   /** Your listening between two times (ms), for the statistics. */
   playLog(since: number, until: number, signal?: AbortSignal): Promise<PlayLog>;
   /** Settings that follow the account: the accent colour, the profile's default period. */
-  profileSettings(signal?: AbortSignal): Promise<{ accent: string | null; profilePeriod: string | null }>;
-  setProfileSettings(patch: { accent?: string | null; profilePeriod?: string | null }): Promise<{ accent: string | null; profilePeriod: string | null }>;
+  profileSettings(signal?: AbortSignal): Promise<{ accent: string | null; profilePeriod: string | null; greetName?: string | null }>;
+  setProfileSettings(patch: { accent?: string | null; profilePeriod?: string | null; greetName?: string | null }): Promise<{ accent: string | null; profilePeriod: string | null; greetName?: string | null }>;
   /** The profile picture (a data: URL), or null for the default. */
   profileImage(signal?: AbortSignal): Promise<string | null>;
   setProfileImage(image: string | null): Promise<string | null>;

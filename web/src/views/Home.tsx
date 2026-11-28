@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { Artwork } from "../components/Artwork";
 import { LogoMark } from "../components/Brand";
 import { PageHeader, Section } from "../components/Page";
+import { isTile, SectionSeeAll, SectionTile, type TileSection } from "../components/DiscoverTiles";
 import { PlaylistRow } from "../components/PlaylistTiles";
 import { ROW_CLASS, RowArrows, useRowScroll, SeeAll } from "../components/ScrollRow";
 import { TrackList, TrackListSkeleton } from "../components/TrackList";
@@ -68,50 +69,41 @@ function useStartOnNewFirst(first: string | undefined) {
   return row;
 }
 
-/** A shelf heavy enough (a chart, a mix: 40 items) to open on a page of its own, from one tile. */
-type TileSection = HomeSection & { kind: "tracks" | "albums" | "artists" };
-
-/** One tile for a whole shelf: opens SectionDetail with its items (carried in the link, not fetched again). */
-function SectionTile({ section, mix = false }: { section: TileSection; mix?: boolean }) {
-  const t = useT();
-  const first = section.items[0] as { art?: string; thumb?: string } | undefined;
-  const n = section.items.length;
-  const count = section.kind === "tracks" ? t.common.songs(n) : section.kind === "albums" ? t.common.albums(n) : t.common.artists(n);
-  return (
-    <Link to={paths.section} state={{ section }} className="group flex flex-col gap-2">
-      <span className="relative block overflow-hidden rounded-[14px]">
-        <Artwork
-          src={first?.art}
-          fallback={first?.thumb}
-          className="aspect-square w-full transition-transform duration-300 ease-out-expo group-hover:scale-[1.04]"
-        />
-        {mix && (
-          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pt-8 pb-2.5 text-sm font-semibold text-white">
-            {t.home.forYou}
-          </span>
-        )}
-      </span>
-      <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold">{section.title}</span>
-        <span className="block truncate text-xs text-fg-2">{count}</span>
-      </span>
-    </Link>
-  );
-}
-
 /**
  * Discover (from Ernani1234/musike#54): this person's Weekly Mix, then YouTube Music's picks: charts, new albums,
  * moods as tiles in one row; curated playlists and video charts as rows of covers. Each source fails on its own.
  */
 /**
- * A Discover row's "See all": a mood's own page, the YouTube Music playlist it is, or the shelf in full (its YouTube
- * Music page read again, past the first ones). Not for a row that already holds all there is.
+ * Discover's tiles: the Weekly Mix and each shelf. A component of its own, mounted with its row: the row's arrows and
+ * mouse drag hook onto the row when it's there (it isn't while the feed loads).
  */
-function SectionSeeAll({ section }: { section: HomeSection }) {
-  if (section.genreId) return <SeeAll to={paths.genre(section.genreId)} state={{ name: section.title }} />;
-  if (section.more?.browseId.startsWith("VL")) return <SeeAll to={paths.ytPlaylist(section.more.browseId)} state={{ name: section.title }} />;
-  if (section.more || section.items.length > 8) return <SeeAll to={paths.section} state={{ section }} />;
-  return null;
+function DiscoverRow({ weekly, tiles }: { weekly: TileSection | null; tiles: TileSection[] }) {
+  const t = useT();
+  const row = useRowScroll<HTMLUListElement>();
+  return (
+    <Section
+      title={t.home.discover}
+      action={
+        <div className="flex items-center gap-3">
+          <RowArrows row={row} />
+          <SeeAll to={paths.discover} />
+        </div>
+      }
+    >
+      <ul ref={row.ref} className={ROW_CLASS}>
+        {weekly && (
+          <li className="w-36 shrink-0 snap-start md:w-44">
+            <SectionTile section={weekly} mix />
+          </li>
+        )}
+        {tiles.map((section, i) => (
+          <li key={`${section.kind}:${i}`} className="w-36 shrink-0 snap-start md:w-44">
+            <SectionTile section={section} />
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
 }
 
 function DiscoverSections() {
@@ -135,27 +127,12 @@ function DiscoverSections() {
   }
 
   const sections = feed.status === "ok" ? feed.data.sections : [];
-  const tiles = sections.filter((s): s is TileSection => s.kind !== "playlists");
+  const tiles = sections.filter(isTile);
   const rows = sections.filter((s): s is HomeSection & { kind: "playlists" } => s.kind === "playlists");
 
   return (
     <>
-      {(weekly || tiles.length > 0) && (
-        <Section title={t.home.discover}>
-          <ul className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 md:scroll-px-6 md:px-6">
-            {weekly && (
-              <li className="w-36 shrink-0 snap-start md:w-44">
-                <SectionTile section={weekly} mix />
-              </li>
-            )}
-            {tiles.map((section, i) => (
-              <li key={`${section.kind}:${i}`} className="w-36 shrink-0 snap-start md:w-44">
-                <SectionTile section={section} />
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+      {(weekly || tiles.length > 0) && <DiscoverRow weekly={weekly} tiles={tiles} />}
       {feed.status === "error" && (
         <p className="flex items-center gap-3 px-4 text-sm text-fg-2 md:px-6">
           {feed.message}

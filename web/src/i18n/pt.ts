@@ -63,6 +63,7 @@ export const pt: Messages = {
   },
 
   genres: {
+    towardsHint: "Uma tag do Last.fm: um gênero, um subgênero, uma cena. As sugestões aparecem enquanto você digita; uma palavra sem músicas no Last.fm é recusada.",
     radioPlaylistName: (from, to) => (to ? `Rádio de ${from} a ${to}` : `Rádio ${from}`),
     steerPlaylistName: (title, genre) => `Rádio de ${title}, rumo a ${genre}`,
     findAny: "Procure um gênero ou um mood (qualquer gênero: Enter)",
@@ -100,7 +101,6 @@ export const pt: Messages = {
     steeringMix: (genre) => `Adicionando mais ${genre}...`,
     steeredFade: (genre, n) => `Na fila: rumo a ${genre}, ${count(n, "música", "músicas")}`,
     steeredMix: (genre, n) => `${count(n, "música", "músicas")} de ${genre} misturadas na fila`,
-    notRemote: "A fila de um dispositivo que você controla não pode ser orientada daqui.",
     kicker: "Gênero (Last.fm)",
     radio: "Rádio do gênero",
     towardsAnother: "Rumo a outro gênero",
@@ -621,7 +621,7 @@ export const pt: Messages = {
     greetName: "Nome na saudação",
     greetNamePlaceholder: "Seu nome (opcional)",
     greetNameAccount: (account) => `Seu nome (vazio: ${account})`,
-    greetNameHint: "O Início cumprimenta você com ele: \"Boa noite, Ava\". Vazio: sem nome, ou o da conta com um servidor.",
+    greetNameHint: "O Início cumprimenta você com ele: \"Boa noite, Ava\". Com um servidor vale em todos os seus dispositivos. Vazio: sem nome, ou o da conta com um servidor.",
     reset: "Restaurar padrão",
   },
 

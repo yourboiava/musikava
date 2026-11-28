@@ -36,6 +36,7 @@ import BatchSearch from "./views/BatchSearch";
 import Collection from "./views/Collection";
 import Genre from "./views/Genre";
 import SectionDetail from "./views/SectionDetail";
+import DiscoverAll from "./views/DiscoverAll";
 import Tag from "./views/Tag";
 import Home from "./views/Home";
 import Library from "./views/Library";
@@ -208,6 +209,7 @@ export default function App() {
               <Route path="/search/album/:id" element={<Album />} />
               <Route path="/search/playlist/:id" element={<YtPlaylist />} />
               <Route path="/discover/section" element={<SectionDetail />} />
+              <Route path={paths.discover} element={<DiscoverAll />} />
               <Route path="/search/tag/:tag" element={<Tag />} />
               <Route path={paths.lyrics} element={<LyricsPage />} />
               <Route path={paths.library} element={<Library />} />

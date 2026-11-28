@@ -19,8 +19,8 @@ export function LastfmSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!api.setLastfmKey) return null;
-  const on = status.status === "ok" && status.data.enabled;
-  const own = status.status === "ok" && !!status.data.own;
+  const on = status.enabled;
+  const own = status.own;
 
   const save = async (value: string | null) => {
     setBusy(true);

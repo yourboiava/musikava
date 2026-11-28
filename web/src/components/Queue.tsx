@@ -137,8 +137,8 @@ export function QueueList({ compact = false }: { compact?: boolean }) {
             {t.queue.upNext} <span className="font-mono">{upcoming.length}</span>
           </h3>
           <div className="flex items-center gap-3">
-            {/* Towards a genre: up next made more jazz, more rock... (Last.fm; this device's queue only). */}
-            {lastfm && !remote && (
+            {/* Towards a genre: up next made more jazz, more rock... (Last.fm; also the queue of a device you control). */}
+            {lastfm && (
               <button type="button" onClick={askSteerQueue} className="flex items-center gap-1 text-xs font-medium text-fg-2 hover:text-fg">
                 <CompassIcon size={14} /> {t.genres.steer}
               </button>

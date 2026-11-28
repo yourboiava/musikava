@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { getT } from "../i18n";
-import { useRemote } from "../hooks/useRemote";
-import { usePlayer } from "../player/player";
+import { selectShownIndex, selectShownQueue, usePlayer } from "../player/player";
 import { useLibrary } from "../stores/library";
 import { toast } from "../stores/ui";
 import { api } from "./api";
@@ -12,19 +11,42 @@ import type { GenreTag, RadioMode, Track } from "./types";
 // Genres from Last.fm, when the server has a key: in the statistics, the genre pages and the radio between genres.
 
 /** Bumped when the key changes in Settings, so everyone asks again. */
-const useLastfmRound = create<{ round: number }>(() => ({ round: 0 }));
-export const lastfmChanged = () => useLastfmRound.setState((s) => ({ round: s.round + 1 }));
+/**
+ * Last.fm's state: on or off, and whether the key is the one set in Settings. "On" is kept for the session; "off" or
+ * no answer (the server not reached yet, a phone starting up) is asked again, at most every half a minute, when
+ * something that needs it shows: one bad moment doesn't hide the genres until the app restarts.
+ */
+const useLastfmState = create<{ enabled: boolean; own: boolean; known: boolean; at: number; asking: boolean }>(() => ({
+  enabled: false,
+  own: false,
+  known: false,
+  at: 0,
+  asking: false,
+}));
+const ASK_AGAIN_MS = 30_000;
 
-/** Last.fm's state: on or off, and whether the key is the one set in Settings. Asked once per session (and change). */
+function askLastfm(force = false) {
+  const s = useLastfmState.getState();
+  if (s.asking || (!force && s.at && (s.enabled || Date.now() - s.at < ASK_AGAIN_MS))) return;
+  useLastfmState.setState({ asking: true });
+  api
+    .lastfm()
+    .then((r) => useLastfmState.setState({ enabled: r.enabled, own: !!r.own, known: true, at: Date.now(), asking: false }))
+    .catch(() => useLastfmState.setState({ at: Date.now(), asking: false }));
+}
+
+/** The key changed in Settings: asked again at once. */
+export const lastfmChanged = () => askLastfm(true);
+
 export function useLastfmStatus() {
-  const round = useLastfmRound((s) => s.round);
-  return useRemote(`lastfm:${round}`, () => api.lastfm());
+  useEffect(() => askLastfm(), []);
+  return useLastfmState();
 }
 
 /** Whether genres are on (there's a Last.fm key: the server's, or the one set in Settings). */
 export function useLastfm(): boolean {
-  const r = useLastfmStatus();
-  return r.status === "ok" && r.data.enabled;
+  useEffect(() => askLastfm(), []);
+  return useLastfmState((s) => s.enabled);
 }
 
 /** "progressive metal" -> "Progressive Metal". */
@@ -122,10 +144,10 @@ export const useGenreRadioAsk = create<{
 export const askGenreRadio = (from: string | null, seed: Track | null = null) =>
   useGenreRadioAsk.setState({ open: true, from, seed, purpose: "play", playlistId: null });
 
-/** Steering the queue: from the genre of the track playing. */
+/** Steering the queue (this device's, or the one of the device it controls): from the genre of the track playing. */
 export const askSteerQueue = () => {
   const p = usePlayer.getState();
-  useGenreRadioAsk.setState({ open: true, from: null, seed: p.queue[p.index] ?? null, purpose: "queue", playlistId: null });
+  useGenreRadioAsk.setState({ open: true, from: null, seed: selectShownQueue(p)[selectShownIndex(p)] ?? null, purpose: "queue", playlistId: null });
 };
 
 /** Regenerating the radio playlist towards a genre: from the genre of the track it started from. */
@@ -149,17 +171,17 @@ function alternate<T>(a: T[], b: T[]): T[] {
  */
 export async function steerQueue(from: string | null, to: string, mode: RadioMode): Promise<boolean> {
   const t = getT().genres;
-  const p = usePlayer.getState();
-  if (p.remote) {
-    toast(t.notRemote, "error");
-    return false;
-  }
-  const current = p.queue[p.index];
+  // This device's queue, or the one of the device it controls: the new up next goes there (setUpcoming).
+  const shown = () => {
+    const s = usePlayer.getState();
+    return { queue: selectShownQueue(s), index: selectShownIndex(s), set: s.reorderUpcoming };
+  };
+  const current = shown().queue[shown().index];
   const start = from ?? (current ? await genreOfTrack(current).catch(() => null) : null);
   toast(mode === "fade" ? t.steeringFade(genreLabel(to)) : t.steeringMix(genreLabel(to)));
   try {
     const r = await api.genreRadio(...towards(start, to, mode));
-    const st = usePlayer.getState();
+    const st = shown();
     const played = new Set(st.queue.slice(0, st.index + 1).map((x) => x.id));
     const fresh = r.tracks.filter((x) => !played.has(x.id));
     if (!fresh.length) {
@@ -169,7 +191,7 @@ export async function steerQueue(from: string | null, to: string, mode: RadioMod
     const ids = new Set(fresh.map((x) => x.id));
     const upcoming = st.queue.slice(st.index + 1).filter((x) => !ids.has(x.id));
     const next = mode === "fade" ? fresh : alternate(upcoming, fresh);
-    st.reorderUpcoming(next);
+    st.set(next);
     // The queue is a radio now: its radio playlist holds it, from the track playing (see replacingRadio).
     const now = st.queue[st.index];
     const held = now ? [now, ...next.filter((x) => x.id !== now.id)] : next;

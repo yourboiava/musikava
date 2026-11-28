@@ -80,6 +80,8 @@ export interface RemoteControl {
   /** A track of up next to another place in it. */
   moveTo(from: number, to: number): void;
   clearUpcoming(): void;
+  /** Up next replaced by these tracks (the queue steered towards a genre). */
+  setUpcoming(tracks: Track[]): void;
   setAutoRadio(on: boolean): void;
 }
 
@@ -1073,7 +1075,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     },
 
     reorderUpcoming: (tracks) => {
-      if (elsewhere()) return;
+      const r = elsewhere();
+      if (r) return r.setUpcoming(tracks);
       const s = get();
       const next = s.queue[s.index + 1];
       set({ queue: [...s.queue.slice(0, s.index + 1), ...tracks] });
