@@ -1,7 +1,8 @@
-import { QueueIcon, XIcon } from "@phosphor-icons/react";
+import { CompassIcon, QueueIcon, XIcon } from "@phosphor-icons/react";
 import { useRef, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
+import { askSteerQueue, useLastfm } from "../lib/genres";
 import { selectShownIndex, selectShownQueue, usePlayer } from "../player/player";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
@@ -41,6 +42,7 @@ export function QueueList({ compact = false }: { compact?: boolean }) {
   const remote = usePlayer((s) => !!s.remote);
   const autoRadio = usePlayer((s) => s.remote?.autoRadio ?? s.autoRadio);
   const setAutoRadio = usePlayer((s) => s.setAutoRadio);
+  const lastfm = useLastfm();
 
   const current = queue[index];
   const upcoming = queue.slice(index + 1);
@@ -134,11 +136,19 @@ export function QueueList({ compact = false }: { compact?: boolean }) {
           <h3 className="text-xs font-medium text-fg-3">
             {t.queue.upNext} <span className="font-mono">{upcoming.length}</span>
           </h3>
-          {upcoming.length > 0 && (
-            <button type="button" onClick={clearUpcoming} className="text-xs font-medium text-fg-2 hover:text-fg">
-              {t.queue.clear}
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {/* Towards a genre: up next made more jazz, more rock... (Last.fm; this device's queue only). */}
+            {lastfm && !remote && (
+              <button type="button" onClick={askSteerQueue} className="flex items-center gap-1 text-xs font-medium text-fg-2 hover:text-fg">
+                <CompassIcon size={14} /> {t.genres.steer}
+              </button>
+            )}
+            {upcoming.length > 0 && (
+              <button type="button" onClick={clearUpcoming} className="text-xs font-medium text-fg-2 hover:text-fg">
+                {t.queue.clear}
+              </button>
+            )}
+          </div>
         </div>
         {upcoming.length ? (
           reorderable ? (

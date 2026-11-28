@@ -1,4 +1,4 @@
-import { searchAlbums, searchArtists, type AlbumCard, type ArtistCard } from "./browse.js";
+import { genres as ytGenres, searchAlbums, searchArtists, type AlbumCard, type ArtistCard } from "./browse.js";
 import { config } from "./config.js";
 import type { Db } from "./db.js";
 import { type Lang, msg } from "./i18n.js";
@@ -10,10 +10,39 @@ import { HttpError } from "./types.js";
 // listeners tag them. Used for the genres in the statistics, the genre pages (artists, albums and songs of a genre)
 // and the radio from one genre to another. Without a key none of it shows.
 
-const BASE = process.env.MUSIKE_LASTFM_URL ?? "https://ws.audioscrobbler.com/2.0/";
+// MUSIKE_LASTFM_URL: for tests (a stand-in for Last.fm). Read through config: the phone has no process.env.
+const BASE = (config as { lastfmUrl?: string }).lastfmUrl || "https://ws.audioscrobbler.com/2.0/";
 const DAY = 24 * 3600_000;
 
-export const lastfmEnabled = () => !!config.lastfmKey;
+// MUSIKE_LASTFM_KEY, or the key set in the app's own settings where the app is its own server (the desktop app on
+// this computer, the phone on its own): see setLastfmKey.
+const envKey = ((config as { lastfmKey?: string }).lastfmKey ?? "").trim();
+let key = envKey;
+let keyFromSettings = false;
+
+export const lastfmEnabled = () => !!key;
+/** Whether the key in use was set in the app's settings (it can be removed there), not MUSIKE_LASTFM_KEY. */
+export const lastfmKeyFromSettings = () => keyFromSettings;
+
+/** The key from the app's settings (checked first with checkLastfmKey); null goes back to MUSIKE_LASTFM_KEY, if any. */
+export function setLastfmKey(k: string | null) {
+  const given = (k ?? "").trim();
+  key = given || envKey;
+  keyFromSettings = !!given;
+}
+
+/** Throws unless Last.fm takes `k`: one small request with it. */
+export async function checkLastfmKey(k: string): Promise<void> {
+  const given = k.trim();
+  if (!/^[0-9a-z]{16,64}$/i.test(given)) throw new HttpError(400, msg("lastfmBadKey"));
+  const url = new URL(BASE);
+  for (const [n, v] of Object.entries({ method: "chart.gettoptags", limit: 1, api_key: given, format: "json" })) url.searchParams.set(n, String(v));
+  const res = await (config.fetch ?? fetch)(url, { headers: { "user-agent": "Musike (self-hosted music player)" } }).catch(() => null);
+  const body = (await res?.json().catch(() => null)) as { error?: number; message?: string } | null;
+  // 10: not a key; 26: suspended.
+  if (body?.error === 10 || body?.error === 26) throw new HttpError(400, msg("lastfmBadKey"));
+  if (!res?.ok || !body || body.error) throw new HttpError(502, msg("lastfmFailed", { detail: body?.message ?? String(res?.status ?? "no answer") }));
+}
 
 // ---- Cache ------------------------------------------------------------------------------------------------------
 // In SQLite with a server library there (kept across restarts: an artist's tags change slowly), else in memory.
@@ -23,6 +52,42 @@ const memory = new Map<string, { at: number; value: string }>();
 
 export function useLastfmCache(database: Db | null) {
   db = database;
+}
+
+/**
+ * Without a database (the phone): somewhere to keep the artists' tags between launches, the slow part to find again
+ * (one request each). The rest is quick to ask again.
+ */
+export interface CacheShelf {
+  load(): [string, { at: number; value: string }][];
+  save(entries: [string, { at: number; value: string }][]): void;
+}
+
+const SHELVED = "artist-tags:";
+const SHELF_MAX = 1500;
+let shelf: CacheShelf | null = null;
+let shelfTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function useLastfmShelf(s: CacheShelf) {
+  shelf = s;
+  try {
+    for (const [k, v] of s.load()) if (k.startsWith(SHELVED) && typeof v?.value === "string") memory.set(k, v);
+  } catch {
+    /* nothing kept, or unreadable: start empty */
+  }
+}
+
+function shelve() {
+  if (!shelf || shelfTimer) return;
+  shelfTimer = setTimeout(() => {
+    shelfTimer = null;
+    const kept = [...memory].filter(([k]) => k.startsWith(SHELVED)).slice(-SHELF_MAX);
+    try {
+      shelf?.save(kept);
+    } catch {
+      /* full: kept in memory anyway */
+    }
+  }, 2000);
 }
 
 function cacheGet<T>(key: string, ttl: number): T | undefined {
@@ -42,7 +107,9 @@ function cacheSet(key: string, value: unknown) {
   if (db) db.prepare("INSERT OR REPLACE INTO lastfm_cache (key, value, at) VALUES (?, ?, ?)").run(key, json, Date.now());
   else {
     if (memory.size > 5000) memory.delete(memory.keys().next().value!);
+    memory.delete(key);
     memory.set(key, { at: Date.now(), value: json });
+    if (key.startsWith(SHELVED)) shelve();
   }
 }
 
@@ -85,9 +152,9 @@ async function slot<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 async function call<T>(method: string, params: Record<string, string | number>): Promise<T> {
-  if (!config.lastfmKey) throw new HttpError(404, msg("lastfmOff"));
+  if (!key) throw new HttpError(404, msg("lastfmOff"));
   const url = new URL(BASE);
-  for (const [k, v] of Object.entries({ method, ...params, api_key: config.lastfmKey, format: "json" })) url.searchParams.set(k, String(v));
+  for (const [k, v] of Object.entries({ method, ...params, api_key: key, format: "json" })) url.searchParams.set(k, String(v));
   return slot(async () => {
     const res = await (config.fetch ?? fetch)(url, { headers: { "user-agent": "Musike (self-hosted music player)" } }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { error?: number; message?: string } | null;
@@ -358,7 +425,13 @@ export interface GenreRadio {
  * in both, then songs of `to` only, so it moves over gradually. Songs come from the genres' most listened, picked at
  * random (a different radio each time), and are found on YouTube Music.
  */
-export async function genreRadio(from: string, to: string | null, find: Finder, n = 30): Promise<GenreRadio> {
+/**
+ * `fade`: from `from` over to `to` (a third each: `from` only, artists of both, `to` only). `mix`: songs to mix into
+ * a queue in `from` to give it more of `to`: artists of both first, then `to` only, in random order.
+ */
+export type RadioMode = "fade" | "mix";
+
+export async function genreRadio(from: string, to: string | null, find: Finder, n = 30, mode: RadioMode = "fade"): Promise<GenreRadio> {
   const a = tagKey(from);
   const b = to ? tagKey(to) : null;
   const used = new Map<string, number>();
@@ -376,6 +449,13 @@ export async function genreRadio(from: string, to: string | null, find: Finder, 
   const both = [...tracksA, ...tracksB].filter((t) => inA.has(plain(t.artist)) && inB.has(plain(t.artist)));
   const onlyA = tracksA.filter((t) => !inB.has(plain(t.artist)));
   const onlyB = tracksB.filter((t) => !inA.has(plain(t.artist)));
+  if (mode === "mix") {
+    // Songs that lean towards `to` while still near `from`: the artists of both first, the rest of `to` after.
+    const near = spread(shuffle(both), extra(Math.round(n / 2)), used, lastArtist);
+    const far = spread(shuffle(onlyB), extra(n), used, lastArtist);
+    const found = await mapFew([...near, ...far], (t) => findSong(t, find));
+    return { from: a, to: b, tracks: found.slice(0, n) };
+  }
   // A third each: `from` only, artists of both, `to` only. With few artists in both, the two ends take their place.
   const want = { first: Math.round(n * 0.35), middle: Math.round(n * 0.3) };
   const first = await mapFew(spread(shuffle(onlyA), extra(want.first), used, lastArtist), (t) => findSong(t, find));
@@ -385,4 +465,83 @@ export async function genreRadio(from: string, to: string | null, find: Finder, 
   const rest = n - head.length - mid.length;
   const last = await mapFew(spread(shuffle(onlyB), extra(rest), used, lastArtist), (t) => findSong(t, find));
   return { from: a, to: b, tracks: [...head, ...mid, ...last.slice(0, rest)] };
+}
+
+// ---- YouTube Music's genres and Last.fm's, as one ---------------------------------------------------------------
+
+/**
+ * YouTube Music's genre names (in English) as Last.fm tags: most are the same word, a few are two genres in one
+ * ("Dance & Electronic") or worded otherwise.
+ */
+const YT_TO_TAG: Record<string, string | null> = {
+  "dance electronic": "electronic",
+  "dance & electronic": "electronic",
+  "folk & acoustic": "folk",
+  "country & americana": "country",
+  "r&b & soul": "soul",
+  "r&b": "rnb",
+  "hip hop": "hip hop",
+  "indie & alternative": "indie",
+  "soundtracks & musicals": "soundtrack",
+  "reggae & caribbean": "reggae",
+  "bollywood & indian": "bollywood",
+  "mandopop & cantopop": "mandopop",
+  holiday: "christmas",
+  family: null,
+  "feel good": null,
+};
+
+/** The Last.fm tag for a YouTube Music genre named so in English, or null. */
+export function tagOfYtName(english: string): string | null {
+  const raw = english.toLowerCase().replace(/-/g, " ").replace(/\s+/g, " ").trim();
+  if (raw in YT_TO_TAG) return YT_TO_TAG[raw]!;
+  const key = tagKey(english);
+  if (key in YT_TO_TAG) return YT_TO_TAG[key]!;
+  // "A & B" not listed: the first.
+  return tagKey(english.split(/\s*(?:&|\band\b|,)\s*/i)[0] ?? english) || null;
+}
+
+/** YouTube Music's genres in this language, each with its English name (the ids are the same in every language). */
+async function ytWithEnglish(lang: Lang): Promise<{ id: string; name: string; english: string }[]> {
+  const [here, en] = await Promise.all([ytGenres(lang), lang === "en" ? Promise.resolve(null) : ytGenres("en").catch(() => null)]);
+  return here.map((g, i) => {
+    const same = en?.find((e) => e.id === g.id) ?? en?.[i];
+    return { id: g.id, name: g.name, english: same?.name ?? g.name };
+  });
+}
+
+export interface AnyGenre {
+  /** Shown in the app's language (YouTube Music's name), or the tag's. */
+  name: string;
+  /** YouTube Music's genre page. */
+  id: string | null;
+  /** Last.fm's tag (with a key). */
+  tag: string | null;
+}
+
+/**
+ * Every genre to pick from, once: YouTube Music's (with their Last.fm tag when there's a key), then Last.fm's most
+ * used that YouTube Music doesn't have.
+ */
+export async function allGenres(lang: Lang): Promise<AnyGenre[]> {
+  const yt = await ytWithEnglish(lang).catch(() => []);
+  const out: AnyGenre[] = yt.map((g) => ({ name: g.name, id: g.id, tag: lastfmEnabled() ? tagOfYtName(g.english) : null }));
+  if (!lastfmEnabled()) return out;
+  const taken = new Set(out.map((g) => g.tag).filter(Boolean));
+  for (const tag of await popularTags().catch(() => [])) {
+    if (!taken.has(tag)) out.push({ name: tagName(tag), id: null, tag });
+  }
+  return out;
+}
+
+/** The other half of a genre: a YouTube Music genre's tag, or a tag's YouTube Music genre. */
+export async function matchGenre(lang: Lang, given: { id?: string; tag?: string }): Promise<AnyGenre> {
+  const yt = await ytWithEnglish(lang).catch(() => []);
+  if (given.id) {
+    const g = yt.find((x) => x.id === given.id);
+    return { name: g?.name ?? "", id: given.id, tag: lastfmEnabled() && g ? tagOfYtName(g.english) : null };
+  }
+  const tag = tagKey(given.tag ?? "");
+  const g = yt.find((x) => tagOfYtName(x.english) === tag || tagKey(x.english) === tag || tagKey(x.name) === tag);
+  return { name: g?.name ?? tagName(tag), id: g?.id ?? null, tag: tag || null };
 }

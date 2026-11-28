@@ -34,11 +34,14 @@ import {
 } from "./browse.js";
 import { config } from "./config.js";
 import {
+  allGenres,
   genreAlbumsOf,
   genreArtistsOf,
   genreRadio,
   genreSongsOf,
   lastfmEnabled,
+  lastfmKeyFromSettings,
+  matchGenre,
   popularTags,
   tagsOfArtists,
   useLastfmCache,
@@ -421,7 +424,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   // Genres from Last.fm (MUSIKE_LASTFM_KEY): whether they're on, the genres of a list of artists (the statistics),
   // a genre's artists, songs and albums, and the radio from one genre to another.
-  app.get("/api/lastfm", async () => ({ enabled: lastfmEnabled() }));
+  app.get("/api/lastfm", async () => ({ enabled: lastfmEnabled(), own: lastfmKeyFromSettings() }));
   app.post("/api/genres/artists", async (req) => {
     const { names } = (req.body ?? {}) as { names?: unknown };
     if (!Array.isArray(names)) throw new HttpError(400, msg("invalidTag"));
@@ -443,8 +446,15 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     albums: await genreAlbumsOf(tagOf((req.params as { tag: string }).tag), youtubeFinder(langOf(req))),
   }));
   app.get("/api/genre-radio", async (req) => {
-    const q = req.query as { from?: string; to?: string };
-    return genreRadio(tagOf(q.from), q.to ? tagOf(q.to) : null, youtubeFinder(langOf(req)));
+    const q = req.query as { from?: string; to?: string; mode?: string };
+    return genreRadio(tagOf(q.from), q.to ? tagOf(q.to) : null, youtubeFinder(langOf(req)), 30, q.mode === "mix" ? "mix" : "fade");
+  });
+  // YouTube Music's genres and Last.fm's as one list, and one genre's other half (its tag, or its YouTube page).
+  app.get("/api/genres/all", async (req) => ({ genres: await allGenres(langOf(req)) }));
+  app.get("/api/genres/match", async (req) => {
+    const q = req.query as { id?: string; tag?: string };
+    if (q.id && !GENRE_ID.test(q.id)) throw new HttpError(400, msg("invalidGenre"));
+    return matchGenre(langOf(req), { id: q.id, tag: q.tag ? tagOf(q.tag) : undefined });
   });
 
   // Discover (Home): the catalog's picks (the same for everyone) and the moods, as in YouTube Music.

@@ -5,13 +5,24 @@ import { useRemote } from "../hooks/useRemote";
 import { usePlayer } from "../player/player";
 import { toast } from "../stores/ui";
 import { api } from "./api";
-import type { GenreTag, Track } from "./types";
+import { towards } from "./genreKey";
+import type { GenreTag, RadioMode, Track } from "./types";
 
 // Genres from Last.fm, when the server has a key: in the statistics, the genre pages and the radio between genres.
 
-/** Whether genres are on (the server has a Last.fm key). Asked once per session. */
+/** Bumped when the key changes in Settings, so everyone asks again. */
+const useLastfmRound = create<{ round: number }>(() => ({ round: 0 }));
+export const lastfmChanged = () => useLastfmRound.setState((s) => ({ round: s.round + 1 }));
+
+/** Last.fm's state: on or off, and whether the key is the one set in Settings. Asked once per session (and change). */
+export function useLastfmStatus() {
+  const round = useLastfmRound((s) => s.round);
+  return useRemote(`lastfm:${round}`, () => api.lastfm());
+}
+
+/** Whether genres are on (there's a Last.fm key: the server's, or the one set in Settings). */
 export function useLastfm(): boolean {
-  const r = useRemote("lastfm", () => api.lastfm());
+  const r = useLastfmStatus();
   return r.status === "ok" && r.data.enabled;
 }
 
@@ -93,14 +104,77 @@ export function useArtistGenres(names: string[], enabled: boolean) {
 
 // ---- Radio between genres ---------------------------------------------------------------------------------------
 
-/** The dialog that asks where to go: from a genre, or from a track (its artist's main genre). */
-export const useGenreRadioAsk = create<{ open: boolean; from: string | null; seed: Track | null }>(() => ({
-  open: false,
-  from: null,
-  seed: null,
-}));
+/**
+ * The dialog that asks for a genre to go to. `play`: a new radio, from a genre or from a track (its artist's main
+ * genre). `queue`: what's up next in the queue, steered. `playlist`: the radio playlist regenerated towards it.
+ */
+export type GenreAskPurpose = "play" | "queue" | "playlist";
 
-export const askGenreRadio = (from: string | null, seed: Track | null = null) => useGenreRadioAsk.setState({ open: true, from, seed });
+export const useGenreRadioAsk = create<{
+  open: boolean;
+  from: string | null;
+  seed: Track | null;
+  purpose: GenreAskPurpose;
+  playlistId: string | null;
+}>(() => ({ open: false, from: null, seed: null, purpose: "play", playlistId: null }));
+
+export const askGenreRadio = (from: string | null, seed: Track | null = null) =>
+  useGenreRadioAsk.setState({ open: true, from, seed, purpose: "play", playlistId: null });
+
+/** Steering the queue: from the genre of the track playing. */
+export const askSteerQueue = () => {
+  const p = usePlayer.getState();
+  useGenreRadioAsk.setState({ open: true, from: null, seed: p.queue[p.index] ?? null, purpose: "queue", playlistId: null });
+};
+
+/** Regenerating the radio playlist towards a genre: from the genre of the track it started from. */
+export const askSteerPlaylist = (playlistId: string, seed: Track | null) =>
+  useGenreRadioAsk.setState({ open: true, from: null, seed, purpose: "playlist", playlistId });
+
+/** [a1, a2, a3], [b1] -> [a1, b1, a2, a3]. */
+function alternate<T>(a: T[], b: T[]): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (i < a.length) out.push(a[i]!);
+    if (i < b.length) out.push(b[i]!);
+  }
+  return out;
+}
+
+/**
+ * What's up next in the queue, steered towards `to` (the track playing goes on). `fade`: replaced by songs moving
+ * over from the genre playing now to `to`. `mix`: songs of `to` (by artists of both first) mixed in, one every other,
+ * with what was there. Not while controlling another device.
+ */
+export async function steerQueue(from: string | null, to: string, mode: RadioMode): Promise<boolean> {
+  const t = getT().genres;
+  const p = usePlayer.getState();
+  if (p.remote) {
+    toast(t.notRemote, "error");
+    return false;
+  }
+  const current = p.queue[p.index];
+  const start = from ?? (current ? await genreOfTrack(current).catch(() => null) : null);
+  toast(mode === "fade" ? t.steeringFade(genreLabel(to)) : t.steeringMix(genreLabel(to)));
+  try {
+    const r = await api.genreRadio(...towards(start, to, mode));
+    const st = usePlayer.getState();
+    const played = new Set(st.queue.slice(0, st.index + 1).map((x) => x.id));
+    const fresh = r.tracks.filter((x) => !played.has(x.id));
+    if (!fresh.length) {
+      toast(t.radioEmpty, "error");
+      return false;
+    }
+    const ids = new Set(fresh.map((x) => x.id));
+    const upcoming = st.queue.slice(st.index + 1).filter((x) => !ids.has(x.id));
+    st.reorderUpcoming(mode === "fade" ? fresh : alternate(upcoming, fresh));
+    toast(mode === "fade" ? t.steeredFade(genreLabel(to), fresh.length) : t.steeredMix(genreLabel(to), fresh.length));
+    return true;
+  } catch (e) {
+    toast((e as Error).message, "error");
+    return false;
+  }
+}
 
 /** The main genre of a track's artist, or null when Last.fm has none. */
 export async function genreOfTrack(track: Track): Promise<string | null> {

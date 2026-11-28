@@ -86,6 +86,8 @@ const CATALOG = [
   "tagSongs",
   "tagAlbums",
   "genreRadio",
+  "allGenres",
+  "matchGenre",
   "genre",
   "genreArtists",
   "artist",

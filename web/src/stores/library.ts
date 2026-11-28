@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { getT } from "../i18n";
 import { api } from "../lib/api";
-import type { Library, Playlist, SavedAlbum, SavedArtist, SavedYtPlaylist, Track } from "../lib/types";
+import { towards } from "../lib/genreKey";
+import type { Library, Playlist, RadioMode, SavedAlbum, SavedArtist, SavedYtPlaylist, Track } from "../lib/types";
 import { toast } from "./ui";
 
 interface LibraryState extends Library {
@@ -44,7 +45,8 @@ interface LibraryState extends Library {
    * The tracks not kept give way to new ones, from the radio of the kept ones (the track it started from, with none
    * kept), as many as there were; tracks taken out before don't come back.
    */
-  regenerateRadio: (id: string) => Promise<void>;
+  /** `steer`: towards a genre, over to it (`fade`) or with more of it (`mix`); the kept tracks stay either way. */
+  regenerateRadio: (id: string, steer?: { to: string; mode: RadioMode }) => Promise<void>;
   /** The radio playlist as a playlist like the others. */
   /** Saved with its ticked tracks only (the others go): false when it couldn't be. */
   saveRadioPlaylist: (id: string) => Promise<boolean>;
@@ -248,7 +250,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     }
   },
 
-  regenerateRadio: async (id) => {
+  regenerateRadio: async (id, steer) => {
     const p = get().playlists.find((x) => x.id === id);
     if (!p?.radio || get().regenerating) return;
     const radio = p.radio;
@@ -261,6 +263,23 @@ export const useLibrary = create<LibraryState>((set, get) => ({
       // What can't come in: the kept tracks (they stay), the ones going out now and the ones out before.
       const out = new Set([...keptIds, ...radio.discarded, ...dropped.map((t) => t.id)]);
       const fresh: Track[] = [];
+      // Towards a genre: songs from Last.fm's genres, from the main genre of the radio's first track (its artist's)
+      // to the one asked. Over to it: they take the free places, the radio's own fill what's left. More of it: half
+      // and half, mixed.
+      const steered: Track[] = [];
+      if (steer) {
+        const first = p.tracks.find((t) => t.id === radio.seed) ?? kept[0] ?? p.tracks[0];
+        const artist = first?.artist.split(/,| & /)[0]?.trim() ?? "";
+        const from = artist ? ((await api.genresOfArtists([artist]).catch(() => null))?.tags[artist]?.[0]?.name ?? null) : null;
+        const r = await api.genreRadio(...towards(from, steer.to, steer.mode));
+        const room = steer.mode === "fade" ? want : Math.ceil(want / 2);
+        for (const t of r.tracks) {
+          if (steered.length >= room || out.has(t.id)) continue;
+          out.add(t.id);
+          steered.push(t);
+        }
+      }
+      const wantRadio = want - steered.length;
       // Radios to ask, in order: the kept tracks first (they're what the new ones should be like), then the ones
       // going out and the track it started from, then the new ones found. A track out of the playlist can still lead
       // to others: a single track's radio is mostly what's already here (or was), and alone ran dry in a few rounds.
@@ -277,34 +296,35 @@ export const useLibrary = create<LibraryState>((set, get) => ({
         }
         return batch;
       };
-      for (let round = 0; round < RADIO_ROUNDS && fresh.length < want; round++) {
+      for (let round = 0; round < RADIO_ROUNDS && fresh.length < wantRadio; round++) {
         const batch = nextBatch();
         if (!batch.length) break;
         batch.forEach((s) => asked.add(s));
         const lists = await Promise.all(batch.map((s) => api.radio(s).catch(() => [] as Track[])));
         // A little from each radio in turn, so all of them count.
-        for (let i = 0; fresh.length < want && lists.some((l) => i < l.length); i++) {
+        for (let i = 0; fresh.length < wantRadio && lists.some((l) => i < l.length); i++) {
           for (const list of lists) {
             const t = list[i];
             if (!t || out.has(t.id)) continue;
             out.add(t.id);
             fresh.push(t);
             found.push(t.id);
-            if (fresh.length >= want) break;
+            if (fresh.length >= wantRadio) break;
           }
         }
       }
-      if (!fresh.length) {
+      const added = !steer ? fresh : steer.mode === "fade" ? [...steered, ...fresh] : alternate(fresh, steered);
+      if (!added.length) {
         toast(getT().radio.nothingNew);
         return;
       }
       const updated = await api.updateRadioPlaylist(id, {
-        tracks: [...kept, ...fresh],
+        tracks: [...kept, ...added],
         kept: [...keptIds],
         discarded: [...radio.discarded, ...dropped.map((t) => t.id)],
       });
       set((s) => ({ playlists: replacePlaylist(s.playlists, updated) }));
-      toast(getT().radio.regenerated(fresh.length));
+      toast(getT().radio.regenerated(added.length));
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {
@@ -420,3 +440,13 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     }
   },
 }));
+
+/** [a1, a2, a3], [b1] -> [a1, b1, a2, a3]: one from each in turn while both last. */
+function alternate<T>(a: T[], b: T[]): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (i < a.length) out.push(a[i]!);
+    if (i < b.length) out.push(b[i]!);
+  }
+  return out;
+}

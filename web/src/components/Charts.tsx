@@ -127,6 +127,7 @@ export function RankBars({
             <span className="h-1.5 w-full rounded-full bg-surface-2">
               <span className="block h-full rounded-full bg-accent/80" style={{ width: `${(it.value / max) * 100}%` }} />
             </span>
+            {it.sub && <span className="truncate text-xs text-fg-3">{it.sub}</span>}
           </span>
         </li>
       ))}

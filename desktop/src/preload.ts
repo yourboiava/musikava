@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld("musikeDesktop", {
   connect: (url: string | null) => ipcRenderer.invoke("musike:connect", url),
   /** This computer's own library, to copy into an account on the server. */
   localLibrary: () => ipcRenderer.invoke("musike:local-library"),
+  /** Settings > Genres, with this computer's own library: the Last.fm API key (null removes it). */
+  setLastfmKey: (key: string | null) => ipcRenderer.invoke("musike:lastfm-key", key),
   // Windows taskbar thumbnail controls
   updateMediaControls: (state: { hasTrack: boolean; playing: boolean; favorite: boolean; labels: { favorite: string; previous: string; play: string; next: string } }) =>
     ipcRenderer.send("musike:media", state),

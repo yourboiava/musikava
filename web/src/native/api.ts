@@ -21,6 +21,22 @@ import {
 } from "../../../server/src/browse";
 import { msg, tr, type MsgKey } from "../../../server/src/i18n";
 import * as library from "../../../server/src/library";
+import {
+  allGenres,
+  checkLastfmKey,
+  genreAlbumsOf,
+  genreArtistsOf,
+  genreRadio,
+  genreSongsOf,
+  lastfmEnabled,
+  lastfmKeyFromSettings,
+  matchGenre,
+  popularTags,
+  setLastfmKey,
+  tagsOfArtists,
+  useLastfmShelf,
+  youtubeFinder,
+} from "../../../server/src/lastfm";
 import { lyricsFor } from "../../../server/src/lyrics";
 import { discover } from "../../../server/src/profile";
 import { findVideoFor, radio, search, suggestions } from "../../../server/src/search";
@@ -46,6 +62,30 @@ const server = saved.mode === "server" ? serverBackend(saved.url) : null;
 const lib = library.jsonLibrary(nativeStorage);
 
 const fail = (status: number, key: MsgKey) => new ApiError(status, tr(getLang(), msg(key)));
+
+// Genres on the phone on its own: the Last.fm API key set in Settings (a server has its own), and the artists'
+// tags kept between launches.
+const LASTFM_KEY = "musike:lastfm-key";
+const LASTFM_SHELF = "musike:lastfm-tags";
+const readLocal = (k: string) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+setLastfmKey(readLocal(LASTFM_KEY));
+useLastfmShelf({
+  load: () => JSON.parse(readLocal(LASTFM_SHELF) ?? "[]") as [string, { at: number; value: string }][],
+  save: (entries) => localStorage.setItem(LASTFM_SHELF, JSON.stringify(entries)),
+});
+
+/** A genre name as the server's routes take it. */
+const tagOf = (v: string) => {
+  const tag = v.trim().slice(0, 60);
+  if (!tag) throw fail(400, "invalidTag");
+  return tag;
+};
 
 /** Runs a server function and turns its errors into what the app expects, in the app's language. */
 async function call<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
@@ -91,14 +131,30 @@ function phoneApi(lib: library.LibraryStore): MusikeApi {
   radio: (id) => call(() => radio(id)),
   genres: () => call(() => genres(getLang())),
   moods: () => call(() => moods(getLang())),
-  // Genres need the Last.fm key a server has: on its own the phone has none.
-  lastfm: async () => ({ enabled: false }),
-  genresOfArtists: async () => ({ tags: {}, pending: [] }),
-  popularTags: async () => [],
-  tagArtists: async () => [],
-  tagSongs: async () => [],
-  tagAlbums: async () => [],
-  genreRadio: async (from) => ({ from, to: null, tracks: [] }),
+  lastfm: async () => ({ enabled: lastfmEnabled(), own: lastfmKeyFromSettings() }),
+  setLastfmKey: (key) =>
+    call(async () => {
+      const k = (key ?? "").trim().slice(0, 100);
+      if (k) await checkLastfmKey(k);
+      if (k) localStorage.setItem(LASTFM_KEY, k);
+      else localStorage.removeItem(LASTFM_KEY);
+      setLastfmKey(k || null);
+      return { enabled: lastfmEnabled() };
+    }),
+  genresOfArtists: (names) =>
+    call(() => tagsOfArtists(names.filter((n) => typeof n === "string" && !!n.trim()).map((n) => n.trim().slice(0, 200)))),
+  popularTags: () => call(() => popularTags()),
+  tagArtists: (tag, signal) => call(() => genreArtistsOf(tagOf(tag), youtubeFinder(getLang())), signal),
+  tagSongs: (tag, signal) => call(() => genreSongsOf(tagOf(tag), youtubeFinder(getLang())), signal),
+  tagAlbums: (tag, signal) => call(() => genreAlbumsOf(tagOf(tag), youtubeFinder(getLang())), signal),
+  genreRadio: (from, to, mode) =>
+    call(() => genreRadio(tagOf(from), to ? tagOf(to) : null, youtubeFinder(getLang()), 30, mode === "mix" ? "mix" : "fade")),
+  allGenres: () => call(() => allGenres(getLang())),
+  matchGenre: (given) =>
+    call(async () => {
+      if (given.id && !GENRE_ID.test(given.id)) throw fail(400, "invalidGenre");
+      return matchGenre(getLang(), { id: given.id ?? undefined, tag: given.tag ? tagOf(given.tag) : undefined });
+    }),
   home: (signal) => call(() => home(getLang()), signal),
   weeklyMix: (signal) =>
     call(async () => {

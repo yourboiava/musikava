@@ -203,6 +203,16 @@ export interface GenreTag {
   weight: number;
 }
 
+/** A genre, YouTube Music's and Last.fm's as one: its YouTube Music page (`id`), its Last.fm tag, or both. */
+export interface AnyGenre {
+  name: string;
+  id: string | null;
+  tag: string | null;
+}
+
+/** `fade`: over from one genre to the other; `mix`: songs to mix in, for more of the other genre. */
+export type RadioMode = "fade" | "mix";
+
 /** A queue in a genre, or moving from one genre to another (`to`). */
 export interface GenreRadio {
   from: string;

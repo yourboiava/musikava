@@ -382,7 +382,9 @@ function Genres({ artists }: { artists: { name: string; count: number }[] }) {
             key: g.name,
             label: genreLabel(g.name),
             value: g.plays,
-            hint: `${Math.round(g.share * 100)}% · ${g.artists.slice(0, 2).join(", ")}`,
+            // The genre's name first: just the share beside it, the artists under the bar.
+            hint: `${Math.round(g.share * 100)}%`,
+            sub: g.artists.slice(0, 3).join(", "),
             to: paths.tag(g.name),
           }))}
         />

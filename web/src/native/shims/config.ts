@@ -19,4 +19,6 @@ export const config = {
   lang: "en",
   location: region(),
   fetch: Capacitor.isNativePlatform() ? nativeFetch : devTransport ? makeFetch(devTransport) : undefined,
+  // Development only: a stand-in for Last.fm's API, for a test harness.
+  lastfmUrl: (globalThis as { __musikeLastfmUrl?: string }).__musikeLastfmUrl ?? null,
 };

@@ -1,17 +1,23 @@
-import { ArrowRightIcon, RadioIcon } from "@phosphor-icons/react";
-import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRightIcon, ArrowsMergeIcon, RadioIcon } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
 import { useRemote } from "../hooks/useRemote";
 import { useT } from "../i18n";
 import { api } from "../lib/api";
-import { genreLabel, genreOfTrack, startGenreRadio, useGenreRadioAsk } from "../lib/genres";
+import { genreLabel, genreOfTrack, startGenreRadio, steerQueue, useGenreRadioAsk } from "../lib/genres";
+import type { RadioMode } from "../lib/types";
+import { useLibrary } from "../stores/library";
 import { Modal } from "./Modal";
 
 /**
- * Radio towards a genre: from a genre (its page) or from a track (its artist's main genre on Last.fm), to the genre
- * asked for. The queue moves over gradually: first the starting genre, then artists of both, then the other one.
+ * A genre to go to, for three things:
+ * - a new radio (`play`), from a genre or from a track (its artist's main genre on Last.fm): over to the genre asked,
+ *   or only the starting one;
+ * - what's up next in the queue (`queue`), from the genre of the track playing;
+ * - the radio playlist (`playlist`), regenerated: the ticked tracks stay, the others give way.
+ * For the queue and the playlist, two ways: over to the genre step by step ("fade"), or more of it mixed in ("mix").
  */
 export function GenreRadioDialog() {
-  const { open, from: given, seed } = useGenreRadioAsk();
+  const { open, from: given, seed, purpose, playlistId } = useGenreRadioAsk();
   const t = useT();
   const [from, setFrom] = useState<string | null>(given);
   const [finding, setFinding] = useState(false);
@@ -19,7 +25,7 @@ export function GenreRadioDialog() {
   const [busy, setBusy] = useState(false);
   // Last.fm's most used genres, to pick from: asked when the dialog opens (once per session).
   const popular = useRemote(open ? "tags:popular" : "tags:closed", () => (open ? api.popularTags() : Promise.resolve([] as string[])));
-  const close = () => useGenreRadioAsk.setState({ open: false, from: null, seed: null });
+  const close = () => useGenreRadioAsk.setState({ open: false, from: null, seed: null, purpose: "play", playlistId: null });
 
   useEffect(() => {
     if (!open) return;
@@ -34,32 +40,50 @@ export function GenreRadioDialog() {
       .finally(() => setFinding(false));
   }, [open, given, seed]);
 
-  const go = async (target: string | null) => {
-    if (!from) return;
+  const target = to.trim();
+  const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
-    const ok = await startGenreRadio(from, target, seed);
+    const ok = await fn();
     setBusy(false);
-    if (ok) close();
+    if (ok !== false) close();
   };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (to.trim()) void go(to.trim());
-  };
+  const play = (dest: string | null) => run(() => (from ? startGenreRadio(from, dest, seed) : Promise.resolve(false)));
+  const steer = (mode: RadioMode) =>
+    run(async () => {
+      if (!target) return false;
+      if (purpose === "queue") return steerQueue(from, target, mode);
+      if (playlistId) await useLibrary.getState().regenerateRadio(playlistId, { to: target, mode });
+      return true;
+    });
+
   const suggestions = popular.status === "ok" ? popular.data.filter((g) => g !== from).slice(0, 14) : [];
+  // A new radio needs where it starts; the queue and the playlist can go to a genre even without one.
+  const canPick = purpose !== "play" || !!from;
+  const title = purpose === "queue" ? t.genres.steerQueueTitle : purpose === "playlist" ? t.genres.steerPlaylistTitle : t.genres.radioTitle;
+  const intro = finding
+    ? t.genres.findingGenre
+    : purpose === "queue"
+      ? t.genres.steerQueueIntro(from ? genreLabel(from) : null)
+      : purpose === "playlist"
+        ? t.genres.steerPlaylistIntro(from ? genreLabel(from) : null)
+        : from
+          ? t.genres.radioFrom(genreLabel(from), seed?.title ?? null)
+          : seed
+            ? t.genres.noGenre(seed.artist)
+            : "";
 
   return (
-    <Modal open={open} onClose={close} title={t.genres.radioTitle}>
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <p className="text-sm text-fg-2">
-          {finding
-            ? t.genres.findingGenre
-            : from
-              ? t.genres.radioFrom(genreLabel(from), seed?.title ?? null)
-              : seed
-                ? t.genres.noGenre(seed.artist)
-                : ""}
-        </p>
-        {from && (
+    <Modal open={open} onClose={close} title={title}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!target) return;
+          void (purpose === "play" ? play(target) : steer("fade"));
+        }}
+        className="flex flex-col gap-4"
+      >
+        <p className="text-sm text-fg-2">{intro}</p>
+        {canPick && !finding && (
           <>
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-fg-2">{t.genres.towards}</span>
@@ -87,21 +111,49 @@ export function GenreRadioDialog() {
               </div>
             )}
             <div className="flex flex-col gap-2 pt-1">
-              <button
-                type="submit"
-                disabled={busy || !to.trim()}
-                className="flex h-11 items-center justify-center gap-2 rounded-full bg-accent text-[15px] font-semibold text-accent-ink disabled:opacity-50"
-              >
-                {genreLabel(from)} <ArrowRightIcon size={16} weight="bold" /> {to.trim() ? genreLabel(to.trim()) : "…"}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void go(null)}
-                className="flex h-11 items-center justify-center gap-2 rounded-full bg-surface-3 text-[15px] font-medium hover:bg-surface-4 disabled:opacity-50"
-              >
-                <RadioIcon size={18} /> {t.genres.onlyThis(genreLabel(from))}
-              </button>
+              {purpose === "play" ? (
+                <>
+                  <button
+                    type="submit"
+                    disabled={busy || !target}
+                    className="flex h-11 items-center justify-center gap-2 rounded-full bg-accent text-[15px] font-semibold text-accent-ink disabled:opacity-50"
+                  >
+                    {genreLabel(from!)} <ArrowRightIcon size={16} weight="bold" /> {target ? genreLabel(target) : "…"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void play(null)}
+                    className="flex h-11 items-center justify-center gap-2 rounded-full bg-surface-3 text-[15px] font-medium hover:bg-surface-4 disabled:opacity-50"
+                  >
+                    <RadioIcon size={18} /> {t.genres.onlyThis(genreLabel(from!))}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="submit"
+                    disabled={busy || !target}
+                    className="flex min-h-11 flex-col items-center justify-center rounded-[22px] bg-accent px-4 py-2 text-[15px] font-semibold text-accent-ink disabled:opacity-50"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ArrowRightIcon size={16} weight="bold" /> {t.genres.fadeTo(target ? genreLabel(target) : "…")}
+                    </span>
+                    <span className="text-xs font-normal opacity-80">{purpose === "queue" ? t.genres.fadeQueueHint : t.genres.fadePlaylistHint}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !target}
+                    onClick={() => void steer("mix")}
+                    className="flex min-h-11 flex-col items-center justify-center rounded-[22px] bg-surface-3 px-4 py-2 text-[15px] font-medium hover:bg-surface-4 disabled:opacity-50"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ArrowsMergeIcon size={18} /> {t.genres.mixIn(target ? genreLabel(target) : "…")}
+                    </span>
+                    <span className="text-xs font-normal text-fg-2">{purpose === "queue" ? t.genres.mixQueueHint : t.genres.mixPlaylistHint}</span>
+                  </button>
+                </>
+              )}
             </div>
           </>
         )}

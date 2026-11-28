@@ -60,6 +60,8 @@ export const config = {
   location: process.env.MUSIKE_LOCATION ?? "BR",
   /** Last.fm API key (free, last.fm/api/account/create): genres in the statistics, genre pages, radio between genres. */
   lastfmKey: (process.env.MUSIKE_LASTFM_KEY ?? "").trim(),
+  /** Tests only: a stand-in for Last.fm's API. */
+  lastfmUrl: process.env.MUSIKE_LASTFM_URL || null,
   /** HTTP for youtubei.js; the platform's own fetch here (the Android app passes its native one). */
   fetch: undefined as typeof fetch | undefined,
 };

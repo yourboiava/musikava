@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, screen, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell } from "electron";
 import type { RunningServer } from "../../server/src/app.js";
 import { backupLibraryOnUpdate } from "./backup.js";
 
@@ -36,6 +36,7 @@ const loadServer = async () => ({
   ...(await import("../../server/src/tools.js")),
   ...(await import("../../server/src/i18n.js")),
   HttpError: (await import("../../server/src/types.js")).HttpError,
+  lastfm: await import("../../server/src/lastfm.js"),
 });
 
 const THEME = {
@@ -61,12 +62,14 @@ const isLang = (v: unknown): v is Lang => v === "en" || v === "pt-BR" || v === "
 
 /**
  * `server`: the Musike server the app shows, instead of this computer's own library (Settings > Server);
- * `lastServer`: kept when switching back, to reconnect easily.
+ * `lastServer`: kept when switching back, to reconnect easily;
+ * `lastfmKey`: the Last.fm API key for genres on this computer (Settings > Genres), sealed (see `seal`).
  */
 interface Settings {
   lang?: Lang;
   server?: string | null;
   lastServer?: string;
+  lastfmKey?: string | null;
 }
 
 function readSettings(): Settings {
@@ -76,6 +79,7 @@ function readSettings(): Settings {
       lang: isLang(s.lang) ? s.lang : undefined,
       server: typeof s.server === "string" ? serverAddress(s.server) : null,
       lastServer: typeof s.lastServer === "string" ? (serverAddress(s.lastServer) ?? undefined) : undefined,
+      lastfmKey: typeof s.lastfmKey === "string" ? s.lastfmKey : null,
     };
   } catch {
     return {}; // first launch
@@ -87,6 +91,24 @@ function writeSettings(change: Settings) {
     writeFileSync(settingsFile, JSON.stringify({ ...readSettings(), ...change }));
   } catch {
     /* not critical */
+  }
+}
+
+/**
+ * A secret for settings.json: encrypted by the system (Windows: DPAPI, the user's own; macOS: the Keychain) where it
+ * can, so the file alone doesn't give it away; as it is where the system can't (Linux without a keyring).
+ */
+function seal(secret: string): string {
+  return safeStorage.isEncryptionAvailable() ? `enc:${safeStorage.encryptString(secret).toString("base64")}` : `raw:${secret}`;
+}
+
+function unseal(sealed: string | null | undefined): string | null {
+  if (!sealed) return null;
+  try {
+    if (sealed.startsWith("enc:")) return safeStorage.decryptString(Buffer.from(sealed.slice(4), "base64"));
+    return sealed.startsWith("raw:") ? sealed.slice(4) : null;
+  } catch {
+    return null; // sealed by another user or machine
   }
 }
 
@@ -300,6 +322,8 @@ async function launch() {
     return;
   }
   const s = await loadServer();
+  // Genres: the key from Settings, or MUSIKE_LASTFM_KEY if there's one in the environment.
+  s.lastfm.setLastfmKey(unseal(readSettings().lastfmKey));
   // Show progress while yt-dlp and Deno download on the first launch.
   const report = setInterval(() => {
     splash.webContents.executeJavaScript(`window.update(${JSON.stringify(s.downloads(lang))})`).catch(() => {});
@@ -385,6 +409,26 @@ ipcMain.handle("musike:connect", async (event, input: unknown): Promise<ConnectR
   writeSettings({ server: url, lastServer: url });
   relaunch(win);
   return { ok: true };
+});
+
+type LastfmKeyResult = { ok: true; enabled: boolean } | { ok: false; error: string };
+
+/**
+ * Settings > Genres: the Last.fm API key for this computer's own library (null removes it). Checked with Last.fm
+ * first. Not for a Musike server's pages: a server has its own (MUSIKE_LASTFM_KEY).
+ */
+ipcMain.handle("musike:lastfm-key", async (event, input: unknown): Promise<LastfmKeyResult> => {
+  if (!fromThisApp(event) || !server || readSettings().server) return { ok: false, error: "Not available here." };
+  const s = await loadServer();
+  const key = typeof input === "string" ? input.trim().slice(0, 100) : "";
+  try {
+    if (key) await s.lastfm.checkLastfmKey(key);
+  } catch (err) {
+    return { ok: false, error: err instanceof s.HttpError ? s.tr(lang, err.text) : (err as Error).message };
+  }
+  writeSettings({ lastfmKey: key ? seal(key) : null });
+  s.lastfm.setLastfmKey(key || null);
+  return { ok: true, enabled: s.lastfm.lastfmEnabled() };
 });
 
 /** This computer's own library (library.json), to copy into an account on the server. */

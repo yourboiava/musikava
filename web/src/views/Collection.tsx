@@ -1,15 +1,4 @@
-import {
-  ArrowsClockwiseIcon,
-  ArrowsDownUpIcon,
-  DotsThreeIcon,
-  MagnifyingGlassIcon,
-  PauseIcon,
-  PencilSimpleIcon,
-  PlayIcon,
-  RadioIcon,
-  ShuffleIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, ArrowsDownUpIcon, CompassIcon, DotsThreeIcon, MagnifyingGlassIcon, PauseIcon, PencilSimpleIcon, PlayIcon, RadioIcon, ShuffleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Cover, type CoverKind } from "../components/Cover";
@@ -27,6 +16,7 @@ import { paths } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { selectShownQueue, selectShownStatus, usePlayer } from "../player/player";
 import { useLibrary } from "../stores/library";
+import { askSteerPlaylist, useLastfm } from "../lib/genres";
 
 interface Props {
   kind: CoverKind;
@@ -55,6 +45,7 @@ export default function Collection({ kind }: Props) {
   const radio = playlist?.radio;
   // What saving keeps: the ticked tracks still in it (the others are dropped).
   const keptN = radio && playlist ? playlist.tracks.filter((x) => radio.kept.includes(x.id)).length : 0;
+  const lastfm = useLastfm();
   const newRadio = lib.playlists.find((p) => p.radio);
   // Showing the radio playlist when a new radio replaced it (here or on another device): on to the new one.
   const wasRadio = useRef(false);
@@ -185,6 +176,19 @@ export default function Collection({ kind }: Props) {
               <ArrowsClockwiseIcon size={17} className={cn(lib.regenerating === playlist.id && "animate-spin")} />
               {lib.regenerating === playlist.id ? t.radio.regenerating : t.radio.regenerate}
             </button>
+            {lastfm && (
+              <button
+                type="button"
+                onClick={() => askSteerPlaylist(playlist.id, playlist.tracks.find((x) => x.id === radio.seed) ?? playlist.tracks[0] ?? null)}
+                disabled={lib.regenerating === playlist.id}
+                title={t.genres.steerPlaylistTitle}
+                aria-label={t.genres.steerPlaylistTitle}
+                className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-surface-3 px-3.5 text-sm font-medium hover:bg-surface-4 disabled:opacity-60"
+              >
+                <CompassIcon size={17} />
+                <span className="hidden md:inline">{t.genres.steer}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void lib.saveRadioPlaylist(playlist.id)}

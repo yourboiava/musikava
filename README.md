@@ -79,7 +79,7 @@ Musike started from the idea behind the old Discord music bots: a server that fe
 - **Radio playlist:** starting a radio also makes a playlist of what it queued. Tick the tracks you like, regenerate the others from the radio of the kept ones, and save it with only the ticked tracks when it's right ([how](#radio-playlist))
 - **Import from Spotify:** your Spotify playlists and Liked Songs, exported with Exportify, become Musike playlists and Favorites, each song found on YouTube Music ([how](#importing-from-spotify)). From the [upstream pull request #50](https://github.com/Ernani1234/musike/pull/50), tried here first
 - **Discover on Home:** your **Weekly Mix** (40 new tracks every Monday, from the radio of what you played most in the last four weeks and of your favorites, nothing you already have; per account, and **Save as playlist** keeps one), then YouTube Music's own picks: quick picks, curated playlists, new albums, a few moods, and the top artists and video charts of the server's country (`MUSIKE_LOCATION`) and of the world. Heavy shelves are one tile that opens in full. Off in **Settings > Layout > Home**. From the [upstream pull request #54](https://github.com/Ernani1234/musike/pull/54), with the Weekly Mix per account
-- **Genres** from [Last.fm](#genres-lastfm), with a free API key on the server: the genres you listen to in your statistics, a page for any genre (its most listened songs, artists and albums), and a radio that moves from one genre to another
+- **Genres** from [Last.fm](#genres-lastfm), with a free API key (on the server, or in Settings in the desktop app and on the phone on their own): the genres you listen to in your statistics, a page for any genre (its most listened songs, artists and albums), a radio that moves from one genre to another, and the queue or the radio playlist steered towards a genre ("more jazz")
 - **Moods** next to the genres in Search (Relax, Workout, Focus...): they open the same way, with their artists and songs
 - Recent searches remember what you opened (song, video, artist, album, playlist), each removable
 - **Share** a track, an album, an artist or a playlist as a YouTube or YouTube Music link (asked once, then in Settings)
@@ -152,7 +152,7 @@ Setting up `https://`:
 **Listen**
 - Paste a **YouTube link** (a video, a song or a Short) in the search box: it shows up on top, ready to play
 - Paste a **YouTube link** to play it right away
-- **Browse by genre:** the **Genres** button opens YouTube Music's genres (Rock, Pop, Hip-hop, Indie, Metal, Jazz…). See each genre's bands and artists (with "Load more") or all its songs in one list
+- **Browse by genre:** the **Genres** button opens the moods and one list of genres: YouTube Music's (Rock, Pop, Hip-hop, Indie, Metal, Jazz…) and, with [Last.fm](#genres-lastfm), its most used ones too. See each genre's bands and artists (with "Load more") or all its songs in one list
 - **Artists:** greatest hits, plus every album and single
 - **Albums:** open any album and play it in its original order, shuffle it, or save it as a playlist in one click
 - **Search a list:** type several songs separated by commas ("Bohemian Rhapsody, Hotel California, …"). Musike finds each one, picks the best match (you can swap it) and lets you play, favorite or send them all to a playlist
@@ -516,16 +516,29 @@ On import the server validates every track (YouTube ID, sizes, `https://` images
 
 ## Genres (Last.fm)
 
-YouTube Music doesn't say what genre a song or an artist is; [Last.fm](https://www.last.fm)'s listeners tag them. With a Last.fm API key on the server, Musike uses those tags:
+YouTube Music doesn't say what genre a song or an artist is; [Last.fm](https://www.last.fm)'s listeners tag them. With a Last.fm API key (see [The key](#the-lastfm-key)), Musike uses those tags:
 
 - **In your statistics** (Profile > Your listening): the genres of the period. Each artist's plays are shared among its main genres (by how much Last.fm's listeners use each), so a genre's share is how much of your listening it is. The first time, the genres of a few hundred artists take a minute to arrive (Last.fm takes about five questions a second); after that they're kept for a month. Tap a genre to open it.
-- **A page for every genre:** its most listened songs, artists and albums, found on YouTube Music. Open one from the statistics, from **Search > Browse by genre > Genres (Last.fm)** (the most used ones, or type any genre: "trip hop", "cantautori", "zeuhl"), or from its radio.
+- **A page for every genre:** one page with both sources, each artist and song once: YouTube Music's genre (its artists, with "Load more", and its songs) and Last.fm's (the most listened songs, artists and albums, found on YouTube Music). Open one from the statistics, from **Search > Browse by genre** (one list: YouTube Music's genres, then Last.fm's most used ones; or type any genre: "trip hop", "cantautori", "zeuhl"), or from its radio. YouTube Music's genres are matched to Last.fm's by name ("Dance & Electronic" is electronic, "R&B & Soul" is soul); the few with no Last.fm match ("Family") show YouTube Music's half only.
 - **Genre radio:** **Genre radio** on a genre's page plays its most listened songs, a different selection each time.
 - **Radio towards a genre:** from a genre's page (**Towards another genre**) or from a track's menu (**Radio towards a genre**: it starts from the main genre of the track's artist, with the track first), pick where to go. The queue moves over step by step: a third in the starting genre only, a third by artists Last.fm puts in both, a third in the other one. When it ends, the usual radio goes on from there.
+- **Steer the queue:** **Steer** next to *Up next* in the queue, then a genre ("jazz", "rock"), from the genre of the track playing (its artist's main genre):
+  - **Over to *genre*:** up next is replaced by songs moving over to it step by step, as above. The track playing goes on.
+  - **More *genre*:** songs of it (artists of both genres first) are mixed into up next, one every other: what was there stays, in its order.
 
-Only tags that read as genres are used: listeners' own lists ("seen live", "favorites"), countries, decades and instruments are left out, and "hip-hop" and "hip hop" are one. Without a key none of this shows; the phone on its own has none (the key is the server's).
+  Not on a device you're controlling: steer it on that device.
+- **Steer the radio playlist:** on a radio playlist, **Regenerate towards a genre** (the compass) does the same when regenerating: the ticked tracks stay; with **Over to *genre*** the new tracks come from the genre (the usual radio fills any left over), with **More *genre*** half of them do, mixed with the radio's.
 
-**The key:** free, at [last.fm/api/account/create](https://www.last.fm/api/account/create) (a name and a description; no callback needed). Keep it in the compose's `.env`, not in the compose itself:
+Only tags that read as genres are used: listeners' own lists ("seen live", "favorites"), countries, decades and instruments are left out, and "hip-hop" and "hip hop" are one. Without a key none of this shows.
+
+### The Last.fm key
+
+Free, at [last.fm/api/account/create](https://www.last.fm/api/account/create) (a name and a description; no callback needed). Where it goes depends on who answers the app:
+
+- **The desktop app (this computer's library) and the phone on its own:** **Settings > Genres**, paste it, **Save**. Last.fm checks it first (a wrong one is refused there). It stays on that device and isn't shown again: on Windows and macOS the desktop app keeps it encrypted by the system (DPAPI, Keychain) in its `settings.json`; on the phone, in the app's own storage. **Remove** turns genres off. On the phone the artists' genres are kept between launches, so the statistics come back quickly.
+- **A Musike server** (and the apps connected to it): `MUSIKE_LASTFM_KEY` on the server; Settings has nothing to set then.
+
+On a server, keep it in the compose's `.env`, not in the compose itself:
 
 ```bash
 read -rsp "Last.fm API key: " K && echo && printf 'MUSIKE_LASTFM_KEY=%s\n' "$K" >> .env && unset K
@@ -690,11 +703,13 @@ Every route answers JSON. Errors look like `{ "error": "message", "code"?: "tool
 | `GET` | `/api/home` | Discover: YouTube Music's picks for Home (charts, new albums, moods, curated playlists), cached 15 minutes |
 | `GET` | `/api/moods` | YouTube Music's moods (they open as `/api/genres/:gid`) |
 | `GET` | `/api/weekly-mix` | This account's Weekly Mix (`null` with an empty library), the same all week |
-| `GET` | `/api/lastfm` | `{ enabled }`: whether the server has a Last.fm key |
+| `GET` | `/api/lastfm` | `{ enabled, own }`: whether there's a Last.fm key; `own`: set in the desktop app's Settings (not `MUSIKE_LASTFM_KEY`) |
 | `POST` | `/api/genres/artists` | `{ names }`: their genres; `pending` are still being looked up (ask again) |
 | `GET` | `/api/tags/popular` | Last.fm's most used genres |
 | `GET` | `/api/tags/:tag/songs`, `/artists`, `/albums` | A genre's most listened songs, artists and albums, on YouTube Music |
-| `GET` | `/api/genre-radio?from=&to=` | A radio in `from`, or moving from `from` to `to` |
+| `GET` | `/api/genre-radio?from=&to=&mode=` | A radio in `from`, or moving from `from` to `to`; `mode=mix`: songs of `to` to mix in (artists of both first, none of `from` only) |
+| `GET` | `/api/genres/all` | YouTube Music's genres (with their Last.fm tag) and Last.fm's most used ones, as one list |
+| `GET` | `/api/genres/match?id=` or `?tag=` | A genre's other half: a YouTube Music genre's Last.fm tag, or a tag's YouTube Music genre |
 | `POST` | `/api/playlists/:pid/save` | A radio playlist saved as a playlist like the others, with only its kept tracks (409 when none is kept; one saved already is returned as it is) |
 | `PUT` / `DELETE` | `/api/library/artists/:aid` | Saves / removes an artist in the library |
 | `PUT` / `DELETE` | `/api/library/albums/:alid` | Saves / removes an album in the library |

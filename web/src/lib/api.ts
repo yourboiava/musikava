@@ -11,6 +11,16 @@ const http = httpBackend({ base: "", fetch: (input, init) => fetch(input, init) 
 
 export const api: MusikeApi = http.api;
 
+// The desktop app with this computer's own library is its own server: the Last.fm key is set in its Settings.
+const setKey = desktop && !desktop.server ? desktop.setLastfmKey : undefined;
+if (setKey) {
+  api.setLastfmKey = async (key) => {
+    const r = await setKey(key);
+    if (!r.ok) throw new ApiError(400, r.error);
+    return { enabled: r.enabled };
+  };
+}
+
 /** What a media element plays for a track: here, the server's stream proxy. The Android backend resolves it on the phone. */
 export const streamSource = (id: string, kind: "audio" | "video", height: number): string | Promise<string> =>
   http.streamPath(id, kind, height);

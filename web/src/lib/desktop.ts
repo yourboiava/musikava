@@ -13,6 +13,8 @@ interface DesktopBridge {
   connect?: (url: string | null) => Promise<{ ok: true } | { error: "invalid" | "unreachable" | "cancelled" }>;
   /** This computer's own library (null when there is none). */
   localLibrary?: () => Promise<unknown>;
+  /** Settings > Genres (this computer's own library): the Last.fm API key, checked first; null removes it. */
+  setLastfmKey?: (key: string | null) => Promise<{ ok: true; enabled: boolean } | { ok: false; error: string }>;
   updateMediaControls?: (state: { hasTrack: boolean; playing: boolean; favorite: boolean; labels: { favorite: string; previous: string; play: string; next: string } }) => void;
   onMediaAction?: (fn: (action: MediaAction) => void) => () => void;
 }
