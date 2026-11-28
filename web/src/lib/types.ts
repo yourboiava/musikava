@@ -197,6 +197,19 @@ export type ArtistShelf =
   | { kind: "playlists"; title: string; playlists: PlaylistCard[] }
   | { kind: "artists"; title: string; artists: ArtistCard[] };
 
+/** A genre as Last.fm's listeners tag it, with how much (0-100). */
+export interface GenreTag {
+  name: string;
+  weight: number;
+}
+
+/** A queue in a genre, or moving from one genre to another (`to`). */
+export interface GenreRadio {
+  from: string;
+  to: string | null;
+  tracks: Track[];
+}
+
 /** A Discover shelf on Home (Ernani1234/musike#54): YouTube Music's picks, or this person's Weekly Mix. */
 export type HomeSection =
   | { title: string; kind: "tracks"; items: Track[] }

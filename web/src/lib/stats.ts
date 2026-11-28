@@ -173,7 +173,8 @@ export function computeStats(log: PlayLog, since: number, until: number, compare
     days: days.size,
     previous: previous && previous.plays > 0 ? previous : null,
     topTracks: topTracks.slice(0, 50),
-    topArtists: [...byArtist.values()].sort((a, b) => b.count - a.count).slice(0, 20).map(strip),
+    // 100: the page lists 10, the genres are worked out from all of them.
+    topArtists: [...byArtist.values()].sort((a, b) => b.count - a.count).slice(0, 100).map(strip),
     topAlbums: [...byAlbum.values()].sort((a, b) => b.count - a.count).slice(0, 20).map(strip),
     bucket,
     series: timeline,

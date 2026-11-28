@@ -9,6 +9,8 @@ export const paths = {
   ytPlaylist: (id: string) => `/search/playlist/${id}`,
   /** A Discover shelf in full (its items come with the link, from Home). */
   section: "/discover/section",
+  /** A genre as Last.fm knows it (its songs, artists, albums and radio). */
+  tag: (name: string) => `/search/tag/${encodeURIComponent(name)}`,
   lyrics: "/lyrics",
   library: "/library",
   favorites: "/favorites",

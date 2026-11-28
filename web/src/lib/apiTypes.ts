@@ -1,4 +1,4 @@
-import type { AlbumCard, AlbumPage, ArtistCard, ArtistPage, Discover, Genre, GenreArtist, GenrePage, HomeFeed, HomeSection, Library, PlayEntry, Playlist, PlaylistCard, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
+import type { AlbumCard, AlbumPage, ArtistCard, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, PlayEntry, Playlist, PlaylistCard, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
 
 /**
  * What the app needs from a backend. The web app and the desktop app talk to the Musike server over HTTP
@@ -187,6 +187,17 @@ export interface MusikeApi {
   moods(): Promise<Genre[]>;
   /** Discover on Home: YouTube Music's picks, the same for everyone. */
   home(signal?: AbortSignal): Promise<HomeFeed>;
+  /** Genres from Last.fm: on when the server has a key (MUSIKE_LASTFM_KEY). */
+  lastfm(): Promise<{ enabled: boolean }>;
+  /** The genres of these artists; `pending`: still being looked up, ask again in a moment. */
+  genresOfArtists(names: string[]): Promise<{ tags: Record<string, GenreTag[]>; pending: string[] }>;
+  /** Last.fm's most used genres. */
+  popularTags(): Promise<string[]>;
+  tagArtists(tag: string, signal?: AbortSignal): Promise<ArtistCard[]>;
+  tagSongs(tag: string, signal?: AbortSignal): Promise<Track[]>;
+  tagAlbums(tag: string, signal?: AbortSignal): Promise<AlbumCard[]>;
+  /** A radio in a genre, or from `from` to `to`. */
+  genreRadio(from: string, to?: string | null): Promise<GenreRadio>;
   /** This person's Weekly Mix, from their library and recent plays; null with nothing to start from. */
   weeklyMix(signal?: AbortSignal): Promise<HomeSection | null>;
   genre(id: string, signal?: AbortSignal): Promise<GenrePage>;

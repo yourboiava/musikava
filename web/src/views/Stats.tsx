@@ -18,6 +18,7 @@ import { useAuth } from "../stores/auth";
 import { useLibrary } from "../stores/library";
 import { toast } from "../stores/ui";
 import { RankedTracks } from "./Artist";
+import { genreLabel, genreShares, useArtistGenres, useLastfm } from "../lib/genres";
 
 
 /** Your listening in numbers and charts, for a period of your choosing; and a picture of it to share. */
@@ -327,6 +328,8 @@ function Report({ stats, lang }: { stats: Numbers; lang: string }) {
         />
       </Section>
 
+      <Genres artists={stats.topArtists} />
+
       <div className="pt-6">
         <h2 className="px-4 pb-1 text-xl font-semibold tracking-tight md:px-6">{t.stats.topTracks}</h2>
         <RankedTracks tracks={stats.topTracks.map((x) => ({ ...x.track, plays: t.artist.yourPlays(x.count) }))} />
@@ -360,5 +363,33 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
       <span className="text-lg font-semibold tabular-nums">{value}</span>
       {sub && <span className="text-xs text-fg-3">{sub}</span>}
     </div>
+  );
+}
+
+/** The period's genres (Last.fm, when the server has a key): each artist's plays shared among its genres. */
+function Genres({ artists }: { artists: { name: string; count: number }[] }) {
+  const t = useT();
+  const enabled = useLastfm();
+  const names = artists.map((a) => a.name);
+  const { tags, pending, failed } = useArtistGenres(names, enabled);
+  if (!enabled || !artists.length) return null;
+  const shares = genreShares(artists, tags).slice(0, 10);
+  return (
+    <Section title={t.genres.statsTitle}>
+      {shares.length > 0 && (
+        <RankBars
+          items={shares.map((g) => ({
+            key: g.name,
+            label: genreLabel(g.name),
+            value: g.plays,
+            hint: `${Math.round(g.share * 100)}% · ${g.artists.slice(0, 2).join(", ")}`,
+            to: paths.tag(g.name),
+          }))}
+        />
+      )}
+      {pending > 0 && !failed && <p className="text-xs text-fg-3">{t.genres.stillLooking(pending)}</p>}
+      {failed && <p className="text-xs text-fg-3">{t.genres.lookupFailed}</p>}
+      {!shares.length && !pending && !failed && <p className="text-sm text-fg-2">{t.genres.noneKnown}</p>}
+    </Section>
   );
 }

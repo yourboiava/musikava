@@ -33,6 +33,17 @@ import {
   YT_PLAYLIST_ID,
 } from "./browse.js";
 import { config } from "./config.js";
+import {
+  genreAlbumsOf,
+  genreArtistsOf,
+  genreRadio,
+  genreSongsOf,
+  lastfmEnabled,
+  popularTags,
+  tagsOfArtists,
+  useLastfmCache,
+  youtubeFinder,
+} from "./lastfm.js";
 import { DEFAULT_USER } from "./db.js";
 import * as library from "./library.js";
 import { discover, type Discover } from "./profile.js";
@@ -178,6 +189,7 @@ function libraryParts(route: string): LibraryPart[] {
 
 export async function startServer(opts: StartOptions = {}): Promise<RunningServer> {
   const store = await openServerLibrary();
+  useLastfmCache(store.db ?? null);
   if (config.auth && !store.db) {
     store.close();
     throw new Error("MUSIKE_AUTH=on needs the library in SQLite (Node 22.13 or later, and not MUSIKE_LIBRARY=json).");
@@ -406,6 +418,34 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // Browse by genre: genre → its artists or all its songs → an artist's top songs
 
   app.get("/api/genres", async (req) => ({ genres: await genres(langOf(req)) }));
+
+  // Genres from Last.fm (MUSIKE_LASTFM_KEY): whether they're on, the genres of a list of artists (the statistics),
+  // a genre's artists, songs and albums, and the radio from one genre to another.
+  app.get("/api/lastfm", async () => ({ enabled: lastfmEnabled() }));
+  app.post("/api/genres/artists", async (req) => {
+    const { names } = (req.body ?? {}) as { names?: unknown };
+    if (!Array.isArray(names)) throw new HttpError(400, msg("invalidTag"));
+    return tagsOfArtists(names.filter((n): n is string => typeof n === "string" && !!n.trim()).map((n) => n.trim().slice(0, 200)));
+  });
+  app.get("/api/tags/popular", async () => ({ tags: await popularTags() }));
+  const tagOf = (v: unknown) => {
+    const tag = typeof v === "string" ? v.trim().slice(0, 60) : "";
+    if (!tag) throw new HttpError(400, msg("invalidTag"));
+    return tag;
+  };
+  app.get("/api/tags/:tag/artists", async (req) => ({
+    artists: await genreArtistsOf(tagOf((req.params as { tag: string }).tag), youtubeFinder(langOf(req))),
+  }));
+  app.get("/api/tags/:tag/songs", async (req) => ({
+    tracks: await genreSongsOf(tagOf((req.params as { tag: string }).tag), youtubeFinder(langOf(req))),
+  }));
+  app.get("/api/tags/:tag/albums", async (req) => ({
+    albums: await genreAlbumsOf(tagOf((req.params as { tag: string }).tag), youtubeFinder(langOf(req))),
+  }));
+  app.get("/api/genre-radio", async (req) => {
+    const q = req.query as { from?: string; to?: string };
+    return genreRadio(tagOf(q.from), q.to ? tagOf(q.to) : null, youtubeFinder(langOf(req)));
+  });
 
   // Discover (Home): the catalog's picks (the same for everyone) and the moods, as in YouTube Music.
   app.get("/api/home", (req) => home(langOf(req)));

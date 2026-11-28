@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useState } from "react";
 import { cn } from "../lib/format";
 
@@ -96,7 +97,11 @@ export function HeatMap({ grid, rows, title, hint }: { grid: number[][]; rows: s
 }
 
 /** A ranked list with a bar each: names in text colours, the bar beside carries the size. */
-export function RankBars({ items }: { items: { key: string; label: string; sub?: string; value: number; hint: string; art?: string }[] }) {
+export function RankBars({
+  items,
+}: {
+  items: { key: string; label: string; sub?: string; value: number; hint: string; art?: string; to?: string }[];
+}) {
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
     <ol className="flex flex-col gap-2.5">
@@ -110,7 +115,13 @@ export function RankBars({ items }: { items: { key: string; label: string; sub?:
           )}
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-sm font-medium">{it.label}</span>
+              {it.to ? (
+                <Link to={it.to} className="truncate text-sm font-medium underline-offset-2 hover:underline">
+                  {it.label}
+                </Link>
+              ) : (
+                <span className="truncate text-sm font-medium">{it.label}</span>
+              )}
               <span className="shrink-0 text-xs text-fg-2 tabular-nums">{it.hint}</span>
             </span>
             <span className="h-1.5 w-full rounded-full bg-surface-2">

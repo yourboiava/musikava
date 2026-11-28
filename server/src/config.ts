@@ -58,6 +58,8 @@ export const config = {
   /** YouTube Music language when a request doesn't say (the app always does). */
   lang: process.env.MUSIKE_LANG ?? "en",
   location: process.env.MUSIKE_LOCATION ?? "BR",
+  /** Last.fm API key (free, last.fm/api/account/create): genres in the statistics, genre pages, radio between genres. */
+  lastfmKey: (process.env.MUSIKE_LASTFM_KEY ?? "").trim(),
   /** HTTP for youtubei.js; the platform's own fetch here (the Android app passes its native one). */
   fetch: undefined as typeof fetch | undefined,
 };

@@ -91,6 +91,14 @@ function phoneApi(lib: library.LibraryStore): MusikeApi {
   radio: (id) => call(() => radio(id)),
   genres: () => call(() => genres(getLang())),
   moods: () => call(() => moods(getLang())),
+  // Genres need the Last.fm key a server has: on its own the phone has none.
+  lastfm: async () => ({ enabled: false }),
+  genresOfArtists: async () => ({ tags: {}, pending: [] }),
+  popularTags: async () => [],
+  tagArtists: async () => [],
+  tagSongs: async () => [],
+  tagAlbums: async () => [],
+  genreRadio: async (from) => ({ from, to: null, tracks: [] }),
   home: (signal) => call(() => home(getLang()), signal),
   weeklyMix: (signal) =>
     call(async () => {

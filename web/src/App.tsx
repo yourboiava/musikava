@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AutoplayPrompt, DevicesDialog } from "./components/Devices";
 import { AddToPlaylistDialog, ForgetDialog, RadioReplaceDialog, ShareDialog, ShortcutsDialog } from "./components/Dialogs";
+import { GenreRadioDialog } from "./components/GenreRadioDialog";
 import { MiniPlayer, TabBar } from "./components/MobileChrome";
 import { NowPlayingSheet, PanelDrawer, SidePanel } from "./components/NowPlaying";
 import { LyricsPage } from "./components/Lyrics";
@@ -35,6 +36,7 @@ import BatchSearch from "./views/BatchSearch";
 import Collection from "./views/Collection";
 import Genre from "./views/Genre";
 import SectionDetail from "./views/SectionDetail";
+import Tag from "./views/Tag";
 import Home from "./views/Home";
 import Library from "./views/Library";
 import Profile from "./views/Profile";
@@ -205,6 +207,7 @@ export default function App() {
               <Route path="/search/album/:id" element={<Album />} />
               <Route path="/search/playlist/:id" element={<YtPlaylist />} />
               <Route path="/discover/section" element={<SectionDetail />} />
+              <Route path="/search/tag/:tag" element={<Tag />} />
               <Route path={paths.lyrics} element={<LyricsPage />} />
               <Route path={paths.library} element={<Library />} />
               <Route path={paths.profile} element={<Profile />} />
@@ -237,6 +240,7 @@ export default function App() {
       <ShareDialog />
       <ForgetDialog />
       <RadioReplaceDialog />
+      <GenreRadioDialog />
       <AutoplayPrompt />
       <ShortcutsDialog />
       <DevicesDialog />

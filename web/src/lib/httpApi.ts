@@ -17,7 +17,7 @@ import {
   type TopRange,
   type UserInfo,
 } from "./apiTypes";
-import type { AlbumCard, AlbumPage, ArtistCard, ArtistPage, Discover, Genre, GenreArtist, GenrePage, HomeFeed, HomeSection, Library, PlayEntry, Playlist, PlaylistCard, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
+import type { AlbumCard, AlbumPage, ArtistCard, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, PlayEntry, Playlist, PlaylistCard, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
 
 /**
  * The Musike server over HTTP, as a backend for the app: the web and desktop apps talk to the server they were
@@ -89,6 +89,18 @@ export function httpBackend(opts: HttpBackendOptions) {
     radio: (id: string) => request<{ tracks: Track[] }>(`/api/radio/${id}`).then((r) => r.tracks),
     genres: () => request<{ genres: Genre[] }>("/api/genres").then((r) => r.genres),
     moods: () => request<{ moods: Genre[] }>("/api/moods").then((r) => r.moods),
+    lastfm: () => request<{ enabled: boolean }>("/api/lastfm").catch(() => ({ enabled: false })),
+    genresOfArtists: (names: string[]) =>
+      request<{ tags: Record<string, GenreTag[]>; pending: string[] }>("/api/genres/artists", { method: "POST", json: { names } }),
+    popularTags: () => request<{ tags: string[] }>("/api/tags/popular").then((r) => r.tags),
+    tagArtists: (tag: string, signal?: AbortSignal) =>
+      request<{ artists: ArtistCard[] }>(`/api/tags/${encodeURIComponent(tag)}/artists`, { signal }).then((r) => r.artists),
+    tagSongs: (tag: string, signal?: AbortSignal) =>
+      request<{ tracks: Track[] }>(`/api/tags/${encodeURIComponent(tag)}/songs`, { signal }).then((r) => r.tracks),
+    tagAlbums: (tag: string, signal?: AbortSignal) =>
+      request<{ albums: AlbumCard[] }>(`/api/tags/${encodeURIComponent(tag)}/albums`, { signal }).then((r) => r.albums),
+    genreRadio: (from: string, to?: string | null) =>
+      request<GenreRadio>(`/api/genre-radio?from=${encodeURIComponent(from)}${to ? `&to=${encodeURIComponent(to)}` : ""}`),
     home: (signal?: AbortSignal) => request<HomeFeed>("/api/home", { signal }),
     weeklyMix: (signal?: AbortSignal) => request<{ mix: HomeSection | null }>("/api/weekly-mix", { signal }).then((r) => r.mix),
     genre: (id: string, signal?: AbortSignal) => request<GenrePage>(`/api/genres/${encodeURIComponent(id)}`, { signal }),

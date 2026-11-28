@@ -1,4 +1,5 @@
 import {
+  ArrowsLeftRightIcon,
   ArrowSquareOutIcon,
   CheckSquareIcon,
   HeartIcon,
@@ -14,6 +15,7 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import { startRadio } from "../lib/radio";
+import { askGenreRadio, useLastfm } from "../lib/genres";
 import { share } from "../lib/share";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -56,6 +58,7 @@ export function TrackMenu() {
   const box = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const t = useT();
+  const lastfm = useLastfm();
   const navigate = useNavigate();
   const [pos, setPos] = useState({ left: 0, top: 0 });
   // The phone's sheet closes when pulled down, like the Now Playing sheet.
@@ -108,6 +111,11 @@ export function TrackMenu() {
       {!menu.noRadio && (
         <Item icon={<RadioIcon size={18} />} onClick={run(() => startRadio(menu.track))}>
           {t.trackMenu.startRadio}
+        </Item>
+      )}
+      {lastfm && (
+        <Item icon={<ArrowsLeftRightIcon size={18} />} onClick={run(() => askGenreRadio(null, menu.track))}>
+          {t.genres.radioTowards}
         </Item>
       )}
       <div className="mx-3 my-1 h-px bg-line" />

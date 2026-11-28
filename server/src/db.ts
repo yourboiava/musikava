@@ -174,6 +174,15 @@ const MIGRATIONS: string[] = [
   -- A radio playlist not saved yet: its RadioInfo (types.ts) as JSON; NULL on a playlist of yours.
   ALTER TABLE playlists ADD COLUMN radio TEXT;
   `,
+  `
+  -- Last.fm's answers (an artist's genres, a genre's artists and songs) and what they are on YouTube Music: kept
+  -- across restarts, they change slowly. Not anyone's data: shared by every account.
+  CREATE TABLE lastfm_cache (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    at INTEGER NOT NULL
+  );
+  `,
 ];
 
 /** node:sqlite, loaded only when used. Its one-time "experimental feature" warning stays out of the logs. */
