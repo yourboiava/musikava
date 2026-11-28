@@ -871,10 +871,19 @@ export interface MixSource {
 const MIX_SEEDS = 6;
 const MAX_MIX = 40;
 
-function sample<T>(arr: T[], n: number): T[] {
+/** A shuffle that comes out the same for the same seed: the same mix for the same person and week, anywhere. */
+function sample<T>(arr: T[], n: number, seed: string): T[] {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  const random = () => {
+    h = (h + 0x6d2b79f5) | 0;
+    let x = Math.imul(h ^ (h >>> 15), 1 | h);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [copy[i], copy[j]] = [copy[j]!, copy[i]!];
   }
   return copy.slice(0, n);
@@ -888,34 +897,51 @@ export function weekOf(now = Date.now()): string {
   return d.toISOString().slice(0, 10);
 }
 
-const mixes = new Map<string, Promise<HomeSection | null>>();
+const mixes = new Map<string, Promise<Track[] | null>>();
+
+/**
+ * Where a person's mix of the week is kept, so it stays the same all week whatever the device, its language or a
+ * restart of the server: a file on the server, the app's storage on the phone on its own.
+ */
+export interface MixShelf {
+  get(who: string, week: string): Promise<Track[] | null>;
+  set(who: string, week: string, tracks: Track[]): Promise<void>;
+}
 
 /**
  * A Weekly Mix for one person (`who`: their account): the radio of a few seeds, interleaved, minus everything they
- * already have or played. Half the seeds are their most played of the last weeks, half picked at random from their
- * favorites and history, so the mix follows what they listen to now without always the same few songs. Kept for
- * the week; null with nothing to start from.
+ * already have or played. Half the seeds are their most played of the last weeks, half drawn from their favorites
+ * and history, so the mix follows what they listen to now without always the same few songs. The draw is seeded by
+ * the person and the week, and the mix is kept (`shelf`): the same on every device all week, a new one on Monday;
+ * only its title follows the language asked. Null with nothing to start from.
  */
-export function weeklyMix(who: string, source: MixSource, lang: Lang, radioOf = radio): Promise<HomeSection | null> {
-  const key = `${who}|${weekOf()}|${lang}`;
-  const hit = mixes.get(key);
-  if (hit) return hit;
-  const made = (async (): Promise<HomeSection | null> => {
-    const known = new Set([...source.favorites, ...source.history, ...source.top].map((t) => t.id));
-    if (!known.size) return null;
-    const top = source.top.slice(0, MIX_SEEDS * 2);
-    const fromTop = sample(top, Math.min(MIX_SEEDS / 2, top.length));
-    const taken = new Set(fromTop.map((t) => t.id));
-    const pool = [...source.favorites, ...source.history].filter((t) => !taken.has(t.id));
-    const seeds = [...fromTop, ...sample(pool, MIX_SEEDS - fromTop.length)];
-    const lists = await Promise.all(seeds.map((t) => radioOf(t.id).catch(() => [] as Track[])));
-    const tracks = uniqueTracks(roundRobin(lists).filter((t) => !known.has(t.id))).slice(0, MAX_MIX);
-    if (!tracks.length) throw new Error("no mix tracks"); // not kept: tried again next time
-    return { title: tr(lang, msg("weeklyMixTitle")), kind: "tracks", items: tracks };
-  })();
-  mixes.set(key, made);
-  made.catch(() => mixes.get(key) === made && mixes.delete(key));
-  // Last week's mixes go.
-  for (const k of mixes.keys()) if (!k.includes(`|${weekOf()}|`)) mixes.delete(k);
-  return made;
+export async function weeklyMix(who: string, source: MixSource, lang: Lang, radioOf = radio, shelf?: MixShelf): Promise<HomeSection | null> {
+  const week = weekOf();
+  const key = `${who}|${week}`;
+  let made = mixes.get(key);
+  if (!made) {
+    made = (async (): Promise<Track[] | null> => {
+      const kept = await shelf?.get(who, week).catch(() => null);
+      if (kept?.length) return kept;
+      const known = new Set([...source.favorites, ...source.history, ...source.top].map((t) => t.id));
+      if (!known.size) return null;
+      const top = source.top.slice(0, MIX_SEEDS * 2);
+      const fromTop = sample(top, Math.min(MIX_SEEDS / 2, top.length), `${key}|top`);
+      const taken = new Set(fromTop.map((t) => t.id));
+      const pool = [...source.favorites, ...source.history].filter((t) => !taken.has(t.id));
+      const seeds = [...fromTop, ...sample(pool, MIX_SEEDS - fromTop.length, `${key}|pool`)];
+      const lists = await Promise.all(seeds.map((t) => radioOf(t.id).catch(() => [] as Track[])));
+      const tracks = uniqueTracks(roundRobin(lists).filter((t) => !known.has(t.id))).slice(0, MAX_MIX);
+      if (!tracks.length) throw new Error("no mix tracks"); // not kept: tried again next time
+      await shelf?.set(who, week, tracks).catch(() => {});
+      return tracks;
+    })();
+    const promise = made;
+    mixes.set(key, promise);
+    promise.catch(() => mixes.get(key) === promise && mixes.delete(key));
+    // Last week's mixes go.
+    for (const k of mixes.keys()) if (!k.endsWith(`|${week}`)) mixes.delete(k);
+  }
+  const tracks = await made;
+  return tracks ? { title: tr(lang, msg("weeklyMixTitle")), kind: "tracks", items: tracks } : null;
 }

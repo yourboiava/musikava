@@ -5,6 +5,9 @@ import { towards } from "../lib/genreKey";
 import type { Library, Playlist, RadioMode, SavedAlbum, SavedArtist, SavedYtPlaylist, Track } from "../lib/types";
 import { toast } from "./ui";
 
+/** Recently played: as many as the server keeps (HISTORY_LIMIT). */
+const HISTORY_MAX = 100;
+
 interface LibraryState extends Library {
   status: "idle" | "loading" | "ready" | "error";
   load: () => Promise<void>;
@@ -175,7 +178,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   },
 
   recordPlay: (track) => {
-    set((s) => ({ history: [track, ...s.history.filter((t) => t.id !== track.id)].slice(0, 60), playsVersion: s.playsVersion + 1 }));
+    set((s) => ({ history: [track, ...s.history.filter((t) => t.id !== track.id)].slice(0, HISTORY_MAX), playsVersion: s.playsVersion + 1 }));
     // With the time it was played: sent again (queued offline, or after an answer that got lost), the server knows
     // it's the same play.
     api.pushHistory(track, Date.now()).catch(() => {});

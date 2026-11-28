@@ -2,21 +2,25 @@ import { create } from "zustand";
 import { api } from "./api";
 import { isPeriod, type PeriodId } from "./periods";
 import { useAppearance } from "../stores/appearance";
+import { chosen, isLang, useI18n, type Lang } from "../i18n";
 
 // Settings that follow the account to every device, with a server: the accent colour, the period the profile opens
-// on and the name Home greets you with. Without one (the phone on its own), they stay on the device like the others.
+// on, the name Home greets you with and the language. Without one (the phone on its own), they stay on the device like the others.
 
 export interface AccountSettings {
   accent: string | null;
   profilePeriod: PeriodId | null;
   /** "" chosen empty (Home uses the account's username); null: never set on any device. */
   greetName: string | null;
+  /** Picked on any device; null: never picked (the server's MUSIKE_LANG until then). */
+  lang: Lang | null;
 }
 
 export const useAccountSettings = create<AccountSettings & { loaded: boolean }>(() => ({
   accent: null,
   profilePeriod: null,
   greetName: null,
+  lang: null,
   loaded: false,
 }));
 
@@ -26,7 +30,13 @@ export async function loadAccountSettings() {
     const s = await api.profileSettings();
     const profilePeriod = isPeriod(s.profilePeriod) ? s.profilePeriod : null;
     const greetName = typeof s.greetName === "string" ? s.greetName : null;
-    useAccountSettings.setState({ accent: s.accent, profilePeriod, greetName, loaded: true });
+    const lang = isLang(s.lang) ? s.lang : null;
+    useAccountSettings.setState({ accent: s.accent, profilePeriod, greetName, lang, loaded: true });
+    // The account's language here too, kept as this device's choice: the next start opens in it from the first frame.
+    if (lang && (lang !== useI18n.getState().lang || chosen() !== lang)) useI18n.getState().setLang(lang);
+    // A language picked on this device before it followed the account: it goes to the account, for the others.
+    const mine = chosen();
+    if (!lang && mine) saveAccountSettings({ lang: mine });
     // The account's colour and name on this device too (set first above, so they aren't sent back).
     const here = useAppearance.getState();
     if (s.accent && s.accent !== here.accent) here.set({ accent: s.accent });
@@ -42,6 +52,12 @@ export function saveAccountSettings(patch: Partial<AccountSettings>) {
   useAccountSettings.setState(patch);
   void api.setProfileSettings(patch).catch(() => {});
 }
+
+// A language picked on this device goes to the account.
+useI18n.subscribe((now, before) => {
+  const s = useAccountSettings.getState();
+  if (s.loaded && now.lang !== before.lang && now.lang !== s.lang && chosen() === now.lang) saveAccountSettings({ lang: now.lang });
+});
 
 // A colour or a name set on this device goes to the account (the name once typing stops, not at every letter).
 let typing: ReturnType<typeof setTimeout> | undefined;

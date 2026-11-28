@@ -24,7 +24,8 @@ const DEFAULT_KEY = "musike:lang-default";
 
 export const isLang = (v: unknown): v is Lang => v === "en" || v === "pt-BR" || v === "it" || v === "vi";
 
-const chosen = (): Lang | null => {
+/** The language picked on this device (or brought by the account), if any. */
+export const chosen = (): Lang | null => {
   try {
     const saved = localStorage.getItem(KEY);
     return isLang(saved) ? saved : null;

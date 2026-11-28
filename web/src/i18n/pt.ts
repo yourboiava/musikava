@@ -693,6 +693,7 @@ export const pt: Messages = {
   },
 
   server: {
+    connected: "Conectado",
     title: "Servidor",
     body: "Sua biblioteca e suas músicas neste celular, ou em um servidor Musike: aí buscas, biblioteca e músicas passam todas por ele, com a sua conta.",
     thisPhone: "Este celular",

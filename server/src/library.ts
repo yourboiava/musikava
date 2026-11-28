@@ -20,7 +20,8 @@ import {
 
 // No Node-only imports here: the Android app runs this same module, with its own storage.
 
-export const HISTORY_LIMIT = 60;
+/** Recently played: the last 100 tracks. */
+export const HISTORY_LIMIT = 100;
 export const SAVED_LIMIT = 2000;
 /** Tracks remembered in the play log of the JSON library; the least recently played go first. */
 export const PLAYS_LIMIT = 3000;

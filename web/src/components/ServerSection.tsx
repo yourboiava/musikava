@@ -1,4 +1,4 @@
-import { ArrowClockwiseIcon, CircleNotchIcon, CloudArrowUpIcon, CloudSlashIcon, DesktopIcon, DeviceMobileIcon, HardDrivesIcon, WarningIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, CheckIcon, CircleNotchIcon, CloudArrowUpIcon, CloudSlashIcon, DesktopIcon, DeviceMobileIcon, HardDrivesIcon, WarningIcon } from "@phosphor-icons/react";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { useT } from "../i18n";
 import { connection, link } from "../lib/api";
@@ -11,6 +11,15 @@ import { Field } from "./AuthScreens";
 
 const action =
   "flex h-11 items-center justify-center gap-2 rounded-full bg-surface-1 px-4 text-sm font-medium ring-1 ring-line transition-[transform,background-color] hover:bg-surface-3 active:scale-[0.98] disabled:opacity-50";
+
+/** "Musike.home.arpa/", "https://musike.home.arpa" and "https://musike.home.arpa/": the same server. */
+function sameServer(typed: string, current: string): boolean {
+  const norm = (v: string) => {
+    const s = v.trim().replace(/\/+$/, "").toLowerCase();
+    return s.includes("://") ? s : `http://${s}`;
+  };
+  return !!typed.trim() && !!current && norm(typed) === norm(current);
+}
 
 /** A warning under an http:// address: everything travels unencrypted. */
 export function InsecureNote({ url }: { url: string }) {
@@ -51,8 +60,11 @@ export function ServerSection() {
     }
   };
 
+  // Already connected to the address in the field: nothing to connect to (a different one can be typed in).
+  const here = c.mode === "server" && sameServer(address, c.url);
   const connect = (e: FormEvent) => {
     e.preventDefault();
+    if (here) return;
     void run("connect", () => c.connect(address));
   };
 
@@ -102,13 +114,23 @@ export function ServerSection() {
             {c.mode === "server" && <OfflineNote />}
             <form onSubmit={connect} className="flex flex-col gap-2">
               <Field id="server-address" label={t.server.address} value={address} onChange={setAddress} autoComplete="url" />
-              <button
-                type="submit"
-                disabled={!!busy || !address.trim()}
-                className="flex h-11 items-center justify-center rounded-full bg-accent px-6 text-sm font-semibold text-accent-ink transition-transform active:scale-[0.98] disabled:opacity-50"
-              >
-                {busy === "connect" ? t.server.connecting : t.server.connect}
-              </button>
+              {here ? (
+                <button
+                  type="submit"
+                  disabled
+                  className="flex h-11 items-center justify-center gap-2 rounded-full bg-surface-3 px-6 text-sm font-semibold text-fg-2"
+                >
+                  <CheckIcon size={18} weight="bold" /> {t.server.connected}
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!!busy || !address.trim()}
+                  className="flex h-11 items-center justify-center rounded-full bg-accent px-6 text-sm font-semibold text-accent-ink transition-transform active:scale-[0.98] disabled:opacity-50"
+                >
+                  {busy === "connect" ? t.server.connecting : t.server.connect}
+                </button>
+              )}
             </form>
             <InsecureNote url={address.trim().startsWith("https://") ? "https://" : address.trim() ? "http://" : ""} />
             {c.mode === "server" && signedIn && (

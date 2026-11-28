@@ -46,6 +46,7 @@ import { findVideoFor, radio, search, suggestions } from "../../../server/src/se
 import { HttpError, VIDEO_ID } from "../../../server/src/types";
 import { getLang, getT } from "../i18n";
 import { ApiError, type CarSettings, type Connection, type MusikeApi, type ServerLink, type SystemInfo } from "../lib/apiTypes";
+import type { Track } from "../lib/types";
 import { androidFullscreen } from "./android";
 import { makeConnection, savedConnection, serverBackend } from "./connection";
 import { media, Playback } from "./media";
@@ -82,6 +83,16 @@ useLastfmShelf({
   load: () => JSON.parse(readLocal(LASTFM_SHELF) ?? "[]") as [string, { at: number; value: string }][],
   save: (entries) => localStorage.setItem(LASTFM_SHELF, JSON.stringify(entries)),
 });
+
+/** The phone's mix of the week, kept in its storage: the same all week, through restarts and language changes. */
+const MIX_KEY = "musike:weekly-mix";
+const phoneMixShelf = {
+  get: async (_who: string, week: string) => {
+    const kept = JSON.parse(readLocal(MIX_KEY) ?? "null") as { week?: string; tracks?: Track[] } | null;
+    return kept?.week === week && Array.isArray(kept.tracks) ? kept.tracks : null;
+  },
+  set: async (_who: string, week: string, tracks: Track[]) => localStorage.setItem(MIX_KEY, JSON.stringify({ week, tracks })),
+};
 
 /** A genre name as the server's routes take it. */
 const tagOf = (v: string) => {
@@ -167,7 +178,9 @@ function phoneApi(lib: library.LibraryStore): MusikeApi {
   weeklyMix: (signal) =>
     call(async () => {
       const [l, top] = await Promise.all([lib.getLibraryLite(), lib.topPlays(Date.now() - 28 * 24 * 3600_000, 30)]);
-      return weeklyMix("phone", { favorites: l.favorites, history: l.history, top: top.map((p) => p.track) }, getLang()).catch(() => null);
+      return weeklyMix("phone", { favorites: l.favorites, history: l.history, top: top.map((p) => p.track) }, getLang(), undefined, phoneMixShelf).catch(
+        () => null,
+      );
     }, signal),
   genre: (id, signal) =>
     call(async () => {
@@ -244,14 +257,14 @@ function phoneApi(lib: library.LibraryStore): MusikeApi {
   // On the phone on its own: kept in the app's storage, like the rest of its settings.
   profileSettings: async () => {
     try {
-      const v = JSON.parse(localStorage.getItem(ACCOUNT_SETTINGS) ?? "{}") as { accent?: string; profilePeriod?: string; greetName?: string };
-      return { accent: v.accent ?? null, profilePeriod: v.profilePeriod ?? null, greetName: v.greetName ?? null };
+      const v = JSON.parse(localStorage.getItem(ACCOUNT_SETTINGS) ?? "{}") as { accent?: string; profilePeriod?: string; greetName?: string; lang?: string };
+      return { accent: v.accent ?? null, profilePeriod: v.profilePeriod ?? null, greetName: v.greetName ?? null, lang: v.lang ?? null };
     } catch {
       return { accent: null, profilePeriod: null, greetName: null };
     }
   },
   setProfileSettings: async (patch) => {
-    let v: { accent: string | null; profilePeriod: string | null; greetName?: string | null } = { accent: null, profilePeriod: null };
+    let v: { accent: string | null; profilePeriod: string | null; greetName?: string | null; lang?: string | null } = { accent: null, profilePeriod: null };
     try {
       v = { ...v, ...(JSON.parse(localStorage.getItem(ACCOUNT_SETTINGS) ?? "{}") as object), ...patch };
       localStorage.setItem(ACCOUNT_SETTINGS, JSON.stringify(v));

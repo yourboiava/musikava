@@ -28,6 +28,7 @@ import {
   moreSection,
   moods,
   weeklyMix,
+  type MixShelf,
   searchAlbums,
   searchArtists,
   searchPlaylists,
@@ -160,6 +161,8 @@ interface AccountSettings {
   profilePeriod: string | null;
   /** The name Home greets you with ("" chosen empty: the account's username); null: never set. */
   greetName: string | null;
+  /** The app's language, picked on any device; null: never picked (MUSIKE_LANG until then). */
+  lang: string | null;
 }
 
 const PROFILE_PERIODS = new Set(["7d", "1m", "3m", "12m", "all"]);
@@ -170,10 +173,12 @@ function cleanSettings(v: Record<string, unknown>): AccountSettings {
     accent: typeof v.accent === "string" && /^#[0-9a-f]{6}$/i.test(v.accent) ? v.accent.toLowerCase() : null,
     profilePeriod: typeof v.profilePeriod === "string" && PROFILE_PERIODS.has(v.profilePeriod) ? v.profilePeriod : null,
     greetName: typeof v.greetName === "string" ? v.greetName.replace(/\s+/g, " ").trim().slice(0, GREET_NAME_MAX) : null,
+    lang: typeof v.lang === "string" && APP_LANGS.has(v.lang) ? v.lang : null,
   };
 }
 
 const GREET_NAME_MAX = 40;
+const APP_LANGS = new Set(["en", "pt-BR", "it", "vi"]);
 
 /** The profile's "most played lately". */
 const PROFILE_RANGE_MS = 91 * 24 * 3600_000;
@@ -479,6 +484,18 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   app.get("/api/moods", async (req) => ({ moods: await moods(langOf(req)) }));
 
   /** This person's Weekly Mix (null with an empty library): from their own favorites, history and recent plays. */
+  // Each account's mix of the week, kept in <data>/mixes: the same on every device, through restarts.
+  const mixShelf: MixShelf = {
+    get: async (who, week) => {
+      const kept = JSON.parse(await fs.promises.readFile(path.join(config.dataDir, "mixes", `${who}.json`), "utf8")) as { week?: string; tracks?: unknown };
+      return kept.week === week && Array.isArray(kept.tracks) ? kept.tracks.flatMap((t) => { try { return [library.sanitizeTrack(t)]; } catch { return []; } }) : null;
+    },
+    set: async (who, week, tracks) => {
+      const dir = path.join(config.dataDir, "mixes");
+      await fs.promises.mkdir(dir, { recursive: true });
+      await fs.promises.writeFile(path.join(dir, `${who}.json`), JSON.stringify({ week, tracks }));
+    },
+  };
   app.get("/api/weekly-mix", async (req) => {
     const lib = libOf(req);
     const [library, top] = await Promise.all([lib.getLibraryLite(), lib.topPlays(Date.now() - 28 * 24 * 3600_000, 30)]);
@@ -486,6 +503,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       String(req.user?.id ?? DEFAULT_USER),
       { favorites: library.favorites, history: library.history, top: top.map((p) => p.track) },
       langOf(req),
+      undefined,
+      mixShelf,
     ).catch(() => null);
     return { mix };
   });
@@ -540,13 +559,13 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   });
 
   // Settings that follow the account to every device (the accent colour, the profile's default period, the name
-  // Home greets you with).
+  // Home greets you with, the language).
   const settingsOf = (req: FastifyRequest) => path.join(config.dataDir, "settings", `${req.user?.id ?? DEFAULT_USER}.json`);
   const readSettings = async (req: FastifyRequest): Promise<AccountSettings> => {
     try {
       return cleanSettings(JSON.parse(await fs.promises.readFile(settingsOf(req), "utf8")));
     } catch {
-      return { accent: null, profilePeriod: null, greetName: null };
+      return { accent: null, profilePeriod: null, greetName: null, lang: null };
     }
   };
   app.get("/api/profile/settings", async (req) => readSettings(req));

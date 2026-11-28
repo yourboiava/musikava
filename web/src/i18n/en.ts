@@ -700,6 +700,7 @@ export const en = {
   },
 
   server: {
+    connected: "Connected",
     title: "Server",
     body: "Your library and music on this phone, or on a Musike server: then searches, your library and the music all go through it, with your account.",
     thisPhone: "This phone",
