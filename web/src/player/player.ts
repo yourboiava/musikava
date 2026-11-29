@@ -5,6 +5,7 @@ import { createAudio } from "../lib/audio";
 import { desktop } from "../lib/desktop";
 import { shuffled } from "../lib/format";
 import type { Track } from "../lib/types";
+import { isPersonal, localSource, useDownloads } from "../stores/downloads";
 import { useLibrary } from "../stores/library";
 import { openSettings } from "../stores/system";
 import { toast } from "../stores/ui";
@@ -329,7 +330,7 @@ function lookupClip(track: Track): Promise<string | null> {
 
 // Video mode only counts where video can play (a phone whose server is out of reach plays audio).
 const needsClipLookup = (track: Track, preferVideo: boolean) =>
-  preferVideo && capabilities.video && track.kind === "song" && !clipFor.has(track.id);
+  preferVideo && capabilities.video && track.kind === "song" && !clipFor.has(track.id) && !isPersonal(track.id);
 
 /** No progress for this long while it should play: treated like a stream error. */
 const STALL_MS = 20_000;
@@ -341,12 +342,37 @@ export const usePlayer = create<PlayerState>((set, get) => {
   const elsewhere = () => (!localOnly && get().remote ? remoteControl : null);
 
   const kindFor = (track: Track): Kind =>
+    !isPersonal(track.id) &&
     capabilities.video &&
     get().preferVideo &&
     Date.now() > videoBlockedUntil &&
     (track.kind === "video" || !!clipFor.get(track.id))
       ? "video"
       : "audio";
+  /** Plays on this device without a connection: downloaded here (its file still there), or a file of your own. */
+  const playsOffline = (track: Track | undefined) => !!track && !!localSource(track.id);
+  /** The next track in the queue that plays without a connection (wrapping once), or null when none does. */
+  const nextDownloaded = (from: number): number | null => {
+    const queue = get().queue;
+    for (let i = from + 1; i < queue.length; i += 1) if (playsOffline(queue[i])) return i;
+    for (let i = 0; i < from; i += 1) if (playsOffline(queue[i])) return i;
+    return null;
+  };
+  /** Skips made in a row because a track couldn't be reached offline; reset once something plays. */
+  let offlineSkips = 0;
+  /**
+   * No connection and this track can't be had: the next downloaded one plays instead of the music stopping on an
+   * error for every track (Ernani1234/musike#11). Bounded by the queue's length, so it never goes round forever.
+   */
+  const skipToDownloaded = (): boolean => {
+    if (!useDownloads.getState().supported || navigator.onLine || offlineSkips >= get().queue.length) return false;
+    const next = nextDownloaded(get().index);
+    if (next === null) return false;
+    offlineSkips += 1;
+    load(next, { autoplay: true });
+    return true;
+  };
+
   /** The YouTube id to stream: the song itself, or its music video in Video mode. */
   const mediaIdFor = (track: Track, kind: Kind) =>
     kind === "video" && track.kind !== "video" ? clipFor.get(track.id)! : track.id;
@@ -399,6 +425,20 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const s = get();
     const track = s.queue[index];
     if (!track) return;
+    // No connection: only what's on this device can play. Straight to the next track that can, rather than an
+    // error for each one in between.
+    if (useDownloads.getState().supported && !navigator.onLine && !playsOffline(track)) {
+      const next = nextDownloaded(index);
+      if (next === null) {
+        activeMedia()?.pause();
+        set({ index, status: "error", statusText: { error: getT().downloads.notDownloaded }, position: 0 });
+        return;
+      }
+      if (offlineSkips < s.queue.length) {
+        offlineSkips += 1;
+        return load(next, opts);
+      }
+    }
     loadWork.abort();
     loadWork = new AbortController();
     const signal = loadWork.signal;
@@ -458,20 +498,26 @@ export const usePlayer = create<PlayerState>((set, get) => {
     });
     media.muted = s.muted;
     applyVolume();
-    if (kind === "audio") learnGain(loaded.media);
+    if (kind === "audio" && !isPersonal(track.id)) learnGain(loaded.media);
     const start = (src: string) => {
       media.src = src;
       lastProgress = Date.now();
       if (autoplay) play(media);
     };
     const begin = (h: number) => {
-      // The server's proxy URL is known right away; on Android the stream is first resolved on the phone.
-      const source = streamSource(mediaIdFor(track, kind), kind, h);
+      // Downloaded on this device (or a file of your own): played from the file, no connection needed. Otherwise
+      // the server's proxy URL is known right away; on Android the stream is first resolved on the phone.
+      const source = (kind === "audio" && localSource(track.id)) || streamSource(mediaIdFor(track, kind), kind, h);
       if (typeof source === "string") start(source);
       else
         source.then(
           (src) => live() && start(src),
-          (err: ApiError) => live() && report(err.message, err.code),
+          (err: ApiError) => {
+            if (!live()) return;
+            // No connection and this track isn't downloaded: on to the next one that is.
+            if (skipToDownloaded()) return;
+            report(err.message, err.code);
+          },
         );
     };
     const playsIn = (h: number) => {
@@ -761,8 +807,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   function warmAudio(track: Track) {
-    // An older server without the cache: the stream at least resolved ahead.
-    api.prefetchAudio(track.id).catch(() => api.prepare(track.id).catch(() => {}));
+    if (isPersonal(track.id)) return;
+    // An older server without the cache: the stream at least resolved ahead. Downloaded: nothing to fetch.
+    if (!localSource(track.id)) api.prefetchAudio(track.id).catch(() => api.prepare(track.id).catch(() => {}));
     learnGain(track.id);
   }
 
@@ -796,6 +843,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   function onStarted() {
+    offlineSkips = 0;
     const s = get();
     const track = s.queue[s.index];
     if (!track || recordedToken === token) return;
@@ -816,7 +864,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const length = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : track.duration;
     if (listening.seconds < (length > 0 ? Math.min(PLAY_COUNTS_AFTER, length / 2) : PLAY_COUNTS_AFTER)) return;
     listening.counted = true;
-    useLibrary.getState().recordPlay(track);
+    // Your own files aren't counted: they're not YouTube's, and they stay on this device.
+    if (!isPersonal(track.id)) useLibrary.getState().recordPlay(track);
   }
 
   function onEnded() {

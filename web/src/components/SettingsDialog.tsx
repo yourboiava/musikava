@@ -28,6 +28,7 @@ import { AccountSection } from "./AccountSection";
 import { ServerSection } from "./ServerSection";
 import { BackupSection } from "./BackupSection";
 import { SpotifyImport } from "./SpotifyImport";
+import { DownloadsSection } from "./DownloadsSection";
 import { LastfmSection } from "./LastfmSection";
 import { AccentPicker, LayoutSection } from "./CustomizeSection";
 import { Modal } from "./Modal";
@@ -192,6 +193,8 @@ export function SettingsDialog() {
         </section>
 
         <PlaybackSection />
+
+        <DownloadsSection />
 
         <ShareSection />
 

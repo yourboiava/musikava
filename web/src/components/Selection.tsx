@@ -1,13 +1,15 @@
-import { CheckIcon, HeartIcon, PlayIcon, PlaylistIcon, VideoCameraIcon } from "@phosphor-icons/react";
+import { CheckIcon, DownloadSimpleIcon, HeartIcon, PlayIcon, PlaylistIcon, VideoCameraIcon } from "@phosphor-icons/react";
 import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { TOUCH, useMediaQuery } from "../hooks/useMediaQuery";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { selectShown, usePlayer } from "../player/player";
+import { useDownloads } from "../stores/downloads";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
 import { useUi } from "../stores/ui";
+import { DownloadedMark } from "./Downloads";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
 
@@ -110,6 +112,7 @@ export function SelectionBar({
   const playList = usePlayer((s) => s.playList);
   const addFavorites = useLibrary((s) => s.addFavorites);
   const openAddToPlaylist = useUi((s) => s.openAddToPlaylist);
+  const canDownload = useDownloads((s) => s.supported);
   const toPlay = chosen.length ? chosen : all;
   const t = useT();
 
@@ -145,6 +148,9 @@ export function SelectionBar({
           <>
             {!noFavorite && <Action icon={<HeartIcon size={16} />} label={t.common.favorite} onClick={() => void addFavorites(chosen)} />}
             <Action icon={<PlaylistIcon size={16} />} label={t.common.playlist} onClick={() => openAddToPlaylist(chosen)} />
+            {canDownload && (
+              <Action icon={<DownloadSimpleIcon size={16} />} label={t.downloads.download} onClick={() => void useDownloads.getState().download(chosen)} />
+            )}
             {extra}
           </>
         )}
@@ -254,6 +260,7 @@ export function SelectableRow({
       >
         <span className={cn("block truncate text-[15px] leading-tight font-medium", isCurrent && "text-accent-text")}>{track.title}</span>
         <span className="mt-0.5 flex items-center gap-1.5 text-[13px] text-fg-2">
+          <DownloadedMark id={track.id} />
           {track.kind === "video" && <VideoCameraIcon size={13} className="shrink-0 text-fg-3" aria-label={t.common.video} />}
           <span className="truncate">
             {track.artist || t.common.youtube}

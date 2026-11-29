@@ -1,5 +1,5 @@
 import { getT } from "../i18n";
-import { ApiError, type CarSettings, type Connection, type MusikeApi, type ServerLink, type SystemMedia } from "./apiTypes";
+import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikeApi, type ServerLink, type SystemMedia } from "./apiTypes";
 import { desktop } from "./desktop";
 import { httpBackend } from "./httpApi";
 
@@ -83,6 +83,9 @@ export async function shareImage(blob: Blob, name: string, title: string): Promi
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return "saved";
 }
+
+/** Downloads for offline listening: the Android app's (native/downloads.ts). The browser streams only. */
+export const downloads: DownloadsBackend | null = null;
 
 /** Only the Android app needs its own bridge to the system's media controls. */
 export const systemMedia: SystemMedia | null = null;

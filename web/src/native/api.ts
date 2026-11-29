@@ -45,9 +45,10 @@ import { discover } from "../../../server/src/profile";
 import { findVideoFor, radio, search, suggestions } from "../../../server/src/search";
 import { HttpError, VIDEO_ID } from "../../../server/src/types";
 import { getLang, getT } from "../i18n";
-import { ApiError, type CarSettings, type Connection, type MusikeApi, type ServerLink, type SystemInfo } from "../lib/apiTypes";
+import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikeApi, type ServerLink, type SystemInfo } from "../lib/apiTypes";
 import type { Track } from "../lib/types";
 import { androidFullscreen } from "./android";
+import { androidDownloads } from "./downloads";
 import { makeConnection, savedConnection, serverBackend } from "./connection";
 import { media, Playback } from "./media";
 import { offlineCapable } from "./offline";
@@ -435,6 +436,25 @@ export const capabilities = {
 
 // The iPhone build runs this same code: Android's own plugins (Android Auto, the device's full screen) aren't there.
 const onAndroid = Capacitor.getPlatform() === "android";
+
+/**
+ * Downloads for offline listening (the Android app): connected to a server, the server's own stream (its cache, its
+ * yt-dlp); on the phone alone, or with the server out of reach, straight from YouTube, the way the phone plays it.
+ */
+export const downloads: DownloadsBackend | null = onAndroid
+  ? androidDownloads(async (id) => {
+      if (server && offline?.online()) {
+        try {
+          return await server.downloadUrl(id);
+        } catch {
+          /* the server's link failed: the phone's own below */
+        }
+      }
+      const audio = await resolveAudio(id);
+      // googlevideo serves the stream to the client the web view is, the one that plays it.
+      return { url: audio.url, headers: { "User-Agent": navigator.userAgent } };
+    })
+  : null;
 
 /** Android Auto's lists and searches (native/car.ts), loaded only in the Android app. */
 export const startCar: (() => void) | null = onAndroid ? () => void import("./car").then((m) => m.startCar()) : null;

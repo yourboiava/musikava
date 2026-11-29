@@ -1,8 +1,9 @@
-import { BooksIcon, HouseIcon, MagnifyingGlassIcon, UserCircleIcon } from "@phosphor-icons/react";
+import { BooksIcon, CloudArrowDownIcon, HouseIcon, MagnifyingGlassIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { NavLink, useNavigate } from "react-router";
 import { cn } from "../lib/format";
 import { useT } from "../i18n";
 import { NOW_PLAYING_HASH, paths } from "../lib/routes";
+import { useHasOffline } from "../stores/downloads";
 import { selectShown, selectShownDuration, selectShownPosition, selectShownStatus, usePlayer, useStatusText } from "../player/player";
 import { Artwork } from "./Artwork";
 import { DevicesButton, ElsewhereNote } from "./Devices";
@@ -12,18 +13,22 @@ const tabs = [
   { to: paths.home, key: "home", Icon: HouseIcon, end: true },
   { to: paths.search, key: "search", Icon: MagnifyingGlassIcon, end: false },
   { to: paths.library, key: "library", Icon: BooksIcon, end: false },
+  { to: paths.offline, key: "offline", Icon: CloudArrowDownIcon, end: false },
   { to: paths.profile, key: "profile", Icon: UserCircleIcon, end: false },
 ] as const;
 
 export function TabBar() {
   const t = useT();
+  // Offline shows once something is downloaded on this device (or there are files of your own to play).
+  const offline = useHasOffline();
+  const shown = tabs.filter((x) => x.key !== "offline" || offline);
   return (
     <nav
       aria-label={t.nav.main}
       className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/85 backdrop-blur-xl"
     >
-      <ul className="mx-auto grid h-16 max-w-md grid-cols-4">
-        {tabs.map(({ to, key, Icon, end }) => (
+      <ul className={cn("mx-auto grid h-16 max-w-md", shown.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
+        {shown.map(({ to, key, Icon, end }) => (
           <li key={to}>
             <NavLink
               to={to}

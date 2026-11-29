@@ -1,0 +1,119 @@
+import { CloudArrowDownIcon, FileAudioIcon, PlayIcon, ShuffleIcon, TrashIcon } from "@phosphor-icons/react";
+import { useEffect, useMemo } from "react";
+import { useParams } from "react-router";
+import { Artwork } from "../components/Artwork";
+import { askRemoveDownloads } from "../components/Downloads";
+import { IconButton, PlayDisc } from "../components/IconButton";
+import { BackButton, EmptyState, PageHeader } from "../components/Page";
+import { TrackList } from "../components/TrackList";
+import { useT } from "../i18n";
+import { shuffled } from "../lib/format";
+import { paths, type OfflineKind } from "../lib/routes";
+import type { Track } from "../lib/types";
+import { usePlayer } from "../player/player";
+import { albumsOf, artistsOf, inOrder, personalTrack, playlistEntries, toMb, useDownloads } from "../stores/downloads";
+import { usePlayCounts } from "./Offline";
+
+/**
+ * One of the Offline page's lists, plain: an artist's downloads, an album's, a playlist's, Download (all of them),
+ * the most played, your own files. Opens without a connection, like the rest of Offline.
+ */
+export default function OfflineList() {
+  const { kind = "all", key = "" } = useParams<{ kind: OfflineKind; key: string }>();
+  const t = useT();
+  const entries = useDownloads((s) => s.entries);
+  const collections = useDownloads((s) => s.collections);
+  const personal = useDownloads((s) => s.personal);
+  const listed = useDownloads((s) => s.listed);
+  const playList = usePlayer((s) => s.playList);
+  const counts = usePlayCounts();
+
+  useEffect(() => {
+    if (kind === "files" && !listed) void useDownloads.getState().refresh();
+  }, [kind, listed]);
+
+  const { title, sub, art, tracks, collection } = useMemo(() => {
+    const none = { title: "", sub: "", art: "", tracks: [] as Track[], collection: null as string | null };
+    if (kind === "all") return { ...none, title: t.downloads.all, sub: t.downloads.allBody, tracks: inOrder(Object.values(entries)).map((e) => e.track) };
+    if (kind === "files") return { ...none, title: t.downloads.yourFiles, sub: t.downloads.fileTrack, tracks: personal.map(personalTrack) };
+    if (kind === "top") {
+      const top = Object.values(entries)
+        .map((e) => e.track)
+        .filter((x) => (counts.get(x.id) ?? 0) > 0)
+        .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0))
+        .map((x) => ({ ...x, plays: t.artist.yourPlays(counts.get(x.id) ?? 0) }));
+      return { ...none, title: t.downloads.mostPlayed, tracks: top };
+    }
+    if (kind === "artist") {
+      const g = artistsOf(entries).find((a) => a.key === key);
+      return g ? { ...none, title: g.name, art: g.art, tracks: g.entries.map((e) => e.track) } : { ...none, title: key };
+    }
+    if (kind === "album") {
+      const g = albumsOf(entries).find((a) => a.key === key);
+      const c = Object.values(collections).find((x) => x.kind === "album" && x.id === key);
+      return g ? { ...none, title: g.name, sub: g.sub ?? "", art: g.art, tracks: g.entries.map((e) => e.track), collection: c?.key ?? null } : none;
+    }
+    const c = collections[key];
+    return c ? { ...none, title: c.name, tracks: playlistEntries(c, entries).map((e) => e.track), collection: c.key } : none;
+  }, [kind, key, entries, collections, personal, counts, t]);
+
+  const mb = toMb(tracks.reduce((n, x) => n + (entries[x.id]?.bytes ?? 0), 0));
+  const c = collection ? collections[collection] : undefined;
+
+  return (
+    <div className="pb-8">
+      <PageHeader title={title} actions={<BackButton fallback={paths.offline} />} />
+
+      <div className="relative flex flex-col items-center gap-5 px-4 pt-2 pb-6 md:flex-row md:items-end md:gap-6 md:px-6 md:pt-6">
+        {art ? (
+          <Artwork src={art} iconSize={56} className="size-40 shrink-0 rounded-[18px] shadow-[0_24px_60px_rgb(0_0_0/0.4)] md:size-48" />
+        ) : (
+          <span className="grid size-40 shrink-0 place-items-center rounded-[18px] bg-surface-3 text-accent-text md:size-48">
+            {kind === "files" ? <FileAudioIcon size={56} /> : <CloudArrowDownIcon size={56} weight="fill" />}
+          </span>
+        )}
+        <div className="flex min-w-0 flex-col items-center gap-2 text-center md:items-start md:text-left">
+          <h1 className="max-w-full text-[28px] leading-[1.1] font-bold tracking-tight break-words md:text-5xl">{title}</h1>
+          {sub && <p className="text-sm text-fg-2">{sub}</p>}
+          <p className="font-mono text-[13px] text-fg-2">
+            {kind === "files" ? t.common.tracks(tracks.length) : t.downloads.summary(tracks.length, mb)}
+          </p>
+        </div>
+      </div>
+
+      {tracks.length > 0 && (
+        <div className="flex items-center gap-2 px-4 pb-4 md:px-6">
+          <PlayDisc label={t.common.playX(title)} px={56} onClick={() => playList(tracks, 0)}>
+            <PlayIcon size={24} weight="fill" />
+          </PlayDisc>
+          <IconButton label={t.collection.shuffle} size="lg" onClick={() => playList(shuffled(tracks), 0)}>
+            <ShuffleIcon size={24} />
+          </IconButton>
+          {c && (
+            <IconButton
+              label={t.downloads.removeX(c.name)}
+              size="lg"
+              onClick={() =>
+                askRemoveDownloads({ name: c.name, tracks, collection: { kind: c.kind, id: c.id, name: c.name, artist: c.artist, art: c.art } })
+              }
+            >
+              <TrashIcon size={22} />
+            </IconButton>
+          )}
+        </div>
+      )}
+
+      {tracks.length ? (
+        <div className="px-2 md:px-3">
+          <TrackList tracks={tracks} showAlbum={kind !== "album" && kind !== "files"} />
+        </div>
+      ) : (
+        <EmptyState
+          icon={kind === "files" ? <FileAudioIcon size={28} /> : <CloudArrowDownIcon size={28} />}
+          title={kind === "files" ? t.downloads.yourFiles : t.downloads.empty}
+          body={kind === "files" ? (listed ? t.downloads.noFiles : t.downloads.reading) : t.downloads.emptyBody}
+        />
+      )}
+    </div>
+  );
+}

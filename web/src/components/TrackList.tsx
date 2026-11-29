@@ -8,10 +8,12 @@ import { selectShown, usePlayer } from "../player/player";
 import { useAppearance } from "../stores/appearance";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
+import { isPersonal } from "../stores/downloads";
 import { useUi } from "../stores/ui";
 import { AlbumLink, ArtistLink } from "./ArtistLink";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
+import { DownloadedMark } from "./Downloads";
 import { Check, pressedOn, SelectedCount, SelectionBar, Short } from "./Selection";
 
 interface RowProps {
@@ -133,6 +135,7 @@ const TrackRow = memo(function TrackRow({
           {track.title}
         </p>
         <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] text-fg-2">
+          <DownloadedMark id={track.id} />
           {track.kind === "video" && <VideoCameraIcon size={13} className="shrink-0 text-fg-3" aria-label={t.common.video} />}
           {/* On phones the whole row plays; there the artist is one tap away in the row's menu. */}
           <ArtistLink track={track} className="relative z-10 truncate md:pointer-events-auto" />
@@ -149,6 +152,7 @@ const TrackRow = memo(function TrackRow({
       <div className="relative z-10 hidden items-center gap-1 md:flex">
         <button
           type="button"
+          disabled={isPersonal(track.id)}
           onClick={() => void toggleFavorite(track)}
           aria-label={isFavorite ? t.common.removeFromFavorites : t.common.addToFavorites}
           title={isFavorite ? t.common.removeFromFavorites : t.common.addToFavorites}
@@ -287,7 +291,8 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
             showAlbum={showAlbum}
             onPlay={() => {
               playList(context ?? tracks, i);
-              pushRecent({ kind: "track", track: tracks[i] });
+              // A file of your own stays out of Recent: it plays on this device only.
+              if (!isPersonal(t.id)) pushRecent({ kind: "track", track: tracks[i] });
             }}
             selectable={!!selection && !keep}
             selected={picked.has(t.id)}

@@ -39,6 +39,7 @@ This fork runs as a **Windows** app, as an **Android** and **Android TV** app th
 - [Moving your library (backup)](#moving-your-library-backup)
 - [Importing from Spotify](#importing-from-spotify)
 - [Genres (Last.fm)](#genres-lastfm)
+- [Downloads for offline listening](#downloads-for-offline-listening)
 - [Accounts](#accounts)
 - [Backups](#backups)
 - [Keyboard shortcuts](#keyboard-shortcuts)
@@ -103,6 +104,7 @@ Musike started from the idea behind the old Discord music bots: a server that fe
 - Out of the Now Playing sheet, a playing video goes on in a small window you can drag anywhere on the screen and close
 
 **Android**
+- **Downloads for offline listening:** a track from its menu, a whole album or playlist from its page (with the space it takes, asked first), or the tracks you pick. They go to a folder you choose, on the phone or on the SD card, sorted by artist and album, and play without a connection; the **Offline** tab has them all ([how](#downloads-for-offline-listening)). From the [upstream pull request #11](https://github.com/Ernani1234/musike/pull/11), moved to a folder of your choosing
 - **YouTube links:** **Share > Musike** from YouTube or YouTube Music plays the video in Musike, and Musike can open the YouTube links you tap ([how](#youtube-links))
 - **Android Auto:** your favorites, playlists, recently played and the queue in the car. With "Display over other apps" allowed, opening Musike in the car with the app closed starts it in the background and resumes the last track. A log of the car's requests (**Settings > Android Auto**) helps when something doesn't show
 - Connected to the server, the phone also plays video, streamed by the server
@@ -559,6 +561,33 @@ and pass it to the `musike` service:
       MUSIKE_LASTFM_KEY: ${MUSIKE_LASTFM_KEY:-}
 ```
 
+## Downloads for offline listening
+
+The Android app downloads tracks to listen without a connection, on that phone only (each phone has its own).
+
+- **Where:** **Settings > Downloads > Pick a folder** opens Android's folder picker: any folder on the phone or on the SD card. Musike needs no storage permission for it, the files stay where you can see them (a music player or a file manager finds them), and they stay there if you uninstall Musike: pick the same folder again and the downloads are back
+- **How much:** the space this phone gives to downloads, in MB (2048 at first). When it's used up, Musike stops and says so; raise it in Settings. Downloads also stop before the phone itself runs out of storage
+- **What:** only what you ask for. A track from its menu (**Download**), an album or a playlist from the download button on its page (Favorites and saved YouTube playlists too), or the tracks you pick. An album or playlist first says how many tracks and about how many MB. A track added to the playlist later isn't downloaded on its own, and one taken out of it stays downloaded (in **Offline > Download**); a download goes only when you remove it: from its menu, from the album's or playlist's page (its tracks in another downloaded album or playlist stay), or all of them in Settings
+- **In the background:** one track at a time, with a notification while they run, and small messages when they start, end or fail. **Stop** in Settings or on the Offline page
+- **Where it comes from:** connected to a server, the server's own stream (its cache, its yt-dlp); on the phone alone, or with the server out of reach, straight from YouTube, the way the phone plays it
+- **Offline:** a tab that shows once something is downloaded. Laid out like an artist's page: play or shuffle everything, your most played downloads, the artists (each opens its tracks), the albums, the playlists (**Download**, always there, has every track downloaded in one list) and your own files
+- **Your own files:** audio files you put in the folder yourself (any format the phone plays, FLAC too) show under **Your files** and play there. They aren't on YouTube: they stay on this phone, don't count in your statistics and have no radio or lyrics
+- Downloaded tracks have a small mark on their row, and play from the file even when you're online. Plays made offline count in your statistics like the others (sent to the server when it's back)
+- With no connection, the player skips the tracks of the queue that aren't downloaded
+
+In the folder:
+
+```
+Musike/
+  <Artist>/<Album>/01 - <Title>.m4a     tracks of an album, numbered
+  <Artist>/Singles/<Title>.m4a          no album (singles, videos: their audio)
+  Playlist/<Name>.m3u8                  each playlist downloaded, for any player
+  Playlist/Download.m3u8                every download
+  .musike/index.json                    what Musike downloaded
+```
+
+The folder names follow the app's language when the track is downloaded ("Singoli" in Italian). If the folder you pick is itself called Musike, everything goes straight into it.
+
 ## Importing from Spotify
 
 Spotify doesn't let other apps read your library directly, so the import goes through [Exportify](https://exportify.net), a free site that saves your Spotify playlists as CSV files.
@@ -842,10 +871,10 @@ iOS limits background playback for PWAs; Audio mode works better than Video. The
 - [x] Video quality to choose, changing without a gap; the next tracks ready before their turn
 - [x] Sleep timer, the same volume for every track, a copy of the library every day
 - [x] A playlist from every radio: keep tracks, regenerate the rest, save it
+- [x] Downloads for offline listening on Android, in a folder of your choosing (the Windows app and the server next)
 
 **Open ideas, no promises**
 - [ ] Video on Android on its own
-- [ ] Download playlists to listen without a connection
 - [ ] Artists in Android Auto
 - [ ] Automatic updates for the Windows app
 

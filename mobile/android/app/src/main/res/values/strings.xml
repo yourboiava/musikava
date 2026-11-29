@@ -11,4 +11,6 @@
     <string name="playback_previous">Previous</string>
     <string name="car_open_app">Open Musike on your phone</string>
     <string name="car_open_app_hint">It opens by itself if allowed in Settings, Android Auto</string>
+    <string name="downloads_channel">Downloads</string>
+    <string name="downloads_title">Downloading for offline</string>
 </resources>

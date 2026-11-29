@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AutoplayPrompt, DevicesDialog } from "./components/Devices";
 import { AddToPlaylistDialog, ForgetDialog, RadioReplaceDialog, ShareDialog, ShortcutsDialog } from "./components/Dialogs";
+import { DownloadDialog } from "./components/Downloads";
 import { GenreRadioDialog } from "./components/GenreRadioDialog";
 import { MiniPlayer, TabBar } from "./components/MobileChrome";
 import { NowPlayingSheet, PanelDrawer, SidePanel } from "./components/NowPlaying";
@@ -25,6 +26,7 @@ import { legacyRedirect, NOW_PLAYING_HASH, paths } from "./lib/routes";
 import { selectHasShown, usePlayer } from "./player/player";
 import { useAuth } from "./stores/auth";
 import { useDevices } from "./stores/devices";
+import { useDownloads } from "./stores/downloads";
 import { useLibrary } from "./stores/library";
 import { useRecent } from "./stores/recent";
 import { openSettings, useSystem } from "./stores/system";
@@ -43,6 +45,8 @@ import Library from "./views/Library";
 import LibraryAll from "./views/LibraryAll";
 import Profile from "./views/Profile";
 import Stats from "./views/Stats";
+import Offline from "./views/Offline";
+import OfflineList from "./views/OfflineList";
 import Search from "./views/Search";
 
 const SHEET_HASH = `#${NOW_PLAYING_HASH}`;
@@ -66,6 +70,9 @@ export default function App() {
     void loadLibrary();
     void useRecent.getState().load();
   }, [loadLibrary]);
+
+  // What's downloaded on this device (the Android app): the folder checked, its list read.
+  useEffect(() => void useDownloads.getState().init(), []);
 
   // Without the devices' connection (a server on http), what other devices changed isn't heard: fetched again when
   // the window comes back after a while.
@@ -219,6 +226,8 @@ export default function App() {
               <Route path={paths.favorites} element={<Collection kind="favorites" />} />
               <Route path={paths.history} element={<Collection kind="history" />} />
               <Route path="/playlist/:id" element={<Collection kind="playlist" />} />
+              <Route path={paths.offline} element={<Offline />} />
+              <Route path="/offline/:kind/:key?" element={<OfflineList />} />
               <Route path="*" element={<Home />} />
             </Routes>
           )}
@@ -244,6 +253,7 @@ export default function App() {
       <ShareDialog />
       <ForgetDialog />
       <RadioReplaceDialog />
+      <DownloadDialog />
       <GenreRadioDialog />
       <AutoplayPrompt />
       <ShortcutsDialog />

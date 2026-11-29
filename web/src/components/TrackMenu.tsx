@@ -2,6 +2,7 @@ import {
   ArrowsLeftRightIcon,
   ArrowSquareOutIcon,
   CheckSquareIcon,
+  DownloadSimpleIcon,
   HeartIcon,
   ListPlusIcon,
   MicrophoneStageIcon,
@@ -27,6 +28,7 @@ import { useT } from "../i18n";
 import { cn } from "../lib/format";
 import { paths } from "../lib/routes";
 import { usePlayer } from "../player/player";
+import { isPersonal, useDownloads } from "../stores/downloads";
 import { useLibrary } from "../stores/library";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
@@ -60,6 +62,10 @@ export function TrackMenu() {
   const t = useT();
   const lastfm = useLastfm();
   const navigate = useNavigate();
+  const canDownload = useDownloads((s) => s.supported);
+  const downloaded = useDownloads((s) => (menu ? !!s.entries[menu.track.id] : false));
+  // A file of your own: it plays, and nothing else (it isn't on YouTube, nor in your library).
+  const personal = !!menu && isPersonal(menu.track.id);
   const [pos, setPos] = useState({ left: 0, top: 0 });
   // The phone's sheet closes when pulled down, like the Now Playing sheet.
   const y = useSwipeDown(sheet, close, !!menu && !isMd);
@@ -108,16 +114,18 @@ export function TrackMenu() {
       <Item icon={<ListPlusIcon size={18} />} onClick={run(() => usePlayer.getState().addToQueue(menu.track))}>
         {t.trackMenu.addToQueue}
       </Item>
-      {!menu.noRadio && (
+      {!menu.noRadio && !personal && (
         <Item icon={<RadioIcon size={18} />} onClick={run(() => startRadio(menu.track))}>
           {t.trackMenu.startRadio}
         </Item>
       )}
-      {lastfm && (
+      {lastfm && !personal && (
         <Item icon={<ArrowsLeftRightIcon size={18} />} onClick={run(() => askGenreRadio(null, menu.track))}>
           {t.genres.radioTowards}
         </Item>
       )}
+      {!personal && (
+      <>
       <div className="mx-3 my-1 h-px bg-line" />
       <Item
         icon={<HeartIcon size={18} weight={isFavorite ? "fill" : "regular"} className={isFavorite ? "text-accent-text" : ""} />}
@@ -128,6 +136,19 @@ export function TrackMenu() {
       <Item icon={<PlaylistIcon size={18} />} onClick={() => openAddToPlaylist([menu.track])}>
         {t.trackMenu.addToPlaylist}
       </Item>
+      {canDownload && (
+        <Item
+          danger={downloaded}
+          icon={downloaded ? <TrashIcon size={18} /> : <DownloadSimpleIcon size={18} />}
+          onClick={run(() =>
+            downloaded
+              ? void useDownloads.getState().remove([menu.track.id])
+              : void useDownloads.getState().download([menu.track]),
+          )}
+        >
+          {downloaded ? t.downloads.remove : t.downloads.download}
+        </Item>
+      )}
       {menu.playlistId && (
         <Item
           danger
@@ -173,6 +194,8 @@ export function TrackMenu() {
       <Item icon={<EraserIcon size={18} />} onClick={() => useUi.getState().openForget(menu.track)}>
         {t.forget.menu}
       </Item>
+      </>
+      )}
     </div>
   );
 

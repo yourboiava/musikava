@@ -1,5 +1,8 @@
 export type LibraryKind = "playlists" | "artists" | "albums" | "saved";
 
+/** The Offline page's lists: an artist's downloads, an album's, a playlist's, all of them, your own files. */
+export type OfflineKind = "artist" | "album" | "playlist" | "all" | "files" | "top";
+
 /** Every page's address, in one place. */
 export const paths = {
   home: "/",
@@ -24,6 +27,9 @@ export const paths = {
   playlist: (id: string) => `/playlist/${id}`,
   profile: "/profile",
   stats: "/profile/stats",
+  /** What's downloaded on this device (the Android app), and the audio files of your own next to it. */
+  offline: "/offline",
+  offlineList: (kind: OfflineKind, key = "") => `/offline/${kind}${key ? `/${encodeURIComponent(key)}` : ""}`,
 };
 
 /** Hash that opens the full-screen Now Playing sheet on phones (so Back closes it). */

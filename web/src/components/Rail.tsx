@@ -1,5 +1,6 @@
 import {
   BooksIcon,
+  CloudArrowDownIcon,
   UserCircleIcon,
   ClockCounterClockwiseIcon,
   GearSixIcon,
@@ -17,6 +18,7 @@ import { paths } from "../lib/routes";
 import { useAppearance } from "../stores/appearance";
 import { useLibrary } from "../stores/library";
 import { needsAttention, useSystem } from "../stores/system";
+import { useHasOffline } from "../stores/downloads";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { Logo, LogoMark } from "./Brand";
@@ -26,6 +28,7 @@ const nav = [
   { to: paths.home, key: "home", Icon: HouseIcon, end: true },
   { to: paths.search, key: "search", Icon: MagnifyingGlassIcon, end: false },
   { to: paths.library, key: "library", Icon: BooksIcon, end: false },
+  { to: paths.offline, key: "offline", Icon: CloudArrowDownIcon, end: false },
   { to: paths.profile, key: "profile", Icon: UserCircleIcon, end: false },
 ] as const;
 
@@ -106,6 +109,7 @@ export function Rail() {
   const createPlaylist = useLibrary((s) => s.createPlaylist);
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
+  const offline = useHasOffline();
 
   return (
     <aside data-rail className="island hidden w-[78px] shrink-0 md:flex wide:w-[256px]">
@@ -118,7 +122,7 @@ export function Rail() {
         </div>
 
         <nav aria-label={t.nav.main} className="flex flex-col gap-1 px-2">
-          {nav.map(({ to, key, Icon, end }) => (
+          {nav.filter((x) => x.key !== "offline" || offline).map(({ to, key, Icon, end }) => (
             <NavLink
               key={to}
               to={to}

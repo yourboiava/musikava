@@ -2,6 +2,7 @@ import { ArrowsClockwiseIcon, ArrowsDownUpIcon, CompassIcon, DotsThreeIcon, Magn
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Cover, type CoverKind } from "../components/Cover";
+import { DownloadButton } from "../components/Downloads";
 import { NamePlaylistDialog } from "../components/Dialogs";
 import { IconButton, PlayDisc } from "../components/IconButton";
 import { Artwork } from "../components/Artwork";
@@ -148,6 +149,10 @@ export default function Collection({ kind }: Props) {
           >
             <ArrowsDownUpIcon size={24} />
           </IconButton>
+        )}
+        {/* Downloading a playlist (Favorites too): only what's in it now; tracks added later aren't fetched on their own. */}
+        {kind !== "history" && !radio && (
+          <DownloadButton tracks={tracks} collection={{ kind: "playlist", id: playlist?.id ?? "favorites", name }} />
         )}
         {kind === "playlist" && (
           <IconButton label={t.collection.more} size="lg" onClick={() => setMoreOpen(true)}>

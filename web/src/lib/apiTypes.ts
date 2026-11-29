@@ -80,6 +80,57 @@ export interface CarSettings {
   shareLog(text: string): Promise<void>;
 }
 
+/** An audio file in the downloads folder: the app's own downloads and anything the person put there. */
+export interface DeviceFile {
+  /** Where the platform opens it (an Android content:// document). */
+  uri: string;
+  /** Relative to the folder picked: "Musike/Artist/Album/01 - Title.m4a". */
+  path: string;
+  name: string;
+  size: number;
+  mime: string;
+  modified: number;
+}
+
+/** A downloaded file, as written. */
+export interface SavedFile {
+  uri: string;
+  path: string;
+  bytes: number;
+  mime: string;
+}
+
+/**
+ * Downloads for offline listening, kept in a folder the person picks (the Android app: on the phone or on its SD
+ * card). The app's stores/downloads.ts decides what goes where; this only moves the files.
+ */
+export interface DownloadsBackend {
+  /** The system's folder picker: null when cancelled. The folder stays usable after restarts. */
+  pickFolder(): Promise<{ tree: string; name: string } | null>;
+  /** Whether the folder can still be written to (an SD card swapped, the access taken back). */
+  canWrite(tree: string): Promise<boolean>;
+  /** Free space where the folder is, in bytes; null when it can't be told. `probe`: a file in it to ask about. */
+  freeBytes(tree: string, probe: string): Promise<number | null>;
+  /** Where a track's audio is fetched from: the server's stream when connected to one, YouTube's otherwise. */
+  source(id: string): Promise<{ url: string; headers: Record<string, string> }>;
+  /** Downloads `url` into `dir`/`name` (the extension is added from its type). */
+  download(
+    job: { id: string; tree: string; dir: string; name: string; url: string; headers: Record<string, string> },
+    onProgress: (bytes: number, total: number) => void,
+  ): Promise<SavedFile>;
+  cancel(id: string): Promise<void>;
+  /** A file (by its uri, or its path when that's unknown), and its folders up to `keep` once empty. */
+  remove(job: { tree: string; uri: string; path: string; dir: string; keep: string }): Promise<void>;
+  writeText(tree: string, path: string, text: string): Promise<void>;
+  readText(tree: string, path: string): Promise<string | null>;
+  /** Every audio file in the folder, the app's and the person's own. */
+  list(tree: string): Promise<DeviceFile[]>;
+  /** A notification that keeps the downloads going with the app in the background. */
+  keepAwake(on: boolean, text: string): Promise<void>;
+  /** What the player plays a file from. */
+  playUrl(uri: string, name: string): string;
+}
+
 export class ApiError extends Error {
   /**
    * `fromServer`: Musike itself answered (a JSON error). False when something in between did: a reverse proxy

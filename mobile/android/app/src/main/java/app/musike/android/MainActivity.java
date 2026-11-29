@@ -50,7 +50,10 @@ public class MainActivity extends BridgeActivity {
         forgetPlayedLink(getIntent(), savedInstanceState != null);
         registerPlugin(MusikePlaybackPlugin.class);
         registerPlugin(MusikeDevicePlugin.class);
+        registerPlugin(MusikeStoragePlugin.class);
         super.onCreate(savedInstanceState);
+        // Downloaded songs play from the folder picked for them, seekable (see MediaWebViewClient).
+        bridge.setWebViewClient(new MediaWebViewClient(bridge));
         // Draw behind the status and navigation bars on every Android version; the page pads itself
         // (env(safe-area-inset-*)) and the SystemBars plugin keeps the icons readable for the theme.
         EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));

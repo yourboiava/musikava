@@ -15,6 +15,7 @@ import { albumTypeOf, useAlbumTypes } from "../lib/albumTypes";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { Artwork } from "../components/Artwork";
+import { DownloadButton } from "../components/Downloads";
 import { IconButton, PlayDisc } from "../components/IconButton";
 import { BackButton, EmptyState, PageHeader } from "../components/Page";
 import { SelectableTrackList } from "../components/Selection";
@@ -147,21 +148,30 @@ export default function Album() {
           >
             <ShareNetworkIcon size={24} />
           </IconButton>
+          <DownloadButton
+            tracks={tracks}
+            collection={{ kind: "album", id: album.id, name: title, artist: album.artist, art: album.art || album.thumb }}
+            album={{ title, artist: album.artist }}
+          />
           {saved ? (
+            // On a phone the row is full (the download button too): the pill keeps its icon, its words for wider screens.
             <Link
               to={paths.playlist(saved)}
-              className="ml-1 flex h-11 items-center gap-2 rounded-full bg-accent-soft px-4 text-sm font-medium text-accent-text"
+              title={t.album.openPlaylist}
+              className="ml-1 flex h-11 shrink-0 items-center gap-2 rounded-full bg-accent-soft px-4 text-sm font-medium whitespace-nowrap text-accent-text max-[439px]:px-3"
             >
-              {t.album.openPlaylist} <ArrowRightIcon size={16} />
+              <PlaylistIcon size={18} className="min-[440px]:hidden" />
+              <span className="max-[439px]:sr-only">{t.album.openPlaylist}</span> <ArrowRightIcon size={16} />
             </Link>
           ) : (
             <button
               type="button"
               disabled={saving}
               onClick={() => void save()}
-              className="ml-1 flex h-11 items-center gap-2 rounded-full bg-surface-3 px-4 text-sm font-medium transition-transform hover:bg-surface-4 active:scale-[0.97] disabled:opacity-60"
+              title={t.album.saveAsPlaylist}
+              className="ml-1 flex h-11 shrink-0 items-center gap-2 rounded-full bg-surface-3 px-4 text-sm font-medium whitespace-nowrap transition-transform hover:bg-surface-4 active:scale-[0.97] disabled:opacity-60 max-[439px]:px-3"
             >
-              <PlaylistIcon size={18} /> {t.album.saveAsPlaylist}
+              <PlaylistIcon size={18} /> <span className="max-[439px]:sr-only">{t.album.saveAsPlaylist}</span>
             </button>
           )}
         </div>

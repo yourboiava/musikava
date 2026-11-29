@@ -10,4 +10,6 @@
     <string name="playback_previous">Bài trước</string>
     <string name="car_open_app">Mở Musike trên điện thoại</string>
     <string name="car_open_app_hint">Ứng dụng tự mở nếu được cho phép trong Cài đặt, Android Auto</string>
+    <string name="downloads_channel">Tải xuống</string>
+    <string name="downloads_title">Đang tải để nghe ngoại tuyến</string>
 </resources>

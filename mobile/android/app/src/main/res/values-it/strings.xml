@@ -7,4 +7,6 @@
     <string name="playback_previous">Precedente</string>
     <string name="car_open_app">Apri Musike sul telefono</string>
     <string name="car_open_app_hint">Si apre da solo se lo consenti in Impostazioni, Android Auto</string>
+    <string name="downloads_channel">Download</string>
+    <string name="downloads_title">Download per l\'ascolto offline</string>
 </resources>

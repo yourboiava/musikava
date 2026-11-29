@@ -103,6 +103,12 @@ export function serverBackend(url: string) {
           return `${url.replace(/^https:/, "wss:")}/api/sync?ticket=${encodeURIComponent(ticket)}`;
         }
       : null,
+    /** The track's audio straight from the server, for a download (Android's HTTP stack fetches it, http:// too). */
+    async downloadUrl(id: string): Promise<{ url: string; headers: Record<string, string> }> {
+      const st = await linkToken(`${id}/audio`);
+      const path = http.streamPath(id, "audio", 0);
+      return { url: url + path + (st ? `?st=${encodeURIComponent(st)}` : ""), headers: { ...HEADERS } };
+    },
     async streamUrl(id: string, kind: "audio" | "video" = "audio", height = 360): Promise<string> {
       const st = await linkToken(`${id}/${kind}`);
       const path = http.streamPath(id, kind, height);
