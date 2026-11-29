@@ -906,6 +906,9 @@ export const en = {
     log: "Android Auto log",
     logBody: (n: number) => (n ? `${n} recent events. If something doesn't work in the car, send it along.` : "Nothing yet: it fills in once the car connects."),
     sendLog: "Send",
+    lyrics: "Lyrics in the car",
+    lyricsBody:
+      "The line being sung shows under the title, in place of the artist (synced lyrics only). Also from the car's Lyrics button. Reading it while driving is a distraction: it's meant for passengers, or when parked.",
     songs: (n: number) => (n === 1 ? "1 song" : `${n} songs`),
   },
 

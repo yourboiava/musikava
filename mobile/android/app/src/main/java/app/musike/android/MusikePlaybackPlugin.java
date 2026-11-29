@@ -112,6 +112,13 @@ public class MusikePlaybackPlugin extends Plugin {
         Boolean playing = call.getBoolean("playing");
         Double position = call.getDouble("position");
         Double duration = call.getDouble("duration");
+        // The car's buttons and lyrics (absent: unchanged). "favorite" present but null: the track can't be one.
+        boolean hasFavorite = call.getData().has("favorite");
+        Boolean favorite = call.getBoolean("favorite");
+        Boolean shuffle = call.getBoolean("shuffle");
+        String repeat = call.getString("repeat");
+        Boolean lyrics = call.getBoolean("lyrics");
+        String line = call.getString("line");
         main.post(() -> {
             PlaybackService.NowPlaying state = PlaybackService.state;
             long now = SystemClock.elapsedRealtime();
@@ -128,6 +135,12 @@ public class MusikePlaybackPlugin extends Plugin {
             if (playing != null) state.playing = playing;
             if (duration != null) state.durationMs = Math.max(0, Math.round(duration * 1000));
             else if (title != null) state.durationMs = 0; // a new track, not loaded yet
+            if (hasFavorite || shuffle != null || repeat != null || lyrics != null) state.extras = true;
+            if (hasFavorite) state.favorite = favorite;
+            if (shuffle != null) state.shuffle = shuffle;
+            if (repeat != null) state.repeat = repeat;
+            if (lyrics != null) state.lyrics = lyrics;
+            if (line != null) state.line = line;
             PlaybackService.refresh(getContext());
         });
         call.resolve();

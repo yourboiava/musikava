@@ -108,7 +108,7 @@ Musike started from the idea behind the old Discord music bots: a server that fe
 **Android**
 - **Downloads for offline listening:** a track from its menu, a whole album or playlist from its page (with the space it takes, asked first), or the tracks you pick. They go to a folder you choose, on the phone or on the SD card, sorted by artist and album, and play without a connection; the **Offline** tab has them all ([how](#downloads-for-offline-listening)). From the [upstream pull request #11](https://github.com/Ernani1234/musike/pull/11), moved to a folder of your choosing
 - **YouTube links:** **Share > Musike** from YouTube or YouTube Music plays the video in Musike, and Musike can open the YouTube links you tap ([how](#youtube-links))
-- **Android Auto:** your favorites, playlists, recently played and the queue in the car. With "Display over other apps" allowed, opening Musike in the car with the app closed starts it in the background and resumes the last track. A log of the car's requests (**Settings > Android Auto**) helps when something doesn't show
+- **Android Auto:** your favorites, playlists, recently played and the queue in the car, and buttons next to play and skip: **favorite**, a **radio** from the song playing, the **lyrics** under the title, **shuffle** and **repeat** ([more](#android-auto)). With "Display over other apps" allowed, opening Musike in the car with the app closed starts it in the background and resumes the last track. A log of the car's requests (**Settings > Android Auto**) helps when something doesn't show
 - Connected to the server, the phone also plays video, streamed by the server
 - **Full screen** in the cinema view hides the system bars and turns a landscape video sideways, even with auto-rotate off; Back leaves it. In the cinema view a tap shows the controls, the next one pauses
 
@@ -365,6 +365,15 @@ In the car, Musike shows up among the media apps with your favorites, playlists,
 4. Disconnect from the car and connect again.
 
 To have Musike start by itself when you open it in the car with the app closed, allow **Display over other apps** for Musike (**Settings > Apps > Musike**). If something doesn't show in the car, **Settings > Android Auto** in Musike keeps a log of the car's requests.
+
+Next to play, pause and skip, the car shows Musike's own buttons (the first four, the rest under the car's "more" button):
+
+- **Favorite:** adds the song playing to your favorites, or takes it out (the heart is full when it's in)
+- **Radio:** a radio from the song playing, as from its menu. A radio playlist you changed isn't asked about in the car: the songs ticked in it are saved as a playlist first, then the new radio takes its place
+- **Lyrics:** the line being sung shows under the title, in place of the artist (synced lyrics only), until you press it again. Also in **Settings > Android Auto**. Reading it while driving is a distraction: it's meant for passengers, or when parked
+- **Shuffle** and **Repeat** (all, this song, off)
+
+On Android 13 and later the phone's media controls show the first two as well. Videos can't show in Android Auto: Google is opening it to video apps only while parked, rolling out from late 2026 for phones with Android 17, and for apps that sign up with Google.
 
 To build the APK yourself you need JDK 21 and the Android SDK (Android Studio installs both): `pnpm install && pnpm --filter @musike/mobile apk` (creates `release/Musike-Setup-<version>-Android.apk`; unsigned unless `mobile/android/keystore.properties` points to your signing key). With `MUSIKE_APP_ID=<another id>` the APK installs next to the official app instead of replacing it (an APK signed with another key can't update it).
 

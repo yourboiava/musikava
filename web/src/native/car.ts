@@ -1,7 +1,10 @@
 import { getT } from "../i18n";
 import { api } from "../lib/api";
+import type { LyricLine } from "../lib/apiTypes";
+import { useCarLyrics } from "../lib/carLyrics";
 import type { Track } from "../lib/types";
 import { locally, selectCurrent, usePlayer } from "../player/player";
+import { isPersonal } from "../stores/downloads";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
 import { Playback } from "./media";
@@ -148,12 +151,134 @@ async function search(query: string) {
   if (results.length) locally(() => usePlayer.getState().playList(results.slice(0, MAX), 0));
 }
 
+// The car's own buttons, next to play, pause and skip (PlaybackService.playbackState): favorite, a radio from the
+// track playing, the lyrics under the title, shuffle and repeat. What they show comes from here; pressing one
+// comes back as an "action". Like everything the car does, they drive this phone's own player.
+
+type Buttons = { favorite: boolean | null; shuffle: boolean; repeat: "off" | "all" | "one"; lyrics: boolean };
+let shown: Buttons | null = null;
+
+/** Tells the car how its buttons look now: only what changed since the last time. */
+function syncButtons() {
+  const p = usePlayer.getState();
+  const track = selectCurrent(p);
+  const now: Buttons = {
+    // A file of your own isn't YouTube's: no heart for it.
+    favorite: !track || isPersonal(track.id) ? null : useLibrary.getState().favorites.some((f) => f.id === track.id),
+    shuffle: p.shuffle,
+    repeat: p.repeat,
+    lyrics: useCarLyrics.getState().on,
+  };
+  if (shown && shown.favorite === now.favorite && shown.shuffle === now.shuffle && shown.repeat === now.repeat && shown.lyrics === now.lyrics) {
+    return;
+  }
+  shown = now;
+  void Playback.update(now).catch(() => {});
+}
+
+/**
+ * A radio from the track playing, from the car: nobody can answer a question on the phone while driving, so a
+ * changed radio playlist isn't asked about. The tracks ticked in it are saved as a playlist first (the dialog's
+ * "Save"), then the new radio takes its place.
+ */
+async function carRadio() {
+  const track = selectCurrent(usePlayer.getState());
+  if (!track || isPersonal(track.id)) return;
+  const lib = useLibrary.getState();
+  const radio = lib.playlists.find((x) => x.radio);
+  if (radio?.radio?.edited && radio.tracks.some((x) => radio.radio?.kept.includes(x.id))) {
+    await lib.saveRadioPlaylist(radio.id).catch(() => false);
+  }
+  locally(() => usePlayer.getState().startRadio(track));
+}
+
+function carFavorite() {
+  const track = selectCurrent(usePlayer.getState());
+  if (track && !isPersonal(track.id)) void useLibrary.getState().toggleFavorite(track);
+}
+
+// The synced lyrics in the car: the line being sung goes under the title (in place of the artist), from the same
+// lyrics the app shows. Only while chosen, only synced lyrics; between lines and without any, the artist.
+
+let lines: LyricLine[] = [];
+let lyricsOf: string | null = null;
+let lyricsWork: AbortController | null = null;
+let sentLine = "";
+let ticker: ReturnType<typeof setInterval> | undefined;
+
+function sendLine(text: string) {
+  if (text === sentLine) return;
+  sentLine = text;
+  void Playback.update({ line: text }).catch(() => {});
+}
+
+/** The line at `position`: a moment early, as lyric files time the voice and not the beat (as in the app). */
+function lineAt(position: number): string {
+  const at = position + 0.2;
+  let low = 0;
+  let high = lines.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (lines[mid]!.time <= at) {
+      found = mid;
+      low = mid + 1;
+    } else high = mid - 1;
+  }
+  return found >= 0 ? lines[found]!.text.trim() : "";
+}
+
+function tick() {
+  if (!lines.length) return;
+  sendLine(lineAt(usePlayer.getState().position));
+}
+
+/** The lyrics of the track playing, when they're to be shown in the car. */
+function loadLyrics() {
+  const track = selectCurrent(usePlayer.getState());
+  const on = useCarLyrics.getState().on;
+  const want = on && track && !isPersonal(track.id) ? track.id : null;
+  if (want === lyricsOf) return;
+  lyricsOf = want;
+  lyricsWork?.abort();
+  lines = [];
+  sendLine("");
+  clearInterval(ticker);
+  ticker = undefined;
+  if (!want || !track) return;
+  const work = new AbortController();
+  lyricsWork = work;
+  api
+    .lyrics(track, work.signal)
+    .then((found) => {
+      if (work.signal.aborted || !found?.synced || found.lines.length < 2) return;
+      lines = found.lines;
+      ticker = setInterval(tick, 400);
+      tick();
+    })
+    .catch(() => {});
+}
+
 let started = false;
 
 /** Answers the car (Android only; the service asks only while Android Auto is connected). */
 export function startCar() {
   if (started) return;
   started = true;
+  // The buttons and the lyrics follow the track, shuffle, repeat, your favorites and the lyrics' switch.
+  syncButtons();
+  loadLyrics();
+  usePlayer.subscribe((s, prev) => {
+    if (s.queue[s.index] !== prev.queue[prev.index] || s.shuffle !== prev.shuffle || s.repeat !== prev.repeat) {
+      syncButtons();
+      loadLyrics();
+    }
+  });
+  useLibrary.subscribe((s, prev) => s.favorites !== prev.favorites && syncButtons());
+  useCarLyrics.subscribe(() => {
+    syncButtons();
+    loadLyrics();
+  });
   void Playback.addListener("browse", (e) => {
     browse(e.parent)
       .catch(() => [] as CarItem[])
@@ -163,6 +288,11 @@ export function startCar() {
   void Playback.addListener("action", (e) => {
     if (e.action === "playItem" && e.value) void play(e.value).catch(() => {});
     else if (e.action === "search") void search(e.value ?? "").catch(() => {});
+    else if (e.action === "favorite") carFavorite();
+    else if (e.action === "radio") void carRadio().catch(() => {});
+    else if (e.action === "lyrics") useCarLyrics.getState().set(!useCarLyrics.getState().on);
+    else if (e.action === "shuffle") locally(() => usePlayer.getState().toggleShuffle());
+    else if (e.action === "repeat") locally(() => usePlayer.getState().cycleRepeat());
   });
   // The car's own requests, also those made before the page started (the car opened the app).
   void Playback.addListener("car", (e) => {

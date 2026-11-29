@@ -894,6 +894,9 @@ export const pt: Messages = {
     log: "Registro do Android Auto",
     logBody: (n: number) => (n ? `${n} eventos recentes. Se algo não funcionar no carro, envie.` : "Nada ainda: preenche quando o carro conecta."),
     sendLog: "Enviar",
+    lyrics: "Letra no carro",
+    lyricsBody:
+      "A linha sendo cantada aparece sob o título, no lugar do artista (só letras sincronizadas). Também pelo botão Letra no carro. Ler dirigindo distrai: é para quem está ao lado, ou com o carro parado.",
     songs: (n: number) => (n === 1 ? "1 música" : `${n} músicas`),
   },
 

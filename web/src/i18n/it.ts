@@ -896,6 +896,9 @@ export const it: Messages = {
     logBody: (n) =>
       n ? `${n} eventi recenti. Se qualcosa non funziona in auto, invialo.` : "Ancora vuoto: si riempie quando l'auto si collega.",
     sendLog: "Invia",
+    lyrics: "Testo nell'auto",
+    lyricsBody:
+      "La riga cantata compare sotto il titolo, al posto dell'artista (solo testi sincronizzati). Si accende anche dal tasto Testo nell'auto. Leggerla guidando distrae: è pensata per chi è seduto accanto, o a macchina ferma.",
     songs: (n) => (n === 1 ? "1 brano" : `${n} brani`),
   },
 

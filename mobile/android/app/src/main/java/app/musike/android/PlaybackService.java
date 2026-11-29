@@ -91,6 +91,8 @@ public class PlaybackService extends MediaBrowserService {
         Arrays.asList("com.google.android.projection.gearhead", "com.google.android.apps.automotive.templates.host")
     );
     private static final String ROOT = "root";
+    /** The car's buttons next to play, pause and skip (see playbackState), in the order they show. */
+    private static final Set<String> CUSTOM = new HashSet<>(Arrays.asList("favorite", "radio", "lyrics", "shuffle", "repeat"));
     /** The queue changes all the time: always asked afresh, never kept. */
     private static final String QUEUE = "queue";
     /** Lists kept for the car (the most recently shown), saved so they show even before the app opens. */
@@ -111,6 +113,17 @@ public class PlaybackService extends MediaBrowserService {
         /** When positionMs was measured (elapsedRealtime), so the system can keep the clock moving on its own. */
         long positionAt = SystemClock.elapsedRealtime();
         long durationMs;
+        /**
+         * The car's extra buttons, once the app reports them (an older page doesn't): whether the track is a
+         * favorite (null: it can't be one, a file of your own), shuffle, repeat ("off", "all", "one"), and the
+         * synced lyrics shown under the title ("lyrics" on, the line being sung).
+         */
+        boolean extras;
+        Boolean favorite;
+        boolean shuffle;
+        String repeat = "off";
+        boolean lyrics;
+        String line = "";
 
         long currentPositionMs() {
             return playing ? positionMs + (SystemClock.elapsedRealtime() - positionAt) : positionMs;
@@ -446,6 +459,12 @@ public class PlaybackService extends MediaBrowserService {
                 }
 
                 @Override
+                public void onCustomAction(String action, Bundle extras) {
+                    // The car's own buttons (see playbackState): the app does them, so only while it's open.
+                    if (CUSTOM.contains(action) && appOpen()) emit(action, -1);
+                }
+
+                @Override
                 public void onPlayFromSearch(String query, Bundle extras) {
                     String q = query == null ? "" : query;
                     if (appOpen()) emit("search", -1, q);
@@ -641,6 +660,12 @@ public class PlaybackService extends MediaBrowserService {
             .putString(MediaMetadata.METADATA_KEY_ALBUM, state.album)
             .putLong(MediaMetadata.METADATA_KEY_DURATION, state.durationMs > 0 ? state.durationMs : -1);
         if (artwork != null) b.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork);
+        // The lyrics in the car: the line being sung under the title, in place of the artist (the "display"
+        // fields, which the car shows when they're there; the artist stays the artist for everything else).
+        if (state.lyrics && !state.line.isEmpty()) {
+            b.putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, state.title);
+            b.putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, state.line);
+        }
         return b.build();
     }
 
@@ -655,15 +680,47 @@ public class PlaybackService extends MediaBrowserService {
             PlaybackState.ACTION_SEEK_TO |
             PlaybackState.ACTION_PLAY_FROM_MEDIA_ID |
             PlaybackState.ACTION_PLAY_FROM_SEARCH;
-        return new PlaybackState.Builder()
+        PlaybackState.Builder b = new PlaybackState.Builder()
             .setActions(actions)
             .setState(
                 state.playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
                 state.positionMs,
                 state.playing ? 1f : 0f,
                 state.positionAt
-            )
-            .build();
+            );
+        if (state.extras) {
+            // The car shows these next to play, pause and skip (the first four), the rest under its "more" button.
+            // Android 13 and later also show the first two (favorite, radio) in the phone's media controls.
+            if (state.favorite != null) {
+                b.addCustomAction(
+                    custom(
+                        "favorite",
+                        state.favorite ? R.string.car_unfavorite : R.string.car_favorite,
+                        state.favorite ? R.drawable.ic_car_favorite_on : R.drawable.ic_car_favorite
+                    )
+                );
+            }
+            b.addCustomAction(custom("radio", R.string.car_radio, R.drawable.ic_car_radio));
+            b.addCustomAction(
+                custom("lyrics", state.lyrics ? R.string.car_lyrics_off : R.string.car_lyrics_on, state.lyrics ? R.drawable.ic_car_lyrics_on : R.drawable.ic_car_lyrics)
+            );
+            b.addCustomAction(
+                custom("shuffle", state.shuffle ? R.string.car_shuffle_off : R.string.car_shuffle_on, state.shuffle ? R.drawable.ic_car_shuffle_on : R.drawable.ic_car_shuffle)
+            );
+            b.addCustomAction(
+                custom(
+                    "repeat",
+                    "all".equals(state.repeat) ? R.string.car_repeat_one : "one".equals(state.repeat) ? R.string.car_repeat_off : R.string.car_repeat_all,
+                    "all".equals(state.repeat) ? R.drawable.ic_car_repeat_all : "one".equals(state.repeat) ? R.drawable.ic_car_repeat_one : R.drawable.ic_car_repeat
+                )
+            );
+        }
+        return b.build();
+    }
+
+    /** A button of the car's: its label says what pressing it does, its icon how things are now. */
+    private PlaybackState.CustomAction custom(String action, int label, int icon) {
+        return new PlaybackState.CustomAction.Builder(action, getString(label), icon).build();
     }
 
     private Notification buildNotification() {

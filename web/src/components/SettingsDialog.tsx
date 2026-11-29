@@ -20,6 +20,7 @@ import { useShare } from "../lib/share";
 import { saveAccountSettings, useAccountSettings } from "../lib/accountSettings";
 import { DEFAULT_PERIODS, periodName, type PeriodId } from "../lib/periods";
 import { car } from "../lib/api";
+import { useCarLyrics } from "../lib/carLyrics";
 import { usePlayer } from "../player/player";
 import { useAuth } from "../stores/auth";
 import { useSystem } from "../stores/system";
@@ -30,7 +31,7 @@ import { BackupSection } from "./BackupSection";
 import { SpotifyImport } from "./SpotifyImport";
 import { DownloadsSection } from "./DownloadsSection";
 import { LastfmSection } from "./LastfmSection";
-import { AccentPicker, LayoutSection } from "./CustomizeSection";
+import { AccentPicker, LayoutSection, SwitchRow } from "./CustomizeSection";
 import { Modal } from "./Modal";
 
 function Segmented<T extends string>({
@@ -365,6 +366,8 @@ function ShareSection() {
 /** Android Auto: whether the app may open itself from the car, and the car's log to send along. */
 function CarSection() {
   const t = useT();
+  const carLyrics = useCarLyrics((s) => s.on);
+  const setCarLyrics = useCarLyrics((s) => s.set);
   const [info, setInfo] = useState<{ background: boolean; xiaomi: boolean; log: string[] } | null>(null);
   useEffect(() => {
     const read = () => void car?.info().then(setInfo).catch(() => {});
@@ -397,6 +400,9 @@ function CarSection() {
         >
           {t.car.allow}
         </button>
+      </div>
+      <div className="rounded-[14px] bg-surface-1 ring-1 ring-line">
+        <SwitchRow label={t.car.lyrics} body={t.car.lyricsBody} checked={carLyrics} onChange={setCarLyrics} />
       </div>
       <div className="flex items-center justify-between gap-3 rounded-[14px] bg-surface-1 p-3 ring-1 ring-line">
         <span className="flex min-w-0 flex-col">

@@ -14,8 +14,18 @@ interface PlaybackPlugin {
     playing?: boolean;
     position?: number;
     duration?: number;
+    /** The car's buttons (native/car.ts): null, the track can't be a favorite (a file of your own). */
+    favorite?: boolean | null;
+    shuffle?: boolean;
+    repeat?: "off" | "all" | "one";
+    /** The synced lyrics in the car: on or off, and the line being sung. */
+    lyrics?: boolean;
+    line?: string;
   }): Promise<void>;
-  /** Buttons pressed outside the app; and from Android Auto, "playItem" (value: the item's id) and "search". */
+  /**
+   * Buttons pressed outside the app; and from Android Auto, "playItem" (value: the item's id), "search", and its own
+   * buttons: "favorite", "radio", "lyrics", "shuffle", "repeat".
+   */
   addListener(event: "action", fn: (e: { action: string; position?: number; value?: string }) => void): Promise<PluginListenerHandle>;
   /** Android Auto asks what a folder holds (see native/car.ts); the answer goes back through browseResult. */
   addListener(event: "browse", fn: (e: { request: string; parent: string }) => void): Promise<PluginListenerHandle>;

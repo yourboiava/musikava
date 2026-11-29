@@ -9,4 +9,14 @@
     <string name="car_open_app_hint">Ele abre sozinho se permitido em Configurações, Android Auto</string>
     <string name="downloads_channel">Downloads</string>
     <string name="downloads_title">Baixando para ouvir offline</string>
+    <string name="car_favorite">Adicionar aos favoritos</string>
+    <string name="car_unfavorite">Remover dos favoritos</string>
+    <string name="car_radio">Rádio desta música</string>
+    <string name="car_lyrics_on">Mostrar a letra</string>
+    <string name="car_lyrics_off">Ocultar a letra</string>
+    <string name="car_shuffle_on">Ativar aleatório</string>
+    <string name="car_shuffle_off">Desativar aleatório</string>
+    <string name="car_repeat_all">Repetir tudo</string>
+    <string name="car_repeat_one">Repetir esta música</string>
+    <string name="car_repeat_off">Não repetir</string>
 </resources>

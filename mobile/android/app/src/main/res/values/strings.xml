@@ -13,4 +13,14 @@
     <string name="car_open_app_hint">It opens by itself if allowed in Settings, Android Auto</string>
     <string name="downloads_channel">Downloads</string>
     <string name="downloads_title">Downloading for offline</string>
+    <string name="car_favorite">Add to favorites</string>
+    <string name="car_unfavorite">Remove from favorites</string>
+    <string name="car_radio">Radio from this song</string>
+    <string name="car_lyrics_on">Show lyrics</string>
+    <string name="car_lyrics_off">Hide lyrics</string>
+    <string name="car_shuffle_on">Shuffle on</string>
+    <string name="car_shuffle_off">Shuffle off</string>
+    <string name="car_repeat_all">Repeat all</string>
+    <string name="car_repeat_one">Repeat this song</string>
+    <string name="car_repeat_off">Repeat off</string>
 </resources>

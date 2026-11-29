@@ -12,4 +12,14 @@
     <string name="car_open_app_hint">Ứng dụng tự mở nếu được cho phép trong Cài đặt, Android Auto</string>
     <string name="downloads_channel">Tải xuống</string>
     <string name="downloads_title">Đang tải để nghe ngoại tuyến</string>
+    <string name="car_favorite">Thêm vào yêu thích</string>
+    <string name="car_unfavorite">Xóa khỏi yêu thích</string>
+    <string name="car_radio">Radio từ bài hát này</string>
+    <string name="car_lyrics_on">Hiện lời bài hát</string>
+    <string name="car_lyrics_off">Ẩn lời bài hát</string>
+    <string name="car_shuffle_on">Bật phát ngẫu nhiên</string>
+    <string name="car_shuffle_off">Tắt phát ngẫu nhiên</string>
+    <string name="car_repeat_all">Lặp lại tất cả</string>
+    <string name="car_repeat_one">Lặp lại bài này</string>
+    <string name="car_repeat_off">Tắt lặp lại</string>
 </resources>
