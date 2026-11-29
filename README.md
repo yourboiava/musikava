@@ -94,10 +94,12 @@ Musike started from the idea behind the old Discord music bots: a server that fe
 - **What comes next is ready before its turn:** while a track plays, the next two tracks' audio is fetched into the server's cache, and in Video mode the next video is checked (a clip that can't play gives way to its song's audio) and downloaded in the quality it will play in
 - When YouTube asks to confirm you're not a bot, the track stops and is tried again after 1 and 3 minutes, instead of skipping through the queue; video falls back to audio for a while
 - The loading spinner is a stop button: a track stuck loading can be let go
+- **What you queue comes first:** a track you add to the queue (from its menu or by swiping it) plays after the ones you queued before it and before the rest of the album or playlist playing and what a radio added; **Play next** puts it ahead of them all. They stay next when you turn shuffle on, and the queue marks them
 - **Windows taskbar:** Favorite, Previous, Play/Pause and Next on the app's thumbnail in the taskbar, also for the device you control. From the [upstream pull request #53](https://github.com/Ernani1234/musike/pull/53)
 - In a narrow window (half a screen) the volume stays reachable: the speaker opens the slider
 
 **Phone**
+- **Swipe a track:** to the right, it goes in the queue; to the left, in one of your playlists, it comes out of the playlist (with **Undo** for a few seconds). On every list of tracks, in the Android and iPhone apps (any touch screen)
 - The Now Playing sheet has everything for the track in one row under the controls: Start radio, lyrics, devices, Audio/Video, share, the queue and the track's menu. A long title slides along
 - The sheets coming up from the bottom (the track's menu, Settings and the other dialogs) close when pulled down
 - Connected to a server it can't reach, the phone plays audio with the artwork instead of offering video
@@ -567,11 +569,12 @@ The Android app downloads tracks to listen without a connection, on that phone o
 
 - **Where:** **Settings > Downloads > Pick a folder** opens Android's folder picker: any folder on the phone or on the SD card. Musike needs no storage permission for it, the files stay where you can see them (a music player or a file manager finds them), and they stay there if you uninstall Musike: pick the same folder again and the downloads are back
 - **How much:** the space this phone gives to downloads, in MB (2048 at first). When it's used up, Musike stops and says so; raise it in Settings. Downloads also stop before the phone itself runs out of storage
+- **Your own music:** **Settings > Downloads > Your music** reads your own audio files from the downloads folder, or from another folder you pick the same way (the SD card's Music, say). Musike only reads it
 - **What:** only what you ask for. A track from its menu (**Download**), an album or a playlist from the download button on its page (Favorites and saved YouTube playlists too), or the tracks you pick. An album or playlist first says how many tracks and about how many MB. A track added to the playlist later isn't downloaded on its own, and one taken out of it stays downloaded (in **Offline > Download**); a download goes only when you remove it: from its menu, from the album's or playlist's page (its tracks in another downloaded album or playlist stay), or all of them in Settings
 - **In the background:** one track at a time, with a notification while they run, and small messages when they start, end or fail. **Stop** in Settings or on the Offline page
-- **Where it comes from:** connected to a server, the server's own stream (its cache, its yt-dlp); on the phone alone, or with the server out of reach, straight from YouTube, the way the phone plays it
+- **Where it comes from:** connected to a server, the server's own stream (its cache, its yt-dlp); on the phone alone, or with the server out of reach, straight from YouTube, the way the phone plays it. In pieces of 4 MB, as yt-dlp does: asked for whole, YouTube sends the first seconds fast and the rest at a trickle. A piece that crawls or breaks is asked again from where it stopped, and a source that stays slow is left for the other one (the phone's own link instead of the server's, or the other way round)
 - **Offline:** a tab that shows once something is downloaded. Laid out like an artist's page: play or shuffle everything, your most played downloads, the artists (each opens its tracks), the albums, the playlists (**Download**, always there, has every track downloaded in one list) and your own files
-- **Your own files:** audio files you put in the folder yourself (any format the phone plays, FLAC too) show under **Your files** and play there. They aren't on YouTube: they stay on this phone, don't count in your statistics and have no radio or lyrics
+- **Your own files:** the audio files of the folder of your music (any format the phone plays, FLAC too) show under **Your files** and play there. They aren't on YouTube: they stay on this phone, don't count in your statistics and have no radio or lyrics
 - Downloaded tracks have a small mark on their row, and play from the file even when you're online. Plays made offline count in your statistics like the others (sent to the server when it's back)
 - With no connection, the player skips the tracks of the queue that aren't downloaded
 

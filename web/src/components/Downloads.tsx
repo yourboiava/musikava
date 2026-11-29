@@ -156,6 +156,8 @@ export function DownloadedMark({ id }: { id: string }) {
   );
 }
 
+const mb = (bytes: number) => (bytes / (1024 * 1024)).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 /** What's downloading now, and a way to stop: Settings and the Offline page. */
 export function DownloadProgress({ className }: { className?: string }) {
   const t = useT();
@@ -168,7 +170,16 @@ export function DownloadProgress({ className }: { className?: string }) {
       <DownloadSimpleIcon size={18} className="shrink-0 animate-pulse text-accent-text" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{t.downloads.progress(active.title, pct)}</p>
-        {waiting > 0 && <p className="text-xs text-fg-2">{t.downloads.waiting(waiting)}</p>}
+        <p className="text-xs text-fg-2">
+          {active.bytes > 0 && (
+            <span className="font-mono tabular-nums">
+              {mb(active.bytes)}
+              {active.total > 0 ? ` / ${mb(active.total)}` : ""} MB
+            </span>
+          )}
+          {active.bytes > 0 && waiting > 0 && " · "}
+          {waiting > 0 && t.downloads.waiting(waiting)}
+        </p>
         <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3">
           <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${pct ?? 0}%` }} />
         </div>

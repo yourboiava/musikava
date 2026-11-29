@@ -10,6 +10,8 @@ import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
 import { useUi } from "../stores/ui";
 import { DownloadedMark } from "./Downloads";
+import { swipeToQueue } from "./swipeActions";
+import { Swipe } from "./Swipe";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
 
@@ -209,7 +211,8 @@ export function SelectableRow({
   };
 
   return (
-    <div
+    <Swipe
+      right={selecting ? undefined : swipeToQueue(track, t)}
       onContextMenu={(e) => {
         e.preventDefault();
         if (!touch || pressedOn(art.current, e)) onToggle();
@@ -276,7 +279,7 @@ export function SelectableRow({
       </span>
 
       {trailing}
-    </div>
+    </Swipe>
   );
 }
 

@@ -14,6 +14,8 @@ import { AlbumLink, ArtistLink } from "./ArtistLink";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
 import { DownloadedMark } from "./Downloads";
+import { swipeOutOfPlaylist, swipeToQueue } from "./swipeActions";
+import { Swipe } from "./Swipe";
 import { Check, pressedOn, SelectedCount, SelectionBar, Short } from "./Selection";
 
 interface RowProps {
@@ -74,7 +76,10 @@ const TrackRow = memo(function TrackRow({
   };
 
   return (
-    <li
+    <Swipe
+      as="li"
+      right={selecting ? undefined : swipeToQueue(track, t)}
+      left={selecting || !playlistId ? undefined : swipeOutOfPlaylist(playlistId, track, t)}
       onContextMenu={(e) => {
         // On a touch screen, in a list you can pick from, a long press on the artwork picks the track; anywhere else
         // it opens the menu, which has "Select" too. A right click always opens the menu.
@@ -177,7 +182,7 @@ const TrackRow = memo(function TrackRow({
       >
         <DotsThreeIcon size={22} weight="bold" />
       </button>
-    </li>
+    </Swipe>
   );
 });
 

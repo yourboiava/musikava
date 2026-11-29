@@ -305,6 +305,7 @@ export const en = {
     remove: "Remove from queue",
     nowPlaying: "Now playing",
     upNext: "Up next",
+    byYou: "Queued by you: plays before the rest",
     clear: "Clear",
     nothingQueued: "Nothing in the queue.",
     radioContinues: "Radio keeps going when it ends.",
@@ -797,6 +798,13 @@ export const en = {
     stillGone: (at: string) => `Still no answer (${at}). It keeps trying on its own.`,
   },
 
+  // Swiping a row on a touch screen: right puts it in the queue, left takes it out of your playlist.
+  swipe: {
+    remove: "Remove",
+    removed: (title: string, playlist: string) => `${title} removed from ${playlist}.`,
+    undo: "Undo",
+  },
+
   // Downloads for offline listening (the Android app): Settings, the track menu, albums and playlists, Offline.
   downloads: {
     settings: "Downloads",
@@ -862,14 +870,22 @@ export const en = {
     allBody: "Everything downloaded",
     yourFiles: "Your files",
     yourFilesBody:
-      "Audio files in the downloads folder that Musike didn't download. They play here, on this device only, and don't count in your stats.",
-    noFiles: "None: put audio files in the downloads folder and they show up here.",
+      "Audio files in the folder of your music (Settings > Downloads) that Musike didn't download. They play here, on this device only, and don't count in your stats.",
+    noFiles: "None: put audio files in the folder of your music and they show up here.",
     empty: "Nothing downloaded yet",
     emptyBody: "Download a track from its menu, or a whole album or playlist from its page: it plays here without a connection.",
     missing: "Not in the folder any more",
     notDownloaded: "No connection, and nothing in the queue is downloaded.",
     fileTrack: "File on this device",
     reading: "Reading the folder…",
+    musicFolder: "Your music",
+    sameAsDownloads: "The downloads folder",
+    musicNone: "No folder picked yet",
+    musicPick: "Pick a folder",
+    musicSame: "Use the downloads folder",
+    musicHint:
+      "Musike reads the audio files in this folder (and its subfolders) and plays them from Offline > Your files, on this device only. It never changes them.",
+    musicGone: "The folder of your music can't be reached (is the SD card out?). Pick it again.",
   },
 
   // Android Auto's lists.

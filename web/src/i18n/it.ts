@@ -298,6 +298,7 @@ export const it: Messages = {
     remove: "Rimuovi dalla coda",
     nowPlaying: "In riproduzione",
     upNext: "In coda",
+    byYou: "Messo in coda da te: suona prima del resto",
     clear: "Svuota",
     nothingQueued: "Nessun brano in coda.",
     radioContinues: "La radio continua al termine.",
@@ -789,6 +790,12 @@ export const it: Messages = {
     stillGone: (at) => `Ancora nessuna risposta (${at}). Continua a provare da solo.`,
   },
 
+  swipe: {
+    remove: "Rimuovi",
+    removed: (title: string, playlist: string) => `${title} tolto da ${playlist}.`,
+    undo: "Annulla",
+  },
+
   downloads: {
     settings: "Download",
     settingsBody:
@@ -853,14 +860,22 @@ export const it: Messages = {
     allBody: "Tutto quello che hai scaricato",
     yourFiles: "I tuoi file",
     yourFilesBody:
-      "File audio nella cartella dei download che Musike non ha scaricato. Si ascoltano qui, solo su questo dispositivo, e non entrano nelle statistiche.",
-    noFiles: "Nessuno: metti dei file audio nella cartella dei download e compaiono qui.",
+      "File audio nella cartella della tua musica (Impostazioni > Download) che Musike non ha scaricato. Si ascoltano qui, solo su questo dispositivo, e non entrano nelle statistiche.",
+    noFiles: "Nessuno: metti dei file audio nella cartella della tua musica e compaiono qui.",
     empty: "Ancora niente di scaricato",
     emptyBody: "Scarica un brano dal suo menu, o un album o una playlist intera dalla sua pagina: qui si ascolta senza connessione.",
     missing: "Non è più nella cartella",
     notDownloaded: "Nessuna connessione, e niente in coda è scaricato.",
     fileTrack: "File su questo dispositivo",
     reading: "Leggo la cartella…",
+    musicFolder: "La tua musica",
+    sameAsDownloads: "La cartella dei download",
+    musicNone: "Nessuna cartella scelta",
+    musicPick: "Scegli una cartella",
+    musicSame: "Usa quella dei download",
+    musicHint:
+      "Musike legge i file audio di questa cartella (anche nelle sottocartelle) e li fa ascoltare da Offline > I tuoi file, solo su questo dispositivo. Non li modifica mai.",
+    musicGone: "La cartella della tua musica non è raggiungibile (scheda SD tolta?). Sceglila di nuovo.",
   },
 
   car: {

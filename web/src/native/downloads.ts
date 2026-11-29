@@ -14,7 +14,7 @@ interface StoragePlugin {
   pickFolder(): Promise<{ tree?: string; name?: string }>;
   canWrite(o: { tree: string }): Promise<{ ok: boolean }>;
   freeBytes(o: { tree: string; probe: string }): Promise<{ bytes: number | null }>;
-  download(o: { id: string; tree: string; dir: string; name: string; url: string; headers: Record<string, string> }): Promise<SavedFile>;
+  download(o: { id: string; tree: string; dir: string; name: string; url: string; headers: Record<string, string>; patient?: boolean }): Promise<SavedFile>;
   cancel(o: { id: string }): Promise<void>;
   remove(o: { tree: string; uri: string; path: string; dir: string; keep: string }): Promise<void>;
   writeText(o: { tree: string; path: string; text: string }): Promise<void>;

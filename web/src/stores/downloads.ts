@@ -43,6 +43,12 @@ export interface DownloadSettings {
   /** Where in it Musike's own folders go: "Musike", or "" when the folder picked is called Musike. */
   base: string;
   quotaMb: number;
+  /**
+   * The folder your own music is read from (Offline > Your files): null for the downloads folder itself, or another
+   * one picked the same way (the whole SD card's Music, say). Musike only reads it.
+   */
+  musicTree: string | null;
+  musicName: string;
 }
 
 export interface DownloadEntry {
@@ -101,6 +107,10 @@ interface DownloadsState {
   init: () => Promise<void>;
   /** Asks for the folder (Android's picker); true once there is one. */
   pickFolder: () => Promise<boolean>;
+  /** Asks for the folder of your own music; `same`: back to the downloads folder. */
+  pickMusicFolder: (same?: boolean) => Promise<void>;
+  /** The folder of your own music can be read (false: SD card out, access taken back). */
+  musicOk: boolean;
   setQuota: (mb: number) => void;
   /** Downloads tracks (those not downloaded yet); `collection` records a playlist or album downloaded whole. */
   download: (tracks: Track[], collection?: Omit<OfflineCollection, "ids" | "at" | "key">, album?: { title: string; artist: string }) => Promise<void>;
@@ -174,9 +184,11 @@ function readSettings(): DownloadSettings {
       folderName: typeof s.folderName === "string" ? s.folderName : "",
       base: typeof s.base === "string" ? s.base : "Musike",
       quotaMb: typeof s.quotaMb === "number" && s.quotaMb > 0 ? Math.round(s.quotaMb) : DEFAULT_QUOTA_MB,
+      musicTree: typeof s.musicTree === "string" && s.musicTree ? s.musicTree : null,
+      musicName: typeof s.musicName === "string" ? s.musicName : "",
     };
   } catch {
-    return { tree: null, folderName: "", base: "Musike", quotaMb: DEFAULT_QUOTA_MB };
+    return { tree: null, folderName: "", base: "Musike", quotaMb: DEFAULT_QUOTA_MB, musicTree: null, musicName: "" };
   }
 }
 
@@ -354,7 +366,8 @@ function stopFor(reason: "quota" | "disk" | "folder") {
 }
 
 async function pump() {
-  if (working || !backend) return;
+  const b = backend;
+  if (working || !b) return;
   working = true;
   cancelled = false;
   const t = getT().downloads;
@@ -363,7 +376,7 @@ async function pump() {
     const { run, queue } = useDownloads.getState();
     return t.notification(run.done + run.failed + 1, run.total || queue.length + 1);
   };
-  await backend.keepAwake(true, progress());
+  await b.keepAwake(true, progress());
   try {
     for (;;) {
       const s = useDownloads.getState();
@@ -376,14 +389,14 @@ async function pump() {
       }
       useDownloads.setState({ queue: s.queue.slice(1), active: { id: job.track.id, title: job.track.title, bytes: 0, total: 0 } });
       if (s.entries[job.track.id] && !s.missing.has(job.track.id)) continue; // downloaded meanwhile (asked twice)
-      void backend.keepAwake(true, progress());
+      void b.keepAwake(true, progress());
 
       const need = estimateBytes(job.track);
       if (usedBytes(s.entries) + need > s.settings.quotaMb * MB) {
         stopFor("quota");
         break;
       }
-      const free = await backend.freeBytes(tree, indexPath(s.settings));
+      const free = await b.freeBytes(tree, indexPath(s.settings));
       if (free !== null && free < need + KEEP_FREE) {
         stopFor("disk");
         break;
@@ -397,12 +410,20 @@ async function pump() {
             .map((e) => e.path.replace(/\.[^./]+$/, "").toLocaleLowerCase()),
         );
         const where = await placeOf(job, s.settings, taken);
-        const source = await backend.source(job.track.id);
-        const saved: SavedFile = await backend.download(
-          { id: job.track.id, tree, dir: where.dir, name: where.name, url: source.url, headers: source.headers },
-          (bytes, total) =>
-            useDownloads.setState((x) => (x.active?.id === job.track.id ? { active: { ...x.active, bytes, total } } : {})),
-        );
+        const fetch = async (other: boolean) => {
+          const source = await b.source(job.track.id, other);
+          return b.download(
+            { id: job.track.id, tree, dir: where.dir, name: where.name, url: source.url, headers: source.headers, patient: other },
+            (bytes, total) =>
+              useDownloads.setState((x) => (x.active?.id === job.track.id ? { active: { ...x.active, bytes, total } } : {})),
+          );
+        };
+        // Too slow from where it came (YouTube trickling to the server's VPN address, say): the other way, once,
+        // and then at whatever speed that gets.
+        const saved: SavedFile = await fetch(false).catch((e: { code?: string }) => {
+          if (e.code !== "slow") throw e;
+          return fetch(true);
+        });
         const entry: DownloadEntry = { track: job.track, ...saved, at: Date.now(), album: where.album };
         useDownloads.setState((x) => {
           const missing = new Set(x.missing);
@@ -426,7 +447,7 @@ async function pump() {
     const { run } = useDownloads.getState();
     const rest = cancelled ? [] : useDownloads.getState().queue;
     useDownloads.setState({ active: null, queue: rest, run: { done: 0, failed: 0, total: rest.length } });
-    await backend.keepAwake(false, "");
+    await b.keepAwake(false, "");
     await scheduleWrite(true);
     if (cancelled) toast(t.cancelled);
     else if (run.failed) toast(t.failed(run.failed, run.done), "error");
@@ -457,13 +478,18 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
   personal: [],
   listed: false,
   missing: new Set(),
+  musicOk: true,
   queue: [],
   active: null,
   run: { done: 0, failed: 0, total: 0 },
 
   init: async () => {
     const { settings } = get();
-    if (!backend || !settings.tree) return;
+    if (!backend) return;
+    // Your own files listed a little after the start (a big music folder takes a moment): the Offline tab shows
+    // for them too, with nothing downloaded.
+    if (settings.tree || settings.musicTree) setTimeout(() => void get().refresh(), 4000);
+    if (!settings.tree) return;
     const ok = await backend.canWrite(settings.tree);
     set({ folderOk: ok });
     if (!ok) return;
@@ -488,6 +514,24 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
     cacheIndex(index ?? { version: 1, entries: {}, collections: {} });
     void get().refresh();
     return true;
+  },
+
+  pickMusicFolder: async (same) => {
+    if (!backend) return;
+    let musicTree: string | null = null;
+    let musicName = "";
+    if (!same) {
+      const picked = await backend.pickFolder().catch(() => null);
+      if (!picked) return;
+      if (picked.tree !== get().settings.tree) {
+        musicTree = picked.tree;
+        musicName = picked.name;
+      }
+    }
+    const settings = { ...get().settings, musicTree, musicName };
+    writeSettings(settings);
+    set({ settings, personal: [], listed: false, musicOk: true });
+    await get().refresh();
   },
 
   setQuota: (mb) => {
@@ -579,26 +623,38 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
 
   refresh: async () => {
     const s = get();
-    const tree = s.settings.tree;
-    if (!backend || !tree) return;
-    const ok = await backend.canWrite(tree);
-    set({ folderOk: ok });
-    if (!ok) return;
-    let files: DeviceFile[];
-    try {
-      files = await backend.list(tree);
-    } catch {
-      return;
-    }
-    const byPath = new Set(files.map((f) => f.path));
+    const { tree, musicTree } = s.settings;
+    const b = backend;
+    if (!b || (!tree && !musicTree)) return;
+    const read = async (t: string): Promise<DeviceFile[] | null> => {
+      if (!(await b.canWrite(t))) return null;
+      try {
+        return await b.list(t);
+      } catch {
+        return null;
+      }
+    };
+    const files = tree ? await read(tree) : null;
+    if (tree) set({ folderOk: files !== null });
     const entries = get().entries;
-    const known = new Set(Object.values(entries).map((e) => e.path));
-    // Downloads not found: kept (removing is the person's call), marked so they stream instead. A listing cut short
-    // (a huge folder) tells nothing about what's missing.
-    const complete = files.length < 20_000;
-    const missing = new Set(complete ? Object.values(entries).filter((e) => !byPath.has(e.path)).map((e) => e.track.id) : []);
+    const docOf = (uri: string) => uri.slice(uri.indexOf("/document/") + 1);
+    let missing = get().missing;
+    if (files) {
+      const byPath = new Set(files.map((f) => f.path));
+      // Downloads not found: kept (removing is the person's call), marked so they stream instead. A listing cut
+      // short (a huge folder) tells nothing about what's missing.
+      const complete = files.length < 20_000;
+      missing = new Set(complete ? Object.values(entries).filter((e) => !byPath.has(e.path)).map((e) => e.track.id) : []);
+    }
+    // Your own files: those of the music folder (the downloads folder unless another one is picked), less what
+    // Musike downloaded (also when the downloads folder is inside the music folder: the same documents).
+    const own = musicTree ? await read(musicTree) : files;
+    if (musicTree) set({ musicOk: own !== null });
+    const downloaded = new Set(Object.values(entries).map((e) => docOf(e.uri)));
     const playlists = under(s.settings, "Playlist/");
-    const personal = files.filter((f) => !known.has(f.path) && !f.path.startsWith(playlists)).sort((a, b) => a.path.localeCompare(b.path));
+    const personal = (own ?? [])
+      .filter((f) => !downloaded.has(docOf(f.uri)) && (musicTree || !f.path.startsWith(playlists)))
+      .sort((a, b) => a.path.localeCompare(b.path));
     set({ personal, listed: true, missing });
   },
 }));

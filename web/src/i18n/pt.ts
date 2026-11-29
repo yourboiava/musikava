@@ -298,6 +298,7 @@ export const pt: Messages = {
     remove: "Remover da fila",
     nowPlaying: "Tocando agora",
     upNext: "A seguir",
+    byYou: "Na fila por você: toca antes do resto",
     clear: "Limpar",
     nothingQueued: "Nada na fila.",
     radioContinues: "O rádio continua quando acabar.",
@@ -788,6 +789,12 @@ export const pt: Messages = {
     stillGone: (at: string) => `Ainda sem resposta (${at}). Ele continua tentando sozinho.`,
   },
 
+  swipe: {
+    remove: "Remover",
+    removed: (title: string, playlist: string) => `${title} removida de ${playlist}.`,
+    undo: "Desfazer",
+  },
+
   downloads: {
     settings: "Downloads",
     settingsBody:
@@ -852,14 +859,22 @@ export const pt: Messages = {
     allBody: "Tudo o que você baixou",
     yourFiles: "Seus arquivos",
     yourFilesBody:
-      "Arquivos de áudio na pasta dos downloads que o Musike não baixou. Tocam aqui, só neste aparelho, e não entram nas estatísticas.",
-    noFiles: "Nenhum: coloque arquivos de áudio na pasta dos downloads e eles aparecem aqui.",
+      "Arquivos de áudio na pasta da sua música (Configurações > Downloads) que o Musike não baixou. Tocam aqui, só neste aparelho, e não entram nas estatísticas.",
+    noFiles: "Nenhum: coloque arquivos de áudio na pasta da sua música e eles aparecem aqui.",
     empty: "Nada baixado ainda",
     emptyBody: "Baixe uma música pelo menu dela, ou um álbum ou playlist inteiros pela página: tocam aqui sem conexão.",
     missing: "Não está mais na pasta",
     notDownloaded: "Sem conexão, e nada na fila está baixado.",
     fileTrack: "Arquivo neste aparelho",
     reading: "Lendo a pasta…",
+    musicFolder: "Sua música",
+    sameAsDownloads: "A pasta dos downloads",
+    musicNone: "Nenhuma pasta escolhida",
+    musicPick: "Escolher uma pasta",
+    musicSame: "Usar a dos downloads",
+    musicHint:
+      "O Musike lê os arquivos de áudio desta pasta (e das subpastas) e os toca em Offline > Seus arquivos, só neste aparelho. Nunca os altera.",
+    musicGone: "A pasta da sua música não está acessível (cartão SD removido?). Escolha de novo.",
   },
 
   car: {

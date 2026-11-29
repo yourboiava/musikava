@@ -442,8 +442,11 @@ const onAndroid = Capacitor.getPlatform() === "android";
  * yt-dlp); on the phone alone, or with the server out of reach, straight from YouTube, the way the phone plays it.
  */
 export const downloads: DownloadsBackend | null = onAndroid
-  ? androidDownloads(async (id) => {
-      if (server && offline?.online()) {
+  ? androidDownloads(async (id, other) => {
+      const viaServer = !!server && !!offline?.online();
+      // The other way, after the first stayed too slow: the phone's own link instead of the server's (YouTube may
+      // be slow with the server's address, behind a VPN say), or the server's instead of the phone's.
+      if (viaServer !== !!other && server) {
         try {
           return await server.downloadUrl(id);
         } catch {

@@ -1,9 +1,9 @@
-import { CompassIcon, QueueIcon, XIcon } from "@phosphor-icons/react";
+import { CompassIcon, ListPlusIcon, QueueIcon, XIcon } from "@phosphor-icons/react";
 import { useRef, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import { askSteerQueue, useLastfm } from "../lib/genres";
-import { selectShownIndex, selectShownQueue, usePlayer } from "../player/player";
+import { queuedByYou, selectShownIndex, selectShownQueue, usePlayer } from "../player/player";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
 import { ReorderList } from "./ReorderList";
@@ -93,7 +93,15 @@ export function QueueList({ compact = false }: { compact?: boolean }) {
         <Artwork src={track.thumb} className="pointer-events-none size-10 rounded-[8px]" />
         <div className="pointer-events-none min-w-0 flex-1">
           <p className={cn("truncate text-sm font-medium", isCurrent ? "text-accent-text" : "text-fg")}>{track.title}</p>
-          <p className="truncate text-xs text-fg-2">{track.artist}</p>
+          <p className="flex items-center gap-1 truncate text-xs text-fg-2">
+            {/* Queued by you: these play before the rest of the album, playlist or radio. */}
+            {!isCurrent && queuedByYou(track) && (
+              <ListPlusIcon size={12} weight="bold" className="shrink-0 text-accent-text" aria-label={t.queue.byYou}>
+                <title>{t.queue.byYou}</title>
+              </ListPlusIcon>
+            )}
+            <span className="truncate">{track.artist}</span>
+          </p>
         </div>
         {isCurrent ? (
           <Equalizer live={live} className="mr-2" />

@@ -78,6 +78,7 @@ export default function Offline() {
   const personal = useDownloads((s) => s.personal);
   const listed = useDownloads((s) => s.listed);
   const tree = useDownloads((s) => s.settings.tree);
+  const musicTree = useDownloads((s) => s.settings.musicTree);
   const folderOk = useDownloads((s) => s.folderOk);
   const playList = usePlayer((s) => s.playList);
   const counts = usePlayCounts();
@@ -211,7 +212,7 @@ export default function Offline() {
         </ScrollRow>
       )}
 
-      {tree && (
+      {(tree || musicTree) && (
         <Section
           title={t.downloads.yourFiles}
           className="pt-6"

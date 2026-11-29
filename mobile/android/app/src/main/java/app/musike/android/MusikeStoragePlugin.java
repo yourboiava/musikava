@@ -26,12 +26,11 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -140,6 +139,9 @@ public class MusikeStoragePlugin extends Plugin {
     /**
      * Downloads `url` into `dir`/`name` (+ the extension its type calls for), as `name`.part until it's whole: a cut
      * download never passes for a song. Progress comes as "progress" events ({id, bytes, total}).
+     *
+     * In pieces, with a crawling or broken one asked again from where it stopped (see RangeDownload): given up as
+     * "slow" when the source stays slow (the page then tries the other one), unless `patient`.
      */
     @PluginMethod
     public void download(PluginCall call) {
@@ -148,72 +150,48 @@ public class MusikeStoragePlugin extends Plugin {
         final String dir = call.getString("dir", "");
         final String name = clean(call.getString("name", "track"));
         final String url = call.getString("url", "");
+        final boolean patient = Boolean.TRUE.equals(call.getBoolean("patient", false));
         final JSObject headers = call.getObject("headers", new JSObject());
         final AtomicBoolean stop = new AtomicBoolean(false);
         stops.put(id, stop);
         io.execute(() -> {
             Uri part = null;
-            HttpURLConnection http = null;
             try {
                 Uri tu = Uri.parse(tree);
                 String folder = mkdirs(tu, dir);
-                http = (HttpURLConnection) new URL(url).openConnection();
-                http.setInstanceFollowRedirects(true);
-                http.setConnectTimeout(20000);
-                http.setReadTimeout(30000);
-                Iterator<String> keys = headers.keys();
-                while (keys.hasNext()) {
-                    String k = keys.next();
-                    http.setRequestProperty(k, headers.getString(k));
-                }
-                int code = http.getResponseCode();
-                if (code != 200 && code != 206) throw new IOException("HTTP " + code);
-                String type = http.getContentType() == null ? "" : http.getContentType().toLowerCase(Locale.ROOT);
-                // An error page answered with 200 (a captive portal, a proxy): not a song.
-                if (type.startsWith("text/") || type.contains("json")) throw new IOException("Not audio: " + type);
-                String mime = mimeOf(http.getContentType(), url);
-                long total = http.getContentLengthLong();
-
                 Uri parent = DocumentsContract.buildDocumentUriUsingTree(tu, folder);
                 String old = child(tu, folder, name + ".part");
                 if (old != null) DocumentsContract.deleteDocument(resolver(), DocumentsContract.buildDocumentUriUsingTree(tu, old));
                 part = DocumentsContract.createDocument(resolver(), parent, RAW_MIME, name + ".part");
                 if (part == null) throw new IOException("Can't create the file");
 
-                long bytes = 0;
-                long told = 0;
-                byte[] head = new byte[12];
-                int headLength = 0;
-                try (InputStream in = http.getInputStream(); OutputStream out = resolver().openOutputStream(part, "w")) {
-                    if (out == null) throw new IOException("Can't write the file");
-                    byte[] buffer = new byte[64 * 1024];
-                    int n;
-                    while ((n = in.read(buffer)) > 0) {
-                        if (stop.get()) throw new Stopped();
-                        out.write(buffer, 0, n);
-                        if (headLength < head.length) {
-                            int take = Math.min(n, head.length - headLength);
-                            System.arraycopy(buffer, 0, head, headLength, take);
-                            headLength += take;
-                        }
-                        bytes += n;
-                        long now = System.currentTimeMillis();
-                        if (now - told > 400) {
-                            told = now;
-                            JSObject p = new JSObject();
-                            p.put("id", id);
-                            p.put("bytes", bytes);
-                            p.put("total", total);
-                            notifyListeners("progress", p);
-                        }
-                    }
+                Map<String, String> asked = new HashMap<>();
+                Iterator<String> keys = headers.keys();
+                while (keys.hasNext()) {
+                    String k = keys.next();
+                    asked.put(k, headers.getString(k));
                 }
-                if (total > 0 && bytes < total) throw new IOException("Cut short: " + bytes + " of " + total);
+                RangeDownload.Result got;
+                try (OutputStream out = resolver().openOutputStream(part, "w")) {
+                    if (out == null) throw new IOException("Can't write the file");
+                    got = RangeDownload.fetch(url, asked, out, stop, patient, (bytes, total) -> {
+                        JSObject p = new JSObject();
+                        p.put("id", id);
+                        p.put("bytes", bytes);
+                        p.put("total", total);
+                        notifyListeners("progress", p);
+                    });
+                }
+                long pos = got.bytes;
+                String mime = got.contentType == null ? null : mimeOf(got.contentType, url);
+                byte[] head = got.head;
+                int headLength = got.headLength;
+
                 // What the bytes say beats what the headers said: the extension players go by.
                 String sniffed = sniff(head, headLength);
                 if (sniffed != null) mime = sniffed;
+                if (mime == null) mime = "audio/mp4";
                 String finalName = name + "." + extensionOf(mime);
-
                 // In place of an earlier copy, under its real name.
                 String existing = child(tu, folder, finalName);
                 if (existing != null) DocumentsContract.deleteDocument(resolver(), DocumentsContract.buildDocumentUriUsingTree(tu, existing));
@@ -224,11 +202,13 @@ public class MusikeStoragePlugin extends Plugin {
                 JSObject r = new JSObject();
                 r.put("uri", done.toString());
                 r.put("path", dir.isEmpty() ? finalName : dir + "/" + finalName);
-                r.put("bytes", bytes);
+                r.put("bytes", pos);
                 r.put("mime", mime);
                 call.resolve(r);
-            } catch (Stopped e) {
+            } catch (RangeDownload.Stopped e) {
                 call.reject("Cancelled", "cancelled");
+            } catch (RangeDownload.SlowSource e) {
+                call.reject("Too slow", "slow");
             } catch (IOException e) {
                 folders.clear(); // a folder removed by hand meanwhile: found again next time
                 String why = e.getMessage() == null ? "" : e.getMessage();
@@ -237,7 +217,6 @@ public class MusikeStoragePlugin extends Plugin {
                 folders.clear();
                 call.reject(String.valueOf(e.getMessage()), "failed");
             } finally {
-                if (http != null) http.disconnect();
                 if (part != null) {
                     try {
                         DocumentsContract.deleteDocument(resolver(), part);
@@ -581,7 +560,4 @@ public class MusikeStoragePlugin extends Plugin {
         for (String a : AUDIO) if (a.equals(ext)) return true;
         return false;
     }
-
-    /** Thrown to stop a download that was cancelled. */
-    private static class Stopped extends IOException {}
 }

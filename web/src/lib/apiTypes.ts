@@ -111,11 +111,17 @@ export interface DownloadsBackend {
   canWrite(tree: string): Promise<boolean>;
   /** Free space where the folder is, in bytes; null when it can't be told. `probe`: a file in it to ask about. */
   freeBytes(tree: string, probe: string): Promise<number | null>;
-  /** Where a track's audio is fetched from: the server's stream when connected to one, YouTube's otherwise. */
-  source(id: string): Promise<{ url: string; headers: Record<string, string> }>;
-  /** Downloads `url` into `dir`/`name` (the extension is added from its type). */
+  /**
+   * Where a track's audio is fetched from: the server's stream when connected to one, YouTube's otherwise. `other`:
+   * the other way, after the first stayed too slow (YouTube's own link from the phone instead of the server's).
+   */
+  source(id: string, other?: boolean): Promise<{ url: string; headers: Record<string, string> }>;
+  /**
+   * Downloads `url` into `dir`/`name` (the extension is added from its type), in pieces. Fails with the code "slow"
+   * when the source stays too slow, unless `patient` (then it goes on at whatever speed it gets).
+   */
   download(
-    job: { id: string; tree: string; dir: string; name: string; url: string; headers: Record<string, string> },
+    job: { id: string; tree: string; dir: string; name: string; url: string; headers: Record<string, string>; patient?: boolean },
     onProgress: (bytes: number, total: number) => void,
   ): Promise<SavedFile>;
   cancel(id: string): Promise<void>;

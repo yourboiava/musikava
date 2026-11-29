@@ -278,6 +278,8 @@ const STORAGE_KEY = "musike:player";
 interface Saved {
   evenVolume: boolean;
   queue: Track[];
+  /** Where in `queue` the tracks you queued yourself are (see `byYou`). */
+  byYou?: number[];
   original: Track[] | null;
   index: number;
   position: number;
@@ -299,6 +301,28 @@ function readSaved(): Partial<Saved> {
 }
 
 const saved = readSaved();
+
+/**
+ * The tracks you put in the queue yourself ("Add to queue", "Play next", a row swiped right), as opposed to the
+ * rest of an album or playlist playing, or what a radio added. They come first: a track you queue goes after the
+ * ones you queued before it, and before everything else still to come. Kept by the queue entry (a copy of the track
+ * per entry), so the same song queued twice, or moved around, stays itself.
+ */
+const byYou = new WeakSet<Track>();
+for (const i of Array.isArray(saved.byYou) ? saved.byYou : []) {
+  const track = saved.queue?.[i];
+  if (track) byYou.add(track);
+}
+
+/** Whether you queued this entry of the queue yourself (the queue panel marks it). */
+export const queuedByYou = (track: Track) => byYou.has(track);
+
+/** Where a track you queue goes: after the current one and the ones you queued, before the rest. */
+function afterYours(queue: Track[], index: number): number {
+  let at = index + 1;
+  while (at < queue.length && byYou.has(queue[at]!)) at += 1;
+  return at;
+}
 
 /**
  * Songs from YouTube Music are "art tracks": audio with a still cover. In Video mode we play the
@@ -1104,9 +1128,11 @@ export const usePlayer = create<PlayerState>((set, get) => {
       const s = get();
       if (!s.queue.length) return get().playList([track]);
       const insert = s.index + 1;
+      const entry = { ...track };
+      byYou.add(entry);
       set({
-        queue: [...s.queue.slice(0, insert), track, ...s.queue.slice(insert)],
-        original: s.original ? [...s.original, track] : null,
+        queue: [...s.queue.slice(0, insert), entry, ...s.queue.slice(insert)],
+        original: s.original ? [...s.original, entry] : null,
       });
       toast(getT().player.playsNext(track.title));
     },
@@ -1119,7 +1145,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
       }
       const s = get();
       if (!s.queue.length) return get().playList([track]);
-      set({ queue: [...s.queue, track], original: s.original ? [...s.original, track] : null });
+      // After what you queued before, ahead of the rest of the album or playlist and of what a radio added.
+      const insert = afterYours(s.queue, s.index);
+      const entry = { ...track };
+      byYou.add(entry);
+      set({
+        queue: [...s.queue.slice(0, insert), entry, ...s.queue.slice(insert)],
+        original: s.original ? [...s.original, entry] : null,
+      });
+      warmUpcoming();
       toast(getT().player.addedToQueue(track.title));
     },
 
@@ -1320,16 +1354,26 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (r) return r.toggleShuffle();
       const s = get();
       const current = s.queue[s.index];
+      // What you queued yourself stays next, in its order, shuffled or not.
+      const yours = s.queue.slice(s.index + 1, afterYours(s.queue, s.index));
+      const mine = new Set(yours);
       if (!s.shuffle) {
-        const rest = s.queue.filter((_, i) => i !== s.index);
-        set({ shuffle: true, original: s.queue, queue: current ? [current, ...shuffled(rest)] : shuffled(rest), index: 0 });
+        const rest = s.queue.filter((t, i) => i !== s.index && !mine.has(t));
+        set({
+          shuffle: true,
+          original: s.queue,
+          queue: current ? [current, ...yours, ...shuffled(rest)] : [...yours, ...shuffled(rest)],
+          index: 0,
+        });
         return;
       }
       const present = new Set(s.queue);
-      const base = (s.original ?? s.queue).filter((t) => present.has(t));
-      const extra = s.queue.filter((t) => !base.includes(t));
+      const base = (s.original ?? s.queue).filter((t) => present.has(t) && !mine.has(t));
+      const extra = s.queue.filter((t) => !base.includes(t) && !mine.has(t));
       const queue = [...base, ...extra];
-      set({ shuffle: false, original: null, queue, index: Math.max(0, current ? queue.indexOf(current) : 0) });
+      const at = current ? queue.indexOf(current) : -1;
+      queue.splice(at + 1, 0, ...yours);
+      set({ shuffle: false, original: null, queue, index: Math.max(0, at) });
     },
 
     cycleRepeat: () => {
@@ -1430,8 +1474,10 @@ export const selectShownIndex = (s: PlayerState) => (s.remote ? s.remote.index :
 
 function persist() {
   const s = usePlayer.getState();
+  const queue = s.queue.slice(0, 500);
   const data: Saved = {
-    queue: s.queue.slice(0, 500),
+    queue,
+    byYou: queue.flatMap((t, i) => (byYou.has(t) ? [i] : [])),
     original: s.original?.slice(0, 500) ?? null,
     index: s.index,
     position: s.position,

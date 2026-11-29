@@ -1,4 +1,4 @@
-import { DownloadSimpleIcon, FolderOpenIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { DownloadSimpleIcon, FolderOpenIcon, MusicNotesIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useT } from "../i18n";
 import { cn } from "../lib/format";
@@ -15,6 +15,7 @@ export function DownloadsSection() {
   const supported = useDownloads((s) => s.supported);
   const settings = useDownloads((s) => s.settings);
   const folderOk = useDownloads((s) => s.folderOk);
+  const musicOk = useDownloads((s) => s.musicOk);
   const entries = useDownloads((s) => s.entries);
   const [quota, setQuota] = useState<string>("");
   const [sure, setSure] = useState(false);
@@ -62,6 +63,43 @@ export function DownloadsSection() {
             </p>
           )}
           {settings.tree && <p className="text-xs text-fg-3">{t.downloads.folderHint}</p>}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex min-w-0 flex-col">
+              <span className="text-sm font-medium">{t.downloads.musicFolder}</span>
+              <span className={cn("truncate text-xs", settings.musicTree && !musicOk ? "text-danger" : "text-fg-2")}>
+                {settings.musicTree
+                  ? settings.musicName || settings.musicTree
+                  : settings.tree
+                    ? t.downloads.sameAsDownloads
+                    : t.downloads.musicNone}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => void useDownloads.getState().pickMusicFolder()}
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-2 px-4 text-sm font-medium ring-1 ring-line hover:bg-surface-3"
+            >
+              <MusicNotesIcon size={16} /> {t.downloads.musicPick}
+            </button>
+          </div>
+          {settings.musicTree && !musicOk && (
+            <p className="flex items-start gap-1.5 text-xs text-danger">
+              <WarningCircleIcon size={14} className="mt-px shrink-0" /> {t.downloads.musicGone}
+            </p>
+          )}
+          <p className="text-xs text-fg-3">{t.downloads.musicHint}</p>
+          {settings.musicTree && settings.tree && (
+            <button
+              type="button"
+              onClick={() => void useDownloads.getState().pickMusicFolder(true)}
+              className="self-start text-sm font-medium text-accent-text hover:underline"
+            >
+              {t.downloads.musicSame}
+            </button>
+          )}
         </div>
 
         <div className="flex flex-col gap-2">
