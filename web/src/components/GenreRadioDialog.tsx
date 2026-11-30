@@ -29,7 +29,9 @@ export function GenreRadioDialog() {
   const touch = useMediaQuery(TOUCH);
   // Last.fm's most used genres, to pick from: asked when the dialog opens (once per session).
   const popular = useRemote(open ? "tags:popular" : "tags:closed", () => (open ? api.popularTags() : Promise.resolve([] as string[])));
-  // What to suggest while typing: the genres known to both lists (YouTube Music's with a tag, Last.fm's most used).
+  // What to suggest while typing, in the chips under the field (no drop-down list: the system's, on a phone, floats
+  // loose over the dialog and the keyboard): the genres known to both lists (YouTube Music's with a tag, Last.fm's
+  // most used).
   const lang = useI18n((s) => s.lang);
   const all = useRemote(open ? `genres-all:${lang}:true` : "genres-all:closed", () => (open ? api.allGenres() : Promise.resolve([])));
   const known = [
@@ -71,7 +73,17 @@ export function GenreRadioDialog() {
       return playlistId ? useLibrary.getState().regenerateRadio(playlistId, { to: target, mode }) : false;
     });
 
-  const suggestions = popular.status === "ok" ? popular.data.filter((g) => g !== from).slice(0, 14) : [];
+  // The most used genres; while typing, the known genres with what was typed in them (starting with it first).
+  const typed = target.toLocaleLowerCase();
+  const fromLabel = from ? genreLabel(from).toLocaleLowerCase() : "";
+  const suggestions = typed
+    ? known
+        .filter((g) => g.toLocaleLowerCase().includes(typed) && g.toLocaleLowerCase() !== typed && g.toLocaleLowerCase() !== fromLabel)
+        .sort((a, b) => Number(!a.toLocaleLowerCase().startsWith(typed)) - Number(!b.toLocaleLowerCase().startsWith(typed)))
+        .slice(0, 12)
+    : popular.status === "ok"
+      ? popular.data.filter((g) => g !== from).slice(0, 14).map(genreLabel)
+      : [];
   // A new radio needs where it starts; the queue and the playlist can go to a genre even without one.
   const canPick = purpose !== "play" || !!from;
   const title = purpose === "queue" ? t.genres.steerQueueTitle : purpose === "playlist" ? t.genres.steerPlaylistTitle : t.genres.radioTitle;
@@ -107,29 +119,25 @@ export function GenreRadioDialog() {
                 onChange={(e) => setTo(e.target.value)}
                 placeholder={t.genres.towardsPlaceholder}
                 maxLength={60}
-                list="genre-suggestions"
                 autoComplete="off"
                 autoFocus={!touch}
                 enterKeyHint="go"
                 className="h-11 rounded-[12px] bg-surface-1 px-3.5 text-[15px] ring-1 ring-line outline-none placeholder:text-fg-3 focus:ring-accent"
               />
             </label>
-            <datalist id="genre-suggestions">
-              {known.map((g) => (
-                <option key={g} value={g} />
-              ))}
-            </datalist>
             <p className="-mt-2 text-xs text-fg-3">{t.genres.towardsHint}</p>
-            {suggestions.length > 0 && (
-              <div className="flex flex-wrap gap-2">
+            {/* As tall while typing as before, the chips fewer or none: the dialog keeps its size (no jumping above the
+                keyboard). */}
+            {(suggestions.length > 0 || popular.status === "ok") && (
+              <div className="flex min-h-[7rem] flex-wrap content-start gap-2">
                 {suggestions.map((g) => (
                   <button
                     key={g}
                     type="button"
-                    onClick={() => setTo(genreLabel(g))}
+                    onClick={() => setTo(g)}
                     className="h-8 rounded-full px-3 text-[13px] font-medium text-fg-2 ring-1 ring-line hover:text-fg"
                   >
-                    {genreLabel(g)}
+                    {g}
                   </button>
                 ))}
               </div>

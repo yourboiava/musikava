@@ -69,7 +69,7 @@ export const en = {
   },
 
   genres: {
-    towardsHint: "A Last.fm tag: a genre, a subgenre, a scene. Suggestions show while you type; a word Last.fm has no songs for is refused.",
+    towardsHint: "A Last.fm tag: a genre, a subgenre, a scene. The genres below follow what you type; a word Last.fm has no songs for is refused.",
     radioPlaylistName: (from: string, to: string | null) => (to ? `Radio from ${from} to ${to}` : `${from} radio`),
     steerPlaylistName: (title: string, genre: string) => `Radio from ${title}, towards ${genre}`,
     findAny: "Find a genre or a mood (any genre: Enter)",

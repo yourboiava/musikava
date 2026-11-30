@@ -64,7 +64,7 @@ export const it: Messages = {
   },
 
   genres: {
-    towardsHint: "Un tag di Last.fm: un genere, un sottogenere, una scena. Mentre scrivi compaiono i suggerimenti; una parola per cui Last.fm non ha brani viene rifiutata.",
+    towardsHint: "Un tag di Last.fm: un genere, un sottogenere, una scena. I generi qui sotto seguono quello che scrivi; una parola per cui Last.fm non ha brani viene rifiutata.",
     radioPlaylistName: (from, to) => (to ? `Radio da ${from} a ${to}` : `Radio ${from}`),
     steerPlaylistName: (title, genre) => `Radio da ${title}, verso ${genre}`,
     findAny: "Cerca un genere o un mood (qualsiasi genere: Invio)",

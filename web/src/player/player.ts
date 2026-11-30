@@ -141,6 +141,11 @@ interface PlayerState {
   autoRadio: boolean;
 
   playList: (tracks: Track[], start?: number) => void;
+  /**
+   * A track picked in a list (an album's, a playlist's, the radio playlist's rows). When that list is the one in the
+   * queue and the track is still to come, it plays from the queue (jumpTo): the tracks before it stay up next.
+   */
+  playFrom: (tracks: Track[], start: number) => void;
   playTrack: (track: Track) => void;
   playNext: (track: Track) => void;
   addToQueue: (track: Track) => void;
@@ -459,6 +464,22 @@ export const usePlayer = create<PlayerState>((set, get) => {
   /** Skipping through in Video mode: the track it stopped on loads after this (see skipTo). */
   let settle: ReturnType<typeof setTimeout> | undefined;
   let lastSkip = 0;
+
+  /**
+   * Plays queue entry `i` now. One further down up next first moves right after the track playing: the tracks before
+   * it stay in the queue, in their order, instead of ending up behind the playhead (out of up next, as if removed).
+   */
+  function playQueued(i: number) {
+    const s = get();
+    if (i > s.index + 1 && i < s.queue.length) {
+      const queue = s.queue.slice();
+      const [track] = queue.splice(i, 1);
+      queue.splice(s.index + 1, 0, track!);
+      set({ queue });
+      return load(s.index + 1);
+    }
+    load(i);
+  }
 
   function load(index: number, opts: { autoplay?: boolean; startAt?: number } = {}) {
     clearTimeout(settle);
@@ -1134,10 +1155,29 @@ export const usePlayer = create<PlayerState>((set, get) => {
       }
     },
 
+    playFrom: (tracks, start) => {
+      const p = get();
+      const chosen = tracks[start];
+      const queue = selectShownQueue(p);
+      const index = selectShownIndex(p);
+      if (chosen && tracks.length > 1 && queue.length) {
+        const queued = new Set(queue.map((t) => t.id));
+        if (tracks.every((t) => queued.has(t.id))) {
+          const ahead = queue.findIndex((t, k) => k > index && t.id === chosen.id);
+          if (ahead > index) return get().jumpTo(ahead);
+        }
+      }
+      get().playList(tracks, start);
+    },
+
     playTrack: (track) => {
       const r = elsewhere();
       if (r) return r.playTrack(track);
       const s = get();
+      // Already in the queue: still to come, it plays from there (the tracks before it stay up next); played already
+      // (or playing), back to it.
+      const ahead = s.queue.findIndex((t, k) => k > s.index && t.id === track.id);
+      if (ahead >= 0) return playQueued(ahead);
       const at = s.queue.findIndex((t) => t.id === track.id);
       if (at >= 0) return load(at);
       if (!s.queue.length) return get().playList([track]);
@@ -1232,17 +1272,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     jumpTo: (i) => {
       const r = elsewhere();
       if (r) return r.jumpTo(i);
-      const s = get();
-      // A track further down up next: it plays now, and the ones before it stay in the queue, right after it, in the
-      // same order. Jumping to it doesn't skip them (they'd end up behind the playhead, out of up next).
-      if (i > s.index + 1 && i < s.queue.length) {
-        const queue = s.queue.slice();
-        const [track] = queue.splice(i, 1);
-        queue.splice(s.index + 1, 0, track!);
-        set({ queue });
-        return load(s.index + 1);
-      }
-      load(i);
+      playQueued(i);
     },
 
     clearUpcoming: () => {

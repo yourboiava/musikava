@@ -128,7 +128,8 @@ async function play(id: string) {
   if (!Number.isInteger(index)) return;
   if (list === "q") return locally(() => usePlayer.getState().jumpTo(index));
   const tracks = lists.get(list) ?? (await tracksFor(list));
-  if (tracks?.length) locally(() => usePlayer.getState().playList(tracks, Math.min(index, tracks.length - 1)));
+  // A track of the list playing (the radio playlist, the album in the queue): from the queue, keeping the others.
+  if (tracks?.length) locally(() => usePlayer.getState().playFrom(tracks, Math.min(index, tracks.length - 1)));
 }
 
 /** Musike opened in the car: the last track goes on (or, with none, the last played), unless something plays. */

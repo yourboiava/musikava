@@ -215,7 +215,7 @@ interface ListProps {
 }
 
 export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted = true, header = true, selection, keep }: ListProps) {
-  const playList = usePlayer((s) => s.playList);
+  const playFrom = usePlayer((s) => s.playFrom);
   const pushRecent = useRecent((s) => s.push);
   const t = useT();
   // Pages ask for the album column where it makes sense; Settings can turn it off everywhere.
@@ -295,7 +295,9 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
             playlistId={playlistId}
             showAlbum={showAlbum}
             onPlay={() => {
-              playList(context ?? tracks, i);
+              // The list in the queue (the radio playlist, the album playing): the track plays from the queue, and the
+              // tracks before it stay up next.
+              playFrom(context ?? tracks, i);
               // A file of your own stays out of Recent: it plays on this device only.
               if (!isPersonal(t.id)) pushRecent({ kind: "track", track: tracks[i] });
             }}

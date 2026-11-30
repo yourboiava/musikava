@@ -14,12 +14,12 @@ export function Shelf({ title, children }: { title: string; children: ReactNode 
 
 /** Videos as wide tiles; a tile plays the shelf from that video on. */
 export function VideoShelf({ title, tracks }: { title: string; tracks: Track[] }) {
-  const playList = usePlayer((s) => s.playList);
+  const playFrom = usePlayer((s) => s.playFrom);
   return (
     <Shelf title={title}>
       {tracks.map((v, i) => (
         <li key={v.id} className="w-56 shrink-0 snap-start md:w-64">
-          <button type="button" onClick={() => playList(tracks, i)} className="group flex w-full flex-col gap-2 text-left">
+          <button type="button" onClick={() => playFrom(tracks, i)} className="group flex w-full flex-col gap-2 text-left">
             <span className="relative block overflow-hidden rounded-[14px]">
               <Artwork
                 src={v.art}

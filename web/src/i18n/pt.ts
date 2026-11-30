@@ -64,7 +64,7 @@ export const pt: Messages = {
   },
 
   genres: {
-    towardsHint: "Uma tag do Last.fm: um gênero, um subgênero, uma cena. As sugestões aparecem enquanto você digita; uma palavra sem músicas no Last.fm é recusada.",
+    towardsHint: "Uma tag do Last.fm: um gênero, um subgênero, uma cena. Os gêneros abaixo seguem o que você digita; uma palavra sem músicas no Last.fm é recusada.",
     radioPlaylistName: (from, to) => (to ? `Rádio de ${from} a ${to}` : `Rádio ${from}`),
     steerPlaylistName: (title, genre) => `Rádio de ${title}, rumo a ${genre}`,
     findAny: "Procure um gênero ou um mood (qualquer gênero: Enter)",

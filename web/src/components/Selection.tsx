@@ -286,7 +286,7 @@ export function SelectableRow({
 /** A plain list of tracks to pick from, with its own selection bar. Remount (via `key`) to reset the selection. */
 export function SelectableTrackList({ tracks, numbered }: { tracks: Track[]; numbered?: boolean }) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const playList = usePlayer((s) => s.playList);
+  const playFrom = usePlayer((s) => s.playFrom);
   const chosen = tracks.filter((t) => selected.has(t.id));
   const allSelected = tracks.length > 0 && chosen.length === tracks.length;
   const t = useT();
@@ -317,7 +317,7 @@ export function SelectableTrackList({ tracks, numbered }: { tracks: Track[]; num
               dimmed={chosen.length > 0 && !selected.has(t.id)}
               selecting={chosen.length > 0}
               onToggle={() => toggle(t.id)}
-              onPlay={() => playList(tracks, i)}
+              onPlay={() => playFrom(tracks, i)}
             />
           </li>
         ))}

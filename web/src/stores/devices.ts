@@ -346,7 +346,20 @@ export const useDevices = create<DevicesState>((set, get) => {
       assume({ quality });
       toTarget({ action: "quality", quality });
     },
-    jumpTo: (i) => queueAction("jumpTo", i),
+    jumpTo: (i) => {
+      // Further down up next: first moved right after the track playing there, then played. The tracks before it
+      // stay up next, also on a device not updated yet (it knows both commands).
+      const known = target && queues.get(target.id);
+      const at = target?.state?.index;
+      if (known && at !== undefined) {
+        const current = at - known.offset;
+        if (i > current + 1 && i < known.tracks.length) {
+          moveQueued(i, current + 1);
+          return queueAction("jumpTo", current + 1);
+        }
+      }
+      queueAction("jumpTo", i);
+    },
     removeAt: (i) => {
       queueAction("removeAt", i);
       // Gone at once here; the device's new queue follows.
@@ -356,18 +369,7 @@ export const useDevices = create<DevicesState>((set, get) => {
         show();
       }
     },
-    moveTo: (from, to) => {
-      const known = target && queues.get(target.id);
-      const track = known?.tracks[from];
-      if (!known || !track || !target || from === to) return;
-      toTarget({ action: "moveTo", from: known.offset + from, to: known.offset + to, id: track.id });
-      // Moved at once here; the device's new queue follows.
-      const tracks = known.tracks.slice();
-      tracks.splice(from, 1);
-      tracks.splice(to, 0, track);
-      queues.set(target.id, { ...known, tracks });
-      show();
-    },
+    moveTo: (from, to) => moveQueued(from, to),
     clearUpcoming: () => toTarget({ action: "clearUpcoming" }),
     setUpcoming: (tracks) => {
       if (!tracks.length) return;
@@ -385,6 +387,20 @@ export const useDevices = create<DevicesState>((set, get) => {
       toTarget({ action: "autoRadio", on });
     },
   };
+
+  /** A track of the controlled device's queue moved, by position there (and id should it have moved). */
+  function moveQueued(from: number, to: number) {
+    const known = target && queues.get(target.id);
+    const track = known?.tracks[from];
+    if (!known || !track || !target || from === to) return;
+    toTarget({ action: "moveTo", from: known.offset + from, to: known.offset + to, id: track.id });
+    // Moved at once here; the device's new queue follows.
+    const tracks = known.tracks.slice();
+    tracks.splice(from, 1);
+    tracks.splice(to, 0, track);
+    queues.set(target.id, { ...known, tracks });
+    show();
+  }
 
   /** A track of the controlled device's queue, as shown here (by position there, and id should it have moved). */
   function queueAction(action: "jumpTo" | "removeAt", i: number) {
