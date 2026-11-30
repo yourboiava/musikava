@@ -268,6 +268,22 @@ const BOT_RETRY_MINUTES = [1, 3];
 /** The load that has started playing (warming the next track, and telling a pause mid-buffering from one at start). */
 let recordedToken = -1;
 
+/**
+ * Android: when another app took the sound away while the music played (a video with sound on Instagram or
+ * Facebook: the web view's player then stops for good), so it can go on once that app is quiet. 0: not waiting.
+ * Whatever the person does meanwhile (play, pause, another track) is their choice, and the wait ends there.
+ */
+let interruptedAt = 0;
+const INTERRUPTION_MAX_MS = 30 * 60_000;
+/** When the player itself last paused each element: a pause it didn't ask for came from outside. */
+const pausedByUs = new WeakMap<object, number>();
+
+function stopWaitingForOthers() {
+  if (!interruptedAt) return;
+  interruptedAt = 0;
+  systemMedia?.watchOtherAudio?.(false);
+}
+
 /** A play counts (history, play log) once it has really played this long, or half a shorter track: like Spotify. */
 const PLAY_COUNTS_AFTER = 30;
 /** The track being listened to, and for how long it has actually played (seeks don't count). */
@@ -446,6 +462,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
   function load(index: number, opts: { autoplay?: boolean; startAt?: number } = {}) {
     clearTimeout(settle);
+    stopWaitingForOthers();
     const s = get();
     const track = s.queue[index];
     if (!track) return;
@@ -977,6 +994,11 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
   function wire(media: HTMLMediaElement) {
     const isActive = () => activeMedia() === media;
+    const pause = media.pause.bind(media);
+    media.pause = () => {
+      pausedByUs.set(media, Date.now());
+      pause();
+    };
     media.addEventListener("loadedmetadata", () => {
       if (!isActive()) return;
       if (pendingSeek > 0) {
@@ -994,6 +1016,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     });
     media.addEventListener("playing", () => {
       if (!isActive()) return;
+      stopWaitingForOthers();
       botRetries = 0;
       set({ status: "playing", statusText: null, blocked: false });
       onStarted();
@@ -1001,8 +1024,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
     });
     media.addEventListener("pause", () => {
       if (!isActive() || media.ended || get().status === "loading" || get().status === "error") return;
+      const wasPlaying = get().status === "playing";
       set({ status: "paused" });
       syncPlaybackState();
+      // Not asked for by the player: another app took the sound. Wait for it to finish (see interruptedAt).
+      const ours = Date.now() - (pausedByUs.get(media) ?? 0) < 2000;
+      if (!ours && wasPlaying && systemMedia?.watchOtherAudio) {
+        interruptedAt = Date.now();
+        systemMedia.watchOtherAudio(true);
+      }
     });
     media.addEventListener("waiting", () => {
       if (isActive() && !media.paused) set({ status: "loading" });
@@ -1242,6 +1272,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     },
 
     toggle: () => {
+      stopWaitingForOthers();
       const r = elsewhere();
       if (r) return get().remote!.playing ? r.pause() : r.play();
       const s = get();
@@ -1268,6 +1299,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     },
 
     pause: () => {
+      stopWaitingForOthers();
       if (get().blocked) set({ blocked: false });
       const s = get();
       if (s.status !== "playing" && s.status !== "loading") return;
@@ -1558,6 +1590,15 @@ if (systemMedia) {
   // while it controls another device.
   systemMedia.onAction((action, position) =>
     locally(() => {
+      if (action === "otherAudioEnded") {
+        // The app that took the sound is quiet again: the music goes on, unless the person did something since.
+        const at = interruptedAt;
+        stopWaitingForOthers();
+        if (at && Date.now() - at < INTERRUPTION_MAX_MS && p().status === "paused") p().toggle();
+        return;
+      }
+      // A button pressed (even Pause while already paused) is the person's choice: no going on by itself after.
+      stopWaitingForOthers();
       if (action === "play" && p().status !== "playing") p().toggle();
       else if (action === "pause" && p().status === "playing") p().toggle();
       else if (action === "next") p().next();

@@ -2,6 +2,9 @@ package app.musike.android;
 
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.AudioPlaybackConfiguration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -26,6 +29,21 @@ import org.json.JSONObject;
 public class MusikePlaybackPlugin extends Plugin {
 
     private final Handler main = new Handler(Looper.getMainLooper());
+
+    /** How long the other app has to be quiet before the music comes back (a video ending, the next one starting). */
+    private static final long QUIET_MS = 1500;
+    /** Past this, an interruption is forgotten: the person has moved on. */
+    private static final long WATCH_MAX_MS = 30 * 60 * 1000;
+    /** Set while watching for the end of another app's sound (see watchOtherAudio). */
+    private Object otherAudio;
+    private boolean heardOthers;
+    private final Runnable othersQuiet = () -> {
+        stopWatching();
+        JSObject event = new JSObject();
+        event.put("action", "otherAudioEnded");
+        notifyListeners("action", event);
+    };
+    private final Runnable watchExpired = this::stopWatching;
 
     @Override
     public void load() {
@@ -146,8 +164,75 @@ public class MusikePlaybackPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * Another app took the sound (Instagram or Facebook playing a video with sound: the web view's player gives up
+     * the audio for good and never takes it back). With on, this watches the phone's playback: once something else
+     * played and then went quiet for a moment, an "otherAudioEnded" action tells the player it can go on. Off (or
+     * once told) it stops watching. Android 8 and later; on older phones it does nothing.
+     *
+     * Apps only see the players actually playing, and from Android 14 a muted one doesn't count: a video left on
+     * without sound lets the music come back, on older versions only once it stops.
+     */
+    @PluginMethod
+    public void watchOtherAudio(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        main.post(() -> {
+            if (on) startWatching();
+            else stopWatching();
+        });
+        call.resolve();
+    }
+
+    private void startWatching() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || otherAudio != null) return;
+        AudioManager audio = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        if (audio == null) return;
+        heardOthers = false;
+        AudioManager.AudioPlaybackCallback callback = new AudioManager.AudioPlaybackCallback() {
+            @Override
+            public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> configs) {
+                othersChanged(configs);
+            }
+        };
+        otherAudio = callback;
+        audio.registerAudioPlaybackCallback(callback, main);
+        main.postDelayed(watchExpired, WATCH_MAX_MS);
+        othersChanged(audio.getActivePlaybackConfigurations());
+    }
+
+    private void stopWatching() {
+        main.removeCallbacks(othersQuiet);
+        main.removeCallbacks(watchExpired);
+        if (otherAudio == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        AudioManager audio = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        if (audio != null) audio.unregisterAudioPlaybackCallback((AudioManager.AudioPlaybackCallback) otherAudio);
+        otherAudio = null;
+    }
+
+    private void othersChanged(List<AudioPlaybackConfiguration> configs) {
+        if (otherAudio == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        boolean playing = false;
+        for (AudioPlaybackConfiguration config : configs) {
+            if (takesThePlace(config.getAudioAttributes().getUsage())) {
+                playing = true;
+                break;
+            }
+        }
+        main.removeCallbacks(othersQuiet);
+        if (playing) heardOthers = true;
+        else if (heardOthers) main.postDelayed(othersQuiet, QUIET_MS);
+    }
+
+    /** Sounds that play over music rather than instead of it (a notification, a key's click) don't count. */
+    private static boolean takesThePlace(int usage) {
+        return usage != AudioAttributes.USAGE_NOTIFICATION
+            && usage != AudioAttributes.USAGE_NOTIFICATION_EVENT
+            && usage != AudioAttributes.USAGE_ASSISTANCE_SONIFICATION;
+    }
+
     @Override
     protected void handleOnDestroy() {
+        stopWatching();
         PlaybackService.listener = null;
         PlaybackService.browser = null;
         PlaybackService.car = null;

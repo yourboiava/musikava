@@ -32,6 +32,8 @@ interface PlaybackPlugin {
   /** The car's own requests, kept until heard (the car may ask before the page starts): "open", "playItem", "search". */
   addListener(event: "car", fn: (e: { action: string; value?: string }) => void): Promise<PluginListenerHandle>;
   carInfo(): Promise<{ background: boolean; xiaomi: boolean; log: string[] }>;
+  /** Waits for another app's sound to end (see SystemMedia.watchOtherAudio); the answer is an "otherAudioEnded" action. */
+  watchOtherAudio(options: { on: boolean }): Promise<void>;
   openBackgroundSettings(): Promise<void>;
   browseResult(options: {
     request: string;
@@ -48,6 +50,7 @@ export const Playback = registerPlugin<PlaybackPlugin>("MusikePlayback", {
     browseResult: noop,
     carInfo: async () => ({ background: false, xiaomi: false, log: [] }),
     openBackgroundSettings: noop,
+    watchOtherAudio: noop,
   }),
 });
 
@@ -92,6 +95,9 @@ const androidMedia: SystemMedia = {
   },
   onAction(handler) {
     void Playback.addListener("action", (e) => handler(e.action as Parameters<typeof handler>[0], e.position));
+  },
+  watchOtherAudio(on) {
+    void Playback.watchOtherAudio({ on }).catch(() => {});
   },
 };
 

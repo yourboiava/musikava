@@ -190,6 +190,12 @@ class NativeAudio extends EventTarget {
         this.readyState = 4;
         this.dispatchEvent(new Event("playing"));
         break;
+      case "pause":
+        // iOS stopped it: a call, another app playing, the headphones pulled out (MusikeAudio.swift).
+        if (this._paused) break;
+        this._paused = true;
+        this.dispatchEvent(new Event("pause"));
+        break;
       case "ended":
         this._ended = true;
         this._paused = true;

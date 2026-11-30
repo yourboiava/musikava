@@ -218,7 +218,16 @@ export interface SystemMedia {
   /** duration: the track's own (seconds), so the car and lock screen show the progress bar at once. */
   setTrack(track: { title: string; artist: string; album: string; artwork: string; duration?: number }): void;
   setState(state: { playing: boolean; position: number; duration: number }): void;
-  onAction(handler: (action: "play" | "pause" | "next" | "previous" | "seek", position?: number) => void): void;
+  /** "otherAudioEnded": another app that took the sound is done with it (see watchOtherAudio). */
+  onAction(
+    handler: (action: "play" | "pause" | "next" | "previous" | "seek" | "otherAudioEnded", position?: number) => void,
+  ): void;
+  /**
+   * Android: the music was stopped by another app taking the sound (a video with sound on Instagram or Facebook).
+   * With on, the phone says "otherAudioEnded" once that app goes quiet, so the music can go on; off stops waiting.
+   * iOS does this on its own (the audio session's interruption ends), so it has none.
+   */
+  watchOtherAudio?(on: boolean): void;
 }
 
 /**

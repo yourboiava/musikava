@@ -21,6 +21,31 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
     private var ticker: Any?
     private var statusObservation: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
+    private var sessionObservers: [NSObjectProtocol] = []
+    /// Whether the web app wants the music playing (it said play, and nothing paused or ended it since).
+    private var wantsToPlay = false
+    /// Playing when another app took the sound (a call, a video with sound): iOS says when it may go on.
+    private var resumeAfterInterruption = false
+
+    override init() {
+        super.init()
+        let center = NotificationCenter.default
+        let session = AVAudioSession.sharedInstance()
+        sessionObservers.append(center.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: session, queue: .main
+        ) { [weak self] note in
+            self?.interrupted(note)
+        })
+        sessionObservers.append(center.addObserver(
+            forName: AVAudioSession.routeChangeNotification, object: session, queue: .main
+        ) { [weak self] note in
+            self?.routeChanged(note)
+        })
+    }
+
+    deinit {
+        sessionObservers.forEach { NotificationCenter.default.removeObserver($0) }
+    }
 
     func attach(_ webView: WKWebView?) {
         self.webView = webView
@@ -46,6 +71,8 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
         case "play":
             play()
         case "pause":
+            wantsToPlay = false
+            resumeAfterInterruption = false
             player?.pause()
         case "seek":
             seek(body["to"] as? Double ?? 0)
@@ -62,6 +89,8 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
 
     private func load(_ link: String, startAt: Double) {
         tearDown()
+        wantsToPlay = false
+        resumeAfterInterruption = false
         guard let url = URL(string: link), !link.isEmpty else {
             emit("error", ["message": "No stream"])
             return
@@ -98,6 +127,7 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
         endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime, object: newItem, queue: .main
         ) { [weak self] _ in
+            self?.wantsToPlay = false
             self?.emit("ended")
         }
         ticker = newPlayer.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
@@ -112,6 +142,7 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
             // of the file. The track really ends where YouTube says it does.
             if let known = self.knownDuration, !self.ended, position >= known - 0.5 {
                 self.ended = true
+                self.wantsToPlay = false
                 self.player?.pause()
                 self.emit("ended")
             }
@@ -127,8 +158,47 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default)
         try? session.setActive(true)
+        wantsToPlay = true
+        resumeAfterInterruption = false
         player?.play()
         emit("playing")
+    }
+
+    // MARK: - Other apps and the headphones
+
+    /// A call, or another app playing (a video with sound on Instagram): iOS stops the player. The web app is told it
+    /// paused; when the other app is done and iOS says the music may go on, it goes on by itself, like Spotify's.
+    private func interrupted(_ note: Notification) {
+        guard let info = note.userInfo,
+              let raw = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw)
+        else { return }
+        switch type {
+        case .began:
+            guard wantsToPlay, player != nil else { return }
+            wantsToPlay = false
+            resumeAfterInterruption = true
+            emit("pause")
+        case .ended:
+            guard resumeAfterInterruption else { return }
+            resumeAfterInterruption = false
+            let options = AVAudioSession.InterruptionOptions(rawValue: info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+            if options.contains(.shouldResume) { play() }
+        @unknown default:
+            break
+        }
+    }
+
+    /// Headphones pulled out (or a Bluetooth speaker gone): iOS pauses the player, and the music stays paused.
+    private func routeChanged(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+              AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable,
+              wantsToPlay
+        else { return }
+        wantsToPlay = false
+        resumeAfterInterruption = false
+        player?.pause()
+        emit("pause")
     }
 
     private func seek(_ to: Double) {
