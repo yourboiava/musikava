@@ -18,6 +18,23 @@ contextBridge.exposeInMainWorld("musikeDesktop", {
   localLibrary: () => ipcRenderer.invoke("musike:local-library"),
   /** Settings > Genres, with this computer's own library: the Last.fm API key (null removes it). */
   setLastfmKey: (key: string | null) => ipcRenderer.invoke("musike:lastfm-key", key),
+  /** Downloads for offline listening: the folders picked, the files in them (main process: files.ts). */
+  files: {
+    readSettings: () => ipcRenderer.sendSync("musike:files-settings") as string | null,
+    writeSettings: (json: string) => ipcRenderer.send("musike:files-settings", json),
+    pick: () => ipcRenderer.invoke("musike:files-pick"),
+    canWrite: (tree: string) => ipcRenderer.invoke("musike:files-can-write", tree),
+    freeBytes: (tree: string) => ipcRenderer.invoke("musike:files-free", tree),
+    open: (job: { id: string; tree: string; dir: string; name: string }) => ipcRenderer.invoke("musike:files-open", job),
+    append: (id: string, data: Uint8Array) => ipcRenderer.invoke("musike:files-append", id, data),
+    finish: (id: string, ext: string) => ipcRenderer.invoke("musike:files-finish", id, ext),
+    discard: (id: string) => ipcRenderer.invoke("musike:files-discard", id),
+    remove: (job: { tree: string; uri: string; path: string; dir: string; keep: string }) => ipcRenderer.invoke("musike:files-remove", job),
+    writeText: (tree: string, path: string, text: string) => ipcRenderer.invoke("musike:files-write-text", tree, path, text),
+    readText: (tree: string, path: string) => ipcRenderer.invoke("musike:files-read-text", tree, path),
+    list: (tree: string) => ipcRenderer.invoke("musike:files-list", tree),
+    keepAwake: (on: boolean) => ipcRenderer.send("musike:files-keep-awake", on),
+  },
   // Windows taskbar thumbnail controls
   updateMediaControls: (state: { hasTrack: boolean; playing: boolean; favorite: boolean; labels: { favorite: string; previous: string; play: string; next: string } }) =>
     ipcRenderer.send("musike:media", state),

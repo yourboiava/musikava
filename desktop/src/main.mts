@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell } from "electron";
 import type { RunningServer } from "../../server/src/app.js";
 import { backupLibraryOnUpdate } from "./backup.js";
+import { registerFiles, registerMediaScheme } from "./files.js";
 
 // No top-level await in this file: Electron only fires "ready" after the entry module finishes
 // evaluating, so awaiting it at the top level would hang forever.
@@ -16,6 +17,9 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
 }
+
+// Downloads play from musike-media: (files.ts); a scheme's privileges are set before the app is ready.
+registerMediaScheme();
 
 // Everything the user owns lives in their profile, so updates and reinstalls keep it.
 const userData = app.getPath("userData");
@@ -380,6 +384,12 @@ function fromThisApp(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent)
   return url.startsWith("file://") || (!!server && originOf(url) === `http://127.0.0.1:${server.port}`);
 }
 
+/** This app's own pages, or the page of the Musike server it is connected to (Settings > Server). */
+function fromAppOrServer(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean {
+  const remote = readSettings().server;
+  return fromThisApp(event) || (!!remote && originOf(event.senderFrame?.url ?? "") === remote);
+}
+
 /** For Settings > Server: where the app is now, and the server it knew last. */
 ipcMain.on("musike:server", (event) => {
   const s = readSettings();
@@ -440,8 +450,7 @@ ipcMain.handle("musike:lastfm-key", async (event, input: unknown): Promise<Lastf
  * with a server, this computer's own doesn't run), with the plays' times.
  */
 ipcMain.handle("musike:local-library", async (event) => {
-  const remote = readSettings().server;
-  if (!fromThisApp(event) && originOf(event.senderFrame?.url ?? "") !== remote) return null;
+  if (!fromAppOrServer(event)) return null;
   try {
     const s = await loadServer();
     const store = await s.openServerLibrary(path.join(userData, "data"));
@@ -475,6 +484,8 @@ app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => void server?.close());
 
 void app.whenReady().then(() => {
+  // Downloads for offline listening (Settings > Downloads): for this computer's page and the server's.
+  registerFiles(userData, fromAppOrServer);
   // A server's pages get no more than the app's own: full screen for videos, copying links. Nothing else.
   const allowed = new Set(["fullscreen", "clipboard-sanitized-write"]);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(allowed.has(permission)));

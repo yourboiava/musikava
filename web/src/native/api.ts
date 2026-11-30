@@ -49,6 +49,7 @@ import { ApiError, type CarSettings, type Connection, type DownloadsBackend, typ
 import type { Track } from "../lib/types";
 import { androidFullscreen } from "./android";
 import { androidDownloads } from "./downloads";
+import { iosDownloads } from "./iosDownloads";
 import { makeConnection, savedConnection, serverBackend } from "./connection";
 import { media, Playback } from "./media";
 import { offlineCapable } from "./offline";
@@ -436,28 +437,37 @@ export const capabilities = {
 
 // The iPhone build runs this same code: Android's own plugins (Android Auto, the device's full screen) aren't there.
 const onAndroid = Capacitor.getPlatform() === "android";
+const onIos = Capacitor.getPlatform() === "ios";
+
+/** The YouTube app's own User-Agent: googlevideo serves the iPhone's links to it (as AVPlayer plays them, MusikeAudio.swift). */
+const IOS_YOUTUBE_UA = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)";
 
 /**
- * Downloads for offline listening (the Android app): connected to a server, the server's own stream (its cache, its
- * yt-dlp); on the phone alone, or with the server out of reach, straight from YouTube, the way the phone plays it.
+ * Where a track's audio is downloaded from: connected to a server, the server's own stream (its cache, its yt-dlp);
+ * on the phone alone, or with the server out of reach, straight from YouTube, the way the phone plays it.
  */
+const downloadSource: DownloadsBackend["source"] = async (id, other) => {
+  const viaServer = !!server && !!offline?.online();
+  // The other way, after the first stayed too slow: the phone's own link instead of the server's (YouTube may
+  // be slow with the server's address, behind a VPN say), or the server's instead of the phone's.
+  if (viaServer !== !!other && server) {
+    try {
+      return await server.downloadUrl(id);
+    } catch {
+      /* the server's link failed: the phone's own below */
+    }
+  }
+  const audio = await resolveAudio(id);
+  // googlevideo serves the stream to the client that plays it: the web view on Android, AVPlayer on the iPhone.
+  return { url: audio.url, headers: { "User-Agent": onIos ? IOS_YOUTUBE_UA : navigator.userAgent } };
+};
+
+/** Downloads for offline listening: in a folder picked on Android, in the app's own folder (Files app) on the iPhone. */
 export const downloads: DownloadsBackend | null = onAndroid
-  ? androidDownloads(async (id, other) => {
-      const viaServer = !!server && !!offline?.online();
-      // The other way, after the first stayed too slow: the phone's own link instead of the server's (YouTube may
-      // be slow with the server's address, behind a VPN say), or the server's instead of the phone's.
-      if (viaServer !== !!other && server) {
-        try {
-          return await server.downloadUrl(id);
-        } catch {
-          /* the server's link failed: the phone's own below */
-        }
-      }
-      const audio = await resolveAudio(id);
-      // googlevideo serves the stream to the client the web view is, the one that plays it.
-      return { url: audio.url, headers: { "User-Agent": navigator.userAgent } };
-    })
-  : null;
+  ? androidDownloads(downloadSource)
+  : onIos
+    ? iosDownloads(downloadSource)
+    : null;
 
 /** Android Auto's lists and searches (native/car.ts), loaded only in the Android app. */
 export const startCar: (() => void) | null = onAndroid ? () => void import("./car").then((m) => m.startCar()) : null;

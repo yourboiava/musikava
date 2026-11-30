@@ -46,6 +46,7 @@ function listen() {
 /** `source`: where a track's audio comes from (native/api.ts: the server's stream, or YouTube's). */
 export function androidDownloads(source: DownloadsBackend["source"]): DownloadsBackend {
   return {
+    folderPicker: true,
     async pickFolder() {
       const r = await Storage.pickFolder();
       return r.tree ? { tree: r.tree, name: r.name ?? "" } : null;

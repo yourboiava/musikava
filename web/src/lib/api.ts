@@ -1,6 +1,7 @@
 import { getT } from "../i18n";
 import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikeApi, type ServerLink, type SystemMedia } from "./apiTypes";
 import { desktop } from "./desktop";
+import { desktopDownloads } from "./desktopDownloads";
 import { httpBackend } from "./httpApi";
 
 // The HTTP backend: the Musike server this page came from (web app, desktop app). The Android build swaps this module
@@ -84,8 +85,14 @@ export async function shareImage(blob: Blob, name: string, title: string): Promi
   return "saved";
 }
 
-/** Downloads for offline listening: the Android app's (native/downloads.ts). The browser streams only. */
-export const downloads: DownloadsBackend | null = null;
+/**
+ * Downloads for offline listening: in the desktop app, into folders the person picks, fetched from the server this page
+ * came from (this computer's own, or a Musike server's, with this page's sign-in). The browser streams only; the phone
+ * apps have their own (native/api.ts).
+ */
+export const downloads: DownloadsBackend | null = desktop?.files
+  ? desktopDownloads(desktop.files, async (id) => ({ url: http.streamPath(id, "audio", 0), headers: {} }))
+  : null;
 
 /** Only the Android app needs its own bridge to the system's media controls. */
 export const systemMedia: SystemMedia | null = null;

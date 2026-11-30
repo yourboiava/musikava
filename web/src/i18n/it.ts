@@ -799,13 +799,18 @@ export const it: Messages = {
   downloads: {
     settings: "Download",
     settingsBody:
-      "I brani scaricati si ascoltano senza connessione, solo su questo dispositivo. Vanno in una cartella che scegli tu, sul telefono o sulla scheda SD, ordinati per artista e album, e restano lì anche se disinstalli Musike.",
+      "I brani scaricati si ascoltano senza connessione, solo su questo dispositivo. Vanno in una cartella che scegli tu (sul telefono anche la scheda SD), ordinati per artista e album, e restano lì anche se disinstalli Musike.",
+    settingsBodyApp:
+      "I brani scaricati si ascoltano senza connessione, solo su questo iPhone. Vanno nella cartella di Musike, ordinati per artista e album; se elimini l'app spariscono anche loro. iOS mette in pausa i download quando Musike è in secondo piano senza musica: continuano quando torni nell'app.",
+    appFolder: "La cartella di Musike nell'app File",
+    appFolderHint:
+      "File > Sul mio iPhone > Musike: i download sono in Downloads. Metti i tuoi file audio in qualsiasi altro punto della cartella (o copiali lì dal computer, con il Finder o iTunes) e li ascolti da Offline > I tuoi file.",
     folder: "Cartella",
     noFolder: "Nessuna cartella scelta",
     pick: "Scegli una cartella",
     change: "Cambia cartella",
     folderHint: "I download fatti in un'altra cartella restano lì, e tornano se scegli di nuovo quella cartella.",
-    folderGone: "La cartella dei download non è raggiungibile (scheda SD tolta?). Sceglila di nuovo nelle Impostazioni.",
+    folderGone: "La cartella dei download non è raggiungibile (una scheda SD o un disco scollegati?). Sceglila di nuovo nelle Impostazioni.",
     space: "Spazio per i download",
     spaceUsed: (used: number, quota: number) => `${used} MB usati su ${quota} MB`,
     quotaLabel: "Spazio per i download (MB)",
@@ -875,7 +880,7 @@ export const it: Messages = {
     musicSame: "Usa quella dei download",
     musicHint:
       "Musike legge i file audio di questa cartella (anche nelle sottocartelle) e li fa ascoltare da Offline > I tuoi file, solo su questo dispositivo. Non li modifica mai.",
-    musicGone: "La cartella della tua musica non è raggiungibile (scheda SD tolta?). Sceglila di nuovo.",
+    musicGone: "La cartella della tua musica non è raggiungibile (una scheda SD o un disco scollegati?). Sceglila di nuovo.",
   },
 
   car: {

@@ -102,11 +102,20 @@ export interface SavedFile {
 
 /**
  * Downloads for offline listening, kept in a folder the person picks (the Android app: on the phone or on its SD
- * card). The app's stores/downloads.ts decides what goes where; this only moves the files.
+ * card; the desktop app: any folder; the iPhone app: its own folder in the Files app). The app's stores/downloads.ts
+ * decides what goes where; this only moves the files.
  */
 export interface DownloadsBackend {
-  /** The system's folder picker: null when cancelled. The folder stays usable after restarts. */
-  pickFolder(): Promise<{ tree: string; name: string } | null>;
+  /**
+   * Whether the person picks the folders (Android, the desktop app). false on the iPhone: one folder, the app's own
+   * in the Files app, where pickFolder answers at once.
+   */
+  folderPicker?: boolean;
+  /**
+   * The system's folder picker: null when cancelled. The folder stays usable after restarts. `base`: the folder
+   * inside it the downloads go to ("" for the folder itself), when the platform decides it.
+   */
+  pickFolder(): Promise<{ tree: string; name: string; base?: string } | null>;
   /** Whether the folder can still be written to (an SD card swapped, the access taken back). */
   canWrite(tree: string): Promise<boolean>;
   /** Free space where the folder is, in bytes; null when it can't be told. `probe`: a file in it to ask about. */
@@ -135,6 +144,11 @@ export interface DownloadsBackend {
   keepAwake(on: boolean, text: string): Promise<void>;
   /** What the player plays a file from. */
   playUrl(uri: string, name: string): string;
+  /**
+   * Where the settings (the folders, the space) are kept, when this page's own storage isn't the right place: the
+   * desktop app's page for this computer and a server's page have different origins, the folders are the same.
+   */
+  settings?: { read(): string | null; write(json: string): void };
 }
 
 export class ApiError extends Error {

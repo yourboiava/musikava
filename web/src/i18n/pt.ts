@@ -798,13 +798,18 @@ export const pt: Messages = {
   downloads: {
     settings: "Downloads",
     settingsBody:
-      "As músicas baixadas tocam sem conexão, só neste aparelho. Vão para uma pasta que você escolhe, no telefone ou no cartão SD, organizadas por artista e álbum, e continuam lá se você desinstalar o Musike.",
+      "As músicas baixadas tocam sem conexão, só neste aparelho. Vão para uma pasta que você escolhe (no telefone, também o cartão SD), organizadas por artista e álbum, e continuam lá se você desinstalar o Musike.",
+    settingsBodyApp:
+      "As músicas baixadas tocam sem conexão, só neste iPhone. Vão para a pasta do próprio Musike, organizadas por artista e álbum; apagar o app apaga elas também. O iOS pausa os downloads quando o Musike está em segundo plano sem música tocando: eles continuam quando você volta.",
+    appFolder: "A pasta do Musike no app Arquivos",
+    appFolderHint:
+      "Arquivos > No Meu iPhone > Musike: os downloads ficam em Downloads. Coloque seus próprios arquivos de áudio em qualquer outro lugar da pasta (ou copie do computador, pelo Finder ou iTunes) e eles tocam em Offline > Seus arquivos.",
     folder: "Pasta",
     noFolder: "Nenhuma pasta escolhida",
     pick: "Escolher uma pasta",
     change: "Trocar de pasta",
     folderHint: "Os downloads feitos em outra pasta continuam lá, e voltam se você escolher essa pasta de novo.",
-    folderGone: "A pasta dos downloads não está acessível (cartão SD removido?). Escolha de novo nas Configurações.",
+    folderGone: "A pasta dos downloads não está acessível (um cartão SD ou um disco removido?). Escolha de novo nas Configurações.",
     space: "Espaço para downloads",
     spaceUsed: (used: number, quota: number) => `${used} MB usados de ${quota} MB`,
     quotaLabel: "Espaço para downloads (MB)",
@@ -874,7 +879,7 @@ export const pt: Messages = {
     musicSame: "Usar a dos downloads",
     musicHint:
       "O Musike lê os arquivos de áudio desta pasta (e das subpastas) e os toca em Offline > Seus arquivos, só neste aparelho. Nunca os altera.",
-    musicGone: "A pasta da sua música não está acessível (cartão SD removido?). Escolha de novo.",
+    musicGone: "A pasta da sua música não está acessível (um cartão SD ou um disco removido?). Escolha de novo.",
   },
 
   car: {

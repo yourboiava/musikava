@@ -7,7 +7,8 @@ import { openSettings } from "./system";
 import { toast } from "./ui";
 
 /**
- * Downloads for offline listening, on this device only (the Android app; lib/api's `downloads` is null elsewhere).
+ * Downloads for offline listening, on this device only (the Android and iPhone apps, the desktop app; lib/api's
+ * `downloads` is null in a browser).
  *
  * Only what the person asks for is downloaded, and only what they remove is removed: a track added to a playlist
  * later is not fetched on its own, one taken out of it stays downloaded (in Offline > Downloads). The files go to a
@@ -86,8 +87,10 @@ interface Job {
 }
 
 interface DownloadsState {
-  /** This device can download (the Android app). */
+  /** This device can download (the Android and iPhone apps, the desktop app). */
   supported: boolean;
+  /** The person picks the folders (false on the iPhone: the app's own folder in the Files app). */
+  canPick: boolean;
   settings: DownloadSettings;
   /** The folder is there and can be written to (false: SD card out, access taken back). */
   folderOk: boolean;
@@ -176,9 +179,18 @@ export const useIsDownloaded = (id: string) => useDownloads((s) => !!s.entries[i
 
 // ---- Storage -----------------------------------------------------------------------------------------------------
 
+/** The platform's own copy first (the desktop app's pages for this computer and for a server share the folders). */
+function storedSettings(): string | null {
+  try {
+    return backend?.settings?.read() ?? localStorage.getItem(SETTINGS_KEY);
+  } catch {
+    return null;
+  }
+}
+
 function readSettings(): DownloadSettings {
   try {
-    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}") as Partial<DownloadSettings>;
+    const s = JSON.parse(storedSettings() ?? "{}") as Partial<DownloadSettings>;
     return {
       tree: typeof s.tree === "string" && s.tree ? s.tree : null,
       folderName: typeof s.folderName === "string" ? s.folderName : "",
@@ -193,8 +205,14 @@ function readSettings(): DownloadSettings {
 }
 
 function writeSettings(s: DownloadSettings) {
+  const json = JSON.stringify(s);
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+    backend?.settings?.write(json);
+  } catch {
+    /* the local copy below still has them */
+  }
+  try {
+    localStorage.setItem(SETTINGS_KEY, json);
   } catch {
     /* kept for this session */
   }
@@ -470,6 +488,7 @@ const cached = parseIndex((() => {
 
 export const useDownloads = create<DownloadsState>((set, get) => ({
   supported: !!backend,
+  canPick: !!backend && backend.folderPicker !== false,
   settings: readSettings(),
   // Until the folder is checked, taken as there: the downloads play from the first track.
   folderOk: !!backend && !!readSettings().tree,
@@ -484,8 +503,10 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
   run: { done: 0, failed: 0, total: 0 },
 
   init: async () => {
-    const { settings } = get();
     if (!backend) return;
+    // One folder and nothing to pick (the iPhone): there from the start, so your own files show without a download.
+    if (backend.folderPicker === false && !get().settings.tree) await get().pickFolder();
+    const { settings } = get();
     // Your own files listed a little after the start (a big music folder takes a moment): the Offline tab shows
     // for them too, with nothing downloaded.
     if (settings.tree || settings.musicTree) setTimeout(() => void get().refresh(), 4000);
@@ -504,7 +525,7 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
     if (!backend) return false;
     const picked = await backend.pickFolder().catch(() => null);
     if (!picked) return false;
-    const base = cleanName(picked.name).toLocaleLowerCase() === "musike" ? "" : "Musike";
+    const base = picked.base ?? (cleanName(picked.name).toLocaleLowerCase() === "musike" ? "" : "Musike");
     const settings = { ...get().settings, tree: picked.tree, folderName: picked.name, base };
     writeSettings(settings);
     written = new Set();

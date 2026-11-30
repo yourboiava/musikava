@@ -106,8 +106,12 @@ Musike started from the idea behind the old Discord music bots: a server that fe
 - Connected to a server it can't reach, the phone plays audio with the artwork instead of offering video
 - Out of the Now Playing sheet, a playing video goes on in a small window you can drag anywhere on the screen and close
 
+**Downloads, in the Android, iPhone and Windows apps**
+- **Downloads for offline listening:** a track from its menu, a whole album or playlist from its page (with the space it takes, asked first), or the tracks you pick. Sorted by artist and album, they play without a connection; the **Offline** tab has them all ([how](#downloads-for-offline-listening)). Android: a folder you choose, on the phone or on the SD card. Windows: any folder you choose. iPhone: Musike's own folder, in the Files app. From the [upstream pull request #11](https://github.com/Ernani1234/musike/pull/11), moved to a folder of your choosing
+- **Your own music:** the audio files of a folder of yours play from **Offline > Your files** (on the iPhone: whatever you put in Musike's folder)
+- On a phone on its own, the download comes straight from YouTube to the phone, like its music; connected to a server, or in the Windows app, from the server's stream
+
 **Android**
-- **Downloads for offline listening:** a track from its menu, a whole album or playlist from its page (with the space it takes, asked first), or the tracks you pick. They go to a folder you choose, on the phone or on the SD card, sorted by artist and album, and play without a connection; the **Offline** tab has them all ([how](#downloads-for-offline-listening)). From the [upstream pull request #11](https://github.com/Ernani1234/musike/pull/11), moved to a folder of your choosing
 - **YouTube links:** **Share > Musike** from YouTube or YouTube Music plays the video in Musike, and Musike can open the YouTube links you tap ([how](#youtube-links))
 - **Android Auto:** your favorites, playlists, recently played and the queue in the car, and buttons next to play and skip: **favorite**, a **radio** from the song playing, the **lyrics** under the title, **shuffle** and **repeat** ([more](#android-auto)). With "Display over other apps" allowed, opening Musike in the car with the app closed starts it in the background and resumes the last track. A log of the car's requests (**Settings > Android Auto**) helps when something doesn't show
 - Connected to the server, the phone also plays video, streamed by the server
@@ -132,6 +136,7 @@ The Android and Windows apps work on their own, with no other computer. Connecte
 | **Who asks YouTube for the music** | The device, from its own connection | The server: the device only talks to it |
 | **Video** | Windows: yes, it has its own yt-dlp and FFmpeg. Android: no, audio with the artwork | Yes, from the server |
 | **Devices, remote control, changes showing up live** | No | Yes |
+| **Downloads for offline listening** | Android, iPhone, Windows: from YouTube to the phone; on Windows from this computer's own server | Android, iPhone, Windows: from the server |
 | **Listening statistics** | Windows: every play with its time, all the charts. Android: every play with its time from this version on (the last 30,000; the older ones folded into totals), all the charts; plays from before it count in the totals only | Every play with its time: all the charts |
 | **When the server can't be reached** | Nothing changes | Android keeps playing and searching from its own copy of the library, audio only, and sends the changes when the server is back. Windows offers to try again, or to use this computer's own library, which is a separate one |
 | **YouTube's bot check** | Depends on the device's connection: mobile data, shared by many people, gets it more often | Depends on the server's connection: rarely from home, more often through a VPN (the [pot service](#docker-behind-a-vpn) helps) |
@@ -323,6 +328,7 @@ On first launch, a screen shows the official tools being downloaded: **yt-dlp** 
 | `data` | `musike.db` (SQLite) with playlists, favorites, history and every play with its time. A `library.json` from an earlier version moves into it on the first start, kept as `library.json.imported` |
 | `cache` | HD videos already downloaded |
 | `backups` | copies of the library made at each update |
+| `downloads.json` | the folders picked for downloads and your own music (Settings > Downloads): the only folders the app's pages may touch |
 
 **To update, just install the new version over the old one.** `%APPDATA%\Musike` is separate from the program folder, and neither updating nor uninstalling deletes it. To be safe, the installer also copies the library to `backups\library-before-install-<version>.json` before replacing the old version, and the app keeps another dated copy on the first launch of each version (the 5 most recent): `library-<date>-before-<version>.db`, with a `.db-wal` next to it when there was one (and `.json` from the versions before SQLite). To restore one, close Musike and copy it over `data\musike.db` (its `.db-wal` as `data\musike.db-wal`), or a `.json` over `data\library.json`. With this computer's own library, `data\backups` also gets a copy every day, as on a server.
 
@@ -380,7 +386,7 @@ To build the APK yourself you need JDK 21 and the Android SDK (Android Studio in
 
 ### Option 5: iPhone app
 
-`Musike-Setup-<version>-iOS.ipa` in [this fork's releases](https://github.com/yourboiava/musike/releases/latest), when its build passed. **Not signed and not tried on an iPhone:** GitHub builds it on a Mac (Actions > **iOS IPA**) and only checks that it opens in the iOS Simulator (a screenshot is in the run's artifacts). It's the same app as the Android one, without what is Android's own (Android Auto, Android TV, the Android full screen).
+`Musike-Setup-<version>-iOS.ipa` in [this fork's releases](https://github.com/yourboiava/musike/releases/latest), when its build passed. **Not signed and not tried on an iPhone:** GitHub builds it on a Mac (Actions > **iOS IPA**) and only checks that it opens in the iOS Simulator (a screenshot is in the run's artifacts). It's the same app as the Android one, downloads included (in Musike's folder in the Files app), without what is Android's own (Android Auto, Android TV, the Android full screen: on the iPhone a video goes full screen in iOS's own player, and YouTube links can't be shared to it).
 
 To install it, sign it with your own Apple ID: [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io). With a free Apple ID the signature lasts 7 days (AltStore renews it by itself when the computer running AltServer is on the same network), and at most 3 apps signed this way at once; with a paid developer account, a year.
 
@@ -575,16 +581,18 @@ and pass it to the `musike` service:
 
 ## Downloads for offline listening
 
-The Android app downloads tracks to listen without a connection, on that phone only (each phone has its own).
+The Android, iPhone and Windows apps download tracks to listen without a connection, on that device only (each has its own).
 
-- **Where:** **Settings > Downloads > Pick a folder** opens Android's folder picker: any folder on the phone or on the SD card. Musike needs no storage permission for it, the files stay where you can see them (a music player or a file manager finds them), and they stay there if you uninstall Musike: pick the same folder again and the downloads are back
-- **How much:** the space this phone gives to downloads, in MB (2048 at first). When it's used up, Musike stops and says so; raise it in Settings. Downloads also stop before the phone itself runs out of storage
-- **Your own music:** **Settings > Downloads > Your music** reads your own audio files from the downloads folder, or from another folder you pick the same way (the SD card's Music, say). Musike only reads it
+- **Where:** **Settings > Downloads > Pick a folder**. Android: its folder picker, any folder on the phone or on the SD card; Musike needs no storage permission for it. Windows: any folder, from the usual dialog (a USB drive too). The files stay where you can see them (a music player or a file manager finds them), and they stay there if you uninstall Musike: pick the same folder again and the downloads are back
+- **iPhone:** there is nothing to pick. The downloads go to Musike's own folder, which the Files app shows (**On My iPhone > Musike > Downloads**); deleting the app deletes them too. iOS pauses the downloads while Musike is in the background with no music playing: they carry on when you come back
+- **How much:** the space this device gives to downloads, in MB (2048 at first). When it's used up, Musike stops and says so; raise it in Settings. Downloads also stop before the device itself runs out of storage
+- **Your own music:** **Settings > Downloads > Your music** reads your own audio files from the downloads folder, or from another folder you pick the same way (the SD card's Music, say). Musike only reads it. On the iPhone: any audio file you put in Musike's folder, outside Downloads (from the Files app, or copied from a computer with Finder or iTunes)
 - **What:** only what you ask for. A track from its menu (**Download**), an album or a playlist from the download button on its page (Favorites and saved YouTube playlists too), or the tracks you pick. An album or playlist first says how many tracks and about how many MB. A track added to the playlist later isn't downloaded on its own, and one taken out of it stays downloaded (in **Offline > Download**); a download goes only when you remove it: from its menu, from the album's or playlist's page (its tracks in another downloaded album or playlist stay), or all of them in Settings
-- **In the background:** one track at a time, with a notification while they run, and small messages when they start, end or fail. **Stop** in Settings or on the Offline page
-- **Where it comes from:** connected to a server, the server's own stream (its cache, its yt-dlp); on the phone alone, or with the server out of reach, straight from YouTube, the way the phone plays it. In pieces of 4 MB, as yt-dlp does: asked for whole, YouTube sends the first seconds fast and the rest at a trickle. A piece that crawls or breaks is asked again from where it stopped, and a source that stays slow is left for the other one (the phone's own link instead of the server's, or the other way round)
+- **In the background:** one track at a time, with a notification while they run on Android (on Windows the computer doesn't go to sleep meanwhile), and small messages when they start, end or fail. **Stop** in Settings or on the Offline page
+- **Where it comes from:** connected to a server, the server's own stream (its cache, its yt-dlp); on the phone alone, or with the server out of reach, straight from YouTube, the way the phone plays it (the iPhone as the YouTube app does, an AAC file). The Windows app takes it from the server it shows: this computer's own (its yt-dlp) or your Musike server, signed in as you. In pieces (4 MB on Android, 2 MB on Windows, 1 MB on the iPhone), as yt-dlp does: asked for whole, YouTube sends the first seconds fast and the rest at a trickle. A piece that crawls or breaks is asked again from where it stopped, and a source that stays slow is left for the other one (the phone's own link instead of the server's, or the other way round)
 - **Offline:** a tab that shows once something is downloaded. Laid out like an artist's page: play or shuffle everything, your most played downloads, the artists (each opens its tracks), the albums, the playlists (**Download**, always there, has every track downloaded in one list) and your own files
-- **Your own files:** the audio files of the folder of your music (any format the phone plays, FLAC too) show under **Your files** and play there. They aren't on YouTube: they stay on this phone, don't count in your statistics and have no radio or lyrics
+- **Your own files:** the audio files of the folder of your music (any format the device plays, FLAC too; the iPhone doesn't play WebM or Ogg) show under **Your files** and play there. They aren't on YouTube: they stay on this device, don't count in your statistics and have no radio or lyrics
+- **Windows, with a server and without:** the downloads folder is the app's, not the page's: downloads made while connected to your server are there in this computer's own library too (Settings > Server > This computer), say on a trip with the server out of reach
 - Downloaded tracks have a small mark on their row, and play from the file even when you're online. Plays made offline count in your statistics like the others (sent to the server when it's back)
 - With no connection, the player skips the tracks of the queue that aren't downloaded
 
@@ -599,7 +607,7 @@ Musike/
   .musike/index.json                    what Musike downloaded
 ```
 
-The folder names follow the app's language when the track is downloaded ("Singoli" in Italian). If the folder you pick is itself called Musike, everything goes straight into it.
+The folder names follow the app's language when the track is downloaded ("Singoli" in Italian). If the folder you pick is itself called Musike, everything goes straight into it. On the iPhone the same tree is under `Downloads/` in Musike's folder.
 
 ## Importing from Spotify
 

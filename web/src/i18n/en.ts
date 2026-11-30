@@ -805,17 +805,22 @@ export const en = {
     undo: "Undo",
   },
 
-  // Downloads for offline listening (the Android app): Settings, the track menu, albums and playlists, Offline.
+  // Downloads for offline listening (the phone apps, the desktop app): Settings, the track menu, albums and playlists, Offline.
   downloads: {
     settings: "Downloads",
     settingsBody:
-      "Downloaded tracks play without a connection, on this device only. They go to a folder you pick, on the phone or its SD card, sorted by artist and album, and they stay there if you uninstall Musike.",
+      "Downloaded tracks play without a connection, on this device only. They go to a folder you pick (on a phone, its SD card too), sorted by artist and album, and they stay there if you uninstall Musike.",
+    settingsBodyApp:
+      "Downloaded tracks play without a connection, on this iPhone only. They go to Musike's own folder, sorted by artist and album; deleting the app deletes them too. iOS pauses the downloads while Musike is in the background with no music playing: they carry on when you come back.",
+    appFolder: "Musike's folder in the Files app",
+    appFolderHint:
+      "Files > On My iPhone > Musike: the downloads are in Downloads. Put your own audio files anywhere else in the folder (or copy them there from a computer, with Finder or iTunes) and they play from Offline > Your files.",
     folder: "Folder",
     noFolder: "No folder picked yet",
     pick: "Pick a folder",
     change: "Change folder",
     folderHint: "Downloads made in another folder stay there, and come back if you pick that folder again.",
-    folderGone: "The downloads folder can't be reached (is the SD card out?). Pick it again in Settings.",
+    folderGone: "The downloads folder can't be reached (an SD card or a drive taken out?). Pick it again in Settings.",
     space: "Space for downloads",
     spaceUsed: (used: number, quota: number) => `${used} MB of ${quota} MB used`,
     quotaLabel: "Space for downloads (MB)",
@@ -885,7 +890,7 @@ export const en = {
     musicSame: "Use the downloads folder",
     musicHint:
       "Musike reads the audio files in this folder (and its subfolders) and plays them from Offline > Your files, on this device only. It never changes them.",
-    musicGone: "The folder of your music can't be reached (is the SD card out?). Pick it again.",
+    musicGone: "The folder of your music can't be reached (an SD card or a drive taken out?). Pick it again.",
   },
 
   // Android Auto's lists.
