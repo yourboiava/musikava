@@ -1,5 +1,6 @@
 import { ArrowRightIcon, ArrowsMergeIcon, RadioIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { TOUCH, useMediaQuery } from "../hooks/useMediaQuery";
 import { useRemote } from "../hooks/useRemote";
 import { useI18n, useT } from "../i18n";
 import { api } from "../lib/api";
@@ -24,6 +25,8 @@ export function GenreRadioDialog() {
   const [finding, setFinding] = useState(false);
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
+  // On a touch screen the keyboard waits for a tap in the field: the genres below can be picked without it.
+  const touch = useMediaQuery(TOUCH);
   // Last.fm's most used genres, to pick from: asked when the dialog opens (once per session).
   const popular = useRemote(open ? "tags:popular" : "tags:closed", () => (open ? api.popularTags() : Promise.resolve([] as string[])));
   // What to suggest while typing: the genres known to both lists (YouTube Music's with a tag, Last.fm's most used).
@@ -106,7 +109,8 @@ export function GenreRadioDialog() {
                 maxLength={60}
                 list="genre-suggestions"
                 autoComplete="off"
-                autoFocus
+                autoFocus={!touch}
+                enterKeyHint="go"
                 className="h-11 rounded-[12px] bg-surface-1 px-3.5 text-[15px] ring-1 ring-line outline-none placeholder:text-fg-3 focus:ring-accent"
               />
             </label>

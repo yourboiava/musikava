@@ -33,12 +33,33 @@ export function Modal({ open, onClose, title, children }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  // The on-screen keyboard shrinks the page (Android, iPhone): the dialog then fits above it, scrolling inside, and
+  // the field being typed in stays in view once the keyboard is up.
+  useEffect(() => {
+    if (!open) return;
+    const keep = () => {
+      const el = document.activeElement;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+        if (sheet.current?.contains(el)) el.scrollIntoView({ block: "nearest" });
+      }
+    };
+    const viewport = window.visualViewport;
+    viewport?.addEventListener("resize", keep);
+    window.addEventListener("resize", keep);
+    return () => {
+      viewport?.removeEventListener("resize", keep);
+      window.removeEventListener("resize", keep);
+    };
+  }, [open]);
+
   const from = reduce ? { opacity: 0 } : isMd ? { opacity: 0, scale: 0.96, y: 8 } : { y: "100%" };
 
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
+        // Never taller than the screen (with the keyboard up, the room above it): below the status bar on a phone,
+        // with a margin on a computer; what doesn't fit scrolls inside, under the title.
+        <div className="fixed inset-0 z-50 flex items-end justify-center pt-[max(env(safe-area-inset-top),12px)] md:items-center md:p-4">
           <motion.div
             className="absolute inset-0 bg-scrim"
             initial={{ opacity: 0 }}
@@ -55,18 +76,23 @@ export function Modal({ open, onClose, title, children }: Props) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={from}
             transition={{ type: "spring", stiffness: 420, damping: 38 }}
-            className="relative w-full md:mx-4 md:max-w-md"
+            className="relative flex max-h-full min-h-0 w-full flex-col md:max-w-md"
           >
-            <motion.div ref={sheet} style={{ y }} className="island safe-bottom rounded-b-none md:rounded-[20px]">
-              <div className="island-core p-4 md:p-5">
-                {!isMd && <div aria-hidden="true" className="mx-auto -mt-1.5 mb-2.5 h-1 w-9 rounded-full bg-surface-4" />}
-                <div className="mb-3 flex items-center justify-between gap-3">
+            <motion.div
+              ref={sheet}
+              style={{ y }}
+              className="island safe-bottom flex min-h-0 flex-col rounded-b-none md:rounded-[20px]"
+            >
+              <div className="island-core flex min-h-0 flex-col p-4 md:p-5">
+                {!isMd && <div aria-hidden="true" className="mx-auto -mt-1.5 mb-2.5 h-1 w-9 shrink-0 rounded-full bg-surface-4" />}
+                <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
                   <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
                   <IconButton label={t.common.close} size="sm" onClick={onClose}>
                     <XIcon size={18} />
                   </IconButton>
                 </div>
-                {children}
+                {/* Room for the fields' focus rings, which a scrolling box would cut. */}
+                <div className="scroll-area -m-1 min-h-0 overflow-y-auto p-1">{children}</div>
               </div>
             </motion.div>
           </motion.div>

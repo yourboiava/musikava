@@ -1232,6 +1232,16 @@ export const usePlayer = create<PlayerState>((set, get) => {
     jumpTo: (i) => {
       const r = elsewhere();
       if (r) return r.jumpTo(i);
+      const s = get();
+      // A track further down up next: it plays now, and the ones before it stay in the queue, right after it, in the
+      // same order. Jumping to it doesn't skip them (they'd end up behind the playhead, out of up next).
+      if (i > s.index + 1 && i < s.queue.length) {
+        const queue = s.queue.slice();
+        const [track] = queue.splice(i, 1);
+        queue.splice(s.index + 1, 0, track!);
+        set({ queue });
+        return load(s.index + 1);
+      }
       load(i);
     },
 
