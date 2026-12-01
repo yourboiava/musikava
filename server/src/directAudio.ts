@@ -39,7 +39,8 @@ export const validClients = (v: unknown): string[] | null =>
 export async function fetchRemoteClients(key: "clients" | "ios" = "clients"): Promise<string[] | null> {
   for (const url of REMOTE_CONFIGS) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      // A time limit where the platform has one (not Safari before 16, an iPhone on iOS 15).
+      const res = await fetch(url, { signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(6000) : undefined });
       const clients = validClients(((await res.json()) as Record<string, unknown>)[key]);
       if (clients) return clients;
     } catch {

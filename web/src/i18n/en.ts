@@ -69,7 +69,7 @@ export const en = {
   },
 
   genres: {
-    towardsHint: "A Last.fm tag: a genre, a subgenre, a scene. The genres below follow what you type; a word Last.fm has no songs for is refused.",
+    towardsHint: "A genre, a subgenre, a scene. The genres below follow what you type; a word no songs are tagged with is refused.",
     radioPlaylistName: (from: string, to: string | null) => (to ? `Radio from ${from} to ${to}` : `${from} radio`),
     steerPlaylistName: (title: string, genre: string) => `Radio from ${title}, towards ${genre}`,
     findAny: "Find a genre or a mood (any genre: Enter)",
@@ -77,9 +77,11 @@ export const en = {
     openTyped: (name: string) => `Open the genre "${name}"`,
     settingsTitle: "Genres",
     settingsBody:
-      "The genres in your statistics, the genre pages and the radio towards a genre come from Last.fm. They need a free API key: make one with a Last.fm account, paste it here. It stays on this device.",
+      "The genres of your statistics, the genre pages and the radios towards a genre come from MusicBrainz and ListenBrainz, free and without a key, ordered by YouTube Music's plays. A Last.fm API key is optional: with one, Last.fm answers instead, but since December 2026 a key works only on a Last.fm Pro account. It stays on this device.",
     deviceBody:
-      "The server has its own key. A key here stays on this device and is used only while the server can't be reached: genre pages, radios towards a genre and the genres of new artists in your statistics keep working.",
+      "The server answers the genres. While it can't be reached this device asks MusicBrainz and ListenBrainz itself; a Last.fm key here (a Pro account) is optional and used only then.",
+    sourceLabel: "Genres from",
+    keyRefused: "Last.fm key set, but Last.fm refuses it (it wants Last.fm Pro): genres come from MusicBrainz.",
     getKey: "Get a Last.fm API key",
     statusOn: "On",
     statusOff: "Off",
@@ -88,11 +90,11 @@ export const en = {
     keyReplace: "Another API key",
     keySave: "Save",
     keyChecking: "Checking...",
-    keySet: "Key set on this device.",
+    keySet: "Last.fm key set on this device.",
     keyFromEnv: "On with the key in MUSIKE_LASTFM_KEY.",
     keyRemove: "Remove",
-    keySaved: "Last.fm key saved: genres are on",
-    keyRemoved: "Last.fm key removed",
+    keySaved: "Last.fm key saved: genres come from Last.fm",
+    keyRemoved: "Last.fm key removed: genres come from MusicBrainz and ListenBrainz",
     steer: "Steer",
     steerQueueTitle: "Steer the queue",
     steerQueueIntro: (from: string | null) =>
@@ -110,7 +112,7 @@ export const en = {
     steeringMix: (genre: string) => `Adding more ${genre}...`,
     steeredFade: (genre: string, n: number) => `Up next: over to ${genre}, ${count(n, "track", "tracks")}`,
     steeredMix: (genre: string, n: number) => `${count(n, "track", "tracks")} of ${genre} mixed into up next`,
-    kicker: "Genre (Last.fm)",
+    kicker: "Genre",
     radio: "Genre radio",
     towardsAnother: "Towards another genre",
     radioTowards: "Radio towards a genre",
@@ -118,7 +120,7 @@ export const en = {
     radioFrom: (from: string, track: string | null) =>
       track ? `From ${track}, in ${from}: the queue moves over to the genre you pick, step by step.` : `From ${from}: the queue moves over to the genre you pick, step by step.`,
     findingGenre: "Looking up this artist's genre...",
-    noGenre: (artist: string) => `Last.fm has no genre for ${artist}.`,
+    noGenre: (artist: string) => `No genre known for ${artist}.`,
     towards: "Towards",
     towardsPlaceholder: "A genre: jazz, trip hop, cantautori...",
     onlyThis: (genre: string) => `Only ${genre}`,
@@ -131,11 +133,11 @@ export const en = {
     artists: "Artists",
     albums: "Albums",
     nothing: "Nothing found on YouTube Music for this genre.",
-    panelTitle: "Genres (Last.fm)",
+    panelTitle: "Genres",
     statsTitle: "Genres",
     stillLooking: (n: number) => `Still looking up the genres of ${count(n, "artist", "artists")}...`,
-    lookupFailed: "Last.fm didn't answer: some genres are missing.",
-    noneKnown: "Last.fm has no genres for these artists.",
+    lookupFailed: "Some genres are missing: the source didn't answer.",
+    noneKnown: "No genres known for these artists.",
   },
 
   home: {

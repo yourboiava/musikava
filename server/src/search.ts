@@ -77,6 +77,21 @@ function albumOf(item: any): { name?: string; id?: string } {
 }
 
 // youtubei.js node shapes differ between item types, so read them defensively.
+/**
+ * The count YouTube Music shows on a row, when it shows one: a video's views ("3M views"), or a song's plays, a part
+ * of its line that starts with a number and links nowhere ("1.2B plays", "1,2 Mrd. riproduzioni"; not "3:45").
+ */
+function playsOnRow(item: any): string | undefined {
+  if (typeof item?.views === "string" && /\d/.test(item.views)) return item.views;
+  for (const col of (Array.isArray(item?.flex_columns) ? item.flex_columns : []).slice(1)) {
+    for (const run of col?.title?.runs ?? []) {
+      const words = String(run?.text ?? "").trim();
+      if (!run?.endpoint && /^\d[\d.,]*\s*\p{L}*\.?\s+\p{L}/u.test(words)) return words;
+    }
+  }
+  return undefined;
+}
+
 export function toTrack(item: any, kind: Track["kind"]): Track | null {
   const id: string | undefined = item.id ?? item.video_id;
   if (!id || !VIDEO_ID.test(id)) return null;
@@ -87,7 +102,9 @@ export function toTrack(item: any, kind: Track["kind"]): Track | null {
   const isSquare = typeof best === "string" && /googleusercontent\.com|ggpht\.com/.test(best);
   const images = isSquare ? { thumb: sized(best, 120), art: sized(best, 544) } : videoThumbs(id);
   const album = albumOf(item);
+  const plays = playsOnRow(item);
   return {
+    ...(plays ? { plays } : {}),
     id,
     title: text(item.title) || text(item.name),
     artist,

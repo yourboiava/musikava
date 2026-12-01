@@ -298,7 +298,8 @@ export interface MusikeApi {
    * Genres from Last.fm: on when there's a key, the server's (MUSIKE_LASTFM_KEY) or, where the app is its own server
    * (the desktop app on this computer, the phone on its own), the one set in Settings (`own`).
    */
-  lastfm(): Promise<{ enabled: boolean; own?: boolean }>;
+  /** Genres on (always, MusicBrainz and ListenBrainz needing no key), `own`: a key set in Settings, `lastfm`: Last.fm answering (its key works). */
+  lastfm(): Promise<{ enabled: boolean; own?: boolean; lastfm?: boolean }>;
   /**
    * Only where the app is its own server: sets the Last.fm API key (checked with Last.fm first; it throws if Last.fm
    * doesn't take it), or removes it with null. Absent elsewhere: a server's key is in its environment.

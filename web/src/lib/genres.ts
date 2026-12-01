@@ -17,9 +17,10 @@ import type { GenreTag, RadioMode, Track } from "./types";
  * no answer (the server not reached yet, a phone starting up) is asked again, at most every half a minute, when
  * something that needs it shows: one bad moment doesn't hide the genres until the app restarts.
  */
-const useLastfmState = create<{ enabled: boolean; own: boolean; known: boolean; at: number; asking: boolean }>(() => ({
+const useLastfmState = create<{ enabled: boolean; own: boolean; lastfm: boolean; known: boolean; at: number; asking: boolean }>(() => ({
   enabled: false,
   own: false,
+  lastfm: false,
   known: false,
   at: 0,
   asking: false,
@@ -32,7 +33,7 @@ function askLastfm(force = false) {
   useLastfmState.setState({ asking: true });
   api
     .lastfm()
-    .then((r) => useLastfmState.setState({ enabled: r.enabled, own: !!r.own, known: true, at: Date.now(), asking: false }))
+    .then((r) => useLastfmState.setState({ enabled: r.enabled, own: !!r.own, lastfm: !!r.lastfm, known: true, at: Date.now(), asking: false }))
     .catch(() => useLastfmState.setState({ at: Date.now(), asking: false }));
 }
 
@@ -44,7 +45,7 @@ export function useLastfmStatus() {
   return useLastfmState();
 }
 
-/** Whether genres are on (there's a Last.fm key: the server's, or the one set in Settings). */
+/** Whether genres are on (always with MusicBrainz and ListenBrainz; an older server only with a Last.fm key). */
 export function useLastfm(): boolean {
   useEffect(() => askLastfm(), []);
   return useLastfmState((s) => s.enabled);

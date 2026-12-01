@@ -116,7 +116,8 @@ async function getJson<T>(path: string): Promise<T | null> {
   try {
     const res = await (config.fetch ?? fetch)(`${ENDPOINT}${path}`, {
       headers: { "user-agent": USER_AGENT, accept: "application/json" },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      // A time limit where the platform has one (not Safari before 16, an iPhone on iOS 15).
+      signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(TIMEOUT_MS) : undefined,
     });
     // A 404 is LRCLIB's "no lyrics for this one", not a failure.
     if (!res.ok) return null;

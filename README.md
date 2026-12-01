@@ -38,7 +38,7 @@ This fork runs as a **Windows** app, as an **Android** and **Android TV** app th
 - [Radio playlist](#radio-playlist)
 - [Moving your library (backup)](#moving-your-library-backup)
 - [Importing from Spotify](#importing-from-spotify)
-- [Genres (Last.fm)](#genres-lastfm)
+- [Genres](#genres)
 - [Downloads for offline listening](#downloads-for-offline-listening)
 - [Accounts](#accounts)
 - [Backups](#backups)
@@ -65,7 +65,7 @@ Musike started from the idea behind the old Discord music bots: a server that fe
 **One library, every device**
 - A Musike server with [accounts](#accounts) is the library: the browser, the Android app and the Windows app connect to it (**Settings > Server**) and show the same favorites, playlists, history and play counts
 - **Live** (over [HTTPS](#http-or-https)): a change on one device (a favorite, a playlist, a track played) shows up on the others within seconds, without reloading
-- **Offline with a server:** when the server can't be reached, the Android, iPhone and Windows apps keep playing and searching from their own copy of your library, queue your changes and send them when the server is back. They try 5 times in the first seconds, then every 20 seconds; **Try now** in Settings says what happened. Lyrics, even volume, YouTube links and the account's settings (colour, language, name, picture) and mix of the week keep working as they were; genres too ([with a key on the device](#the-lastfm-key) for new ones). A server that is only slow (a genre radio takes it dozens of YouTube searches) isn't taken for gone: the app waits for it, checking it still answers
+- **Offline with a server:** when the server can't be reached, the Android, iPhone and Windows apps keep playing and searching from their own copy of your library, queue your changes and send them when the server is back. They try 5 times in the first seconds, then every 20 seconds; **Try now** in Settings says what happened. Lyrics, even volume, YouTube links and the account's settings (colour, language, name, picture) and mix of the week keep working as they were; genres too (from the device itself for new artists). A server that is only slow (a genre radio takes it dozens of YouTube searches) isn't taken for gone: the app waits for it, checking it still answers
 - **The Windows app's own client:** connected to a server, the Windows app shows its own client (the phone's, with the copy and the queue), not the server's page; it signs in with your account like the phones. `"serverPage": true` in its settings.json brings the server's page back
 - **Devices** (over [HTTPS](#http-or-https)): every device open with your account appears in the Devices button. One plays at a time and the others are its remote: play, pause, seek, skip, volume, the queue, or move playback to this device
 
@@ -82,7 +82,7 @@ Musike started from the idea behind the old Discord music bots: a server that fe
 - **Radio playlist:** starting a radio also makes a playlist of what it queued. Tick the tracks you like, regenerate the others from the radio of the kept ones, and save it with only the ticked tracks when it's right ([how](#radio-playlist))
 - **Import from Spotify:** your Spotify playlists and Liked Songs, exported with Exportify, become Musike playlists and Favorites, each song found on YouTube Music ([how](#importing-from-spotify)). From the [upstream pull request #50](https://github.com/Ernani1234/musike/pull/50), tried here first
 - **Discover on Home:** your **Weekly Mix** (40 new tracks every Monday, from the radio of what you played most in the last four weeks and of your favorites, nothing you already have; per account, the same on every device all week, and **Save as playlist** keeps one), then YouTube Music's own picks: quick picks, curated playlists, new albums, a few moods, and the top artists and video charts of the server's country (`MUSIKE_LOCATION`) and of the world. Heavy shelves are one tile that opens in full, in one row with arrows and **See all** (all of Discover on one page: the tiles, then every row of playlists); rows of playlists have **See all** when YouTube Music has more of them (or a mood's own page), and a shelf opened in full is read again from its YouTube Music page, past the first ones (new releases: all of them, not 30). The video charts are the few playlists YouTube Music has for a country (each up to 100 videos). Off in **Settings > Layout > Home**. The server prepares Discover a little after it starts and keeps it ready (in `MUSIKE_LANG`), so Home doesn't wait for YouTube Music. From the [upstream pull request #54](https://github.com/Ernani1234/musike/pull/54), with the Weekly Mix per account
-- **Genres** from [Last.fm](#genres-lastfm), with a free API key (on the server, or in Settings in the desktop app and on the phone on their own): the genres you listen to in your statistics, a page for any genre (its most listened songs, artists and albums), a radio that moves from one genre to another, and the queue or the radio playlist steered towards a genre ("more jazz")
+- **Genres** from [MusicBrainz and ListenBrainz](#genres), free and without a key, ordered by YouTube Music's plays (or Last.fm with a Pro key): the genres you listen to in your statistics, a page for any genre (its most listened songs, artists and albums), a radio that moves from one genre to another, and the queue or the radio playlist steered towards a genre ("more jazz")
 - **Moods** next to the genres in Search (Relax, Workout, Focus...): they open the same way, with their artists and songs
 - Recent searches remember what you opened (song, video, artist, album, playlist), each removable
 - **Share** a track, an album, an artist or a playlist as a YouTube or YouTube Music link (asked once, then in Settings)
@@ -165,7 +165,7 @@ Setting up `https://`:
 **Listen**
 - Paste a **YouTube link** (a video, a song or a Short) in the search box: it shows up on top, ready to play
 - Paste a **YouTube link** to play it right away
-- **Browse by genre:** the **Genres** button opens one search on top, the genres (YouTube Music's: Rock, Pop, Hip-hop, Indie, Metal, Jazz…, and, with [Last.fm](#genres-lastfm), its most used ones too) and the moods under them. Typing narrows both lists; with Last.fm, Enter opens any genre by name, even one not listed. See each genre's bands and artists (with "Load more") or all its songs in one list
+- **Browse by genre:** the **Genres** button opens one search on top, the genres (YouTube Music's: Rock, Pop, Hip-hop, Indie, Metal, Jazz…, and common ones from [MusicBrainz](#genres)) and the moods under them. Typing narrows both lists; Enter opens any genre by name, even one not listed. See each genre's bands and artists (with "Load more") or all its songs in one list
 - **Artists:** greatest hits, plus every album and single
 - **Albums:** open any album and play it in its original order, shuffle it, or save it as a playlist in one click
 - **Search a list:** type several songs separated by commas ("Bohemian Rhapsody, Hotel California, …"). Musike finds each one, picks the best match (you can swap it) and lets you play, favorite or send them all to a playlist
@@ -512,7 +512,7 @@ Not built by this fork. The [original Musike](https://github.com/Ernani1234/musi
 
 ## Radio playlist
 
-**Start radio** (on a track, in Now Playing, or in a track's menu) queues tracks like the one you started from, and also makes a playlist of them: **Radio from** and the track's title. A [radio towards a genre](#genres-lastfm) makes one too (**Radio from Jazz to Rock**), and so does the queue steered towards a genre (**Radio from** the track playing, **towards Rock**), with what the queue then holds. It's a playlist you shape before keeping it:
+**Start radio** (on a track, in Now Playing, or in a track's menu) queues tracks like the one you started from, and also makes a playlist of them: **Radio from** and the track's title. A [radio towards a genre](#genres) makes one too (**Radio from Jazz to Rock**), and so does the queue steered towards a genre (**Radio from** the track playing, **towards Rock**), with what the queue then holds. It's a playlist you shape before keeping it:
 
 The card at the top of the playlist sums it up: tick what you like, **Regenerate** replaces the rest, **Save** keeps only the ticked tracks.
 
@@ -557,30 +557,32 @@ The file is readable, versioned JSON:
 
 On import the server validates every track (YouTube ID, sizes, `https://` images only), skips invalid entries instead of rejecting the whole file, and refuses backups from newer versions with a clear message.
 
-## Genres (Last.fm)
+## Genres
 
-YouTube Music doesn't say what genre a song or an artist is; [Last.fm](https://www.last.fm)'s listeners tag them. With a Last.fm API key (see [The key](#the-lastfm-key)), Musike uses those tags:
+YouTube Music doesn't say what genre a song or an artist is. Musike asks [MusicBrainz](https://musicbrainz.org), whose editors tag artists and recordings with genres and vote on them, and [ListenBrainz](https://listenbrainz.org), which knows how much each recording is listened to; what they name is found on YouTube Music and ordered by what YouTube Music counts (an artist's subscribers, a song's plays where it shows them). Free and without a key, on the server and on the phone and the desktop app on their own. [Last.fm](https://www.last.fm) is optional ([below](#lastfm-optional)).
 
-- **In your statistics** (Profile > Your listening): the genres of the period. Each artist's plays are shared among its main genres (by how much Last.fm's listeners use each), so a genre's share is how much of your listening it is. The first time, the genres of a few hundred artists take a minute to arrive (Last.fm takes about five questions a second); after that they're kept for a month. Tap a genre to open it.
-- **A page for every genre:** one page with both sources, each artist and song once: YouTube Music's genre (its artists, with "Load more", and its songs) and Last.fm's (the most listened songs, artists and albums, found on YouTube Music). Open one from the statistics, from **Search > Browse by genre** (one list: YouTube Music's genres, then Last.fm's most used ones; or type any genre: "trip hop", "cantautori", "zeuhl"), or from its radio. YouTube Music's genres are matched to Last.fm's by name ("Dance & Electronic" is electronic, "R&B & Soul" is soul); the few with no Last.fm match ("Family") show YouTube Music's half only.
+- **In your statistics** (Profile > Your listening): the genres of the period. Each artist's plays are shared among its main genres (by how many votes each got on MusicBrainz), so a genre's share is how much of your listening it is. The first time, the genres of a few hundred artists take a few minutes to arrive (MusicBrainz takes one question a second); after that they're kept for a month. Tap a genre to open it.
+- **A page for every genre:** one page with both sources, each artist and song once: YouTube Music's genre (its artists, with "Load more", and its songs) and MusicBrainz's (the most listened songs on ListenBrainz, ordered by YouTube Music's plays where it shows them; the artists, most subscribers on YouTube Music first; the albums those songs are on). Open one from the statistics, from **Search > Browse by genre** (one list: YouTube Music's genres, then common ones; or type any genre: "trip hop", "shoegaze", "canzone d'autore"), or from its radio. YouTube Music's genres are matched by name ("Dance & Electronic" is electronic, "R&B & Soul" is soul); the few with no match ("Family") show YouTube Music's half only.
 - **Genre radio:** **Genre radio** on a genre's page plays its most listened songs, a different selection each time.
-- **Radio towards a genre:** from a genre's page (**Towards another genre**) or from a track's menu (**Radio towards a genre**: it starts from the main genre of the track's artist, with the track first), pick where to go. The queue moves over step by step: a third in the starting genre only, a third by artists Last.fm puts in both, a third in the other one. When it ends, the usual radio goes on from there.
+- **Radio towards a genre:** from a genre's page (**Towards another genre**) or from a track's menu (**Radio towards a genre**: it starts from the main genre of the track's artist, with the track first), pick where to go. The queue moves over step by step: a third in the starting genre only, a third tagged with both or by artists of both, a third in the other one. When it ends, the usual radio goes on from there.
 - **Steer the queue:** **Steer** next to *Up next* in the queue, then a genre ("jazz", "rock"), from the genre of the track playing (its artist's main genre):
   - **Over to *genre*:** up next is replaced by songs moving over to it step by step, as above. The track playing goes on.
   - **More *genre*:** songs of it (artists of both genres first) are mixed into up next, one every other: what was there stays, in its order.
 
   On a device you control (Devices) it steers that device's queue (both need this version).
 - **Steer the radio playlist:** on a radio playlist, **Regenerate towards a genre** (the compass) does the same when regenerating: the ticked tracks stay; with **Over to *genre*** the new tracks come from the genre (the usual radio fills any left over), with **More *genre*** half of them do, mixed with the radio's.
-- **Which genres:** what you type is a Last.fm tag: a genre, a subgenre, a scene ("shoegaze", "cantautori", "zeuhl"). Suggestions show while you type, from YouTube Music's genres and Last.fm's most used tags. The starting point is the main genre of the artist playing (of the track the radio started from, for the radio playlist); if Last.fm has none for it, only the genre you picked is used. A word Last.fm has no songs tagged with (a typo, "akijaohgoadsg") is refused with a message, and nothing changes: the radio isn't made with it ignored.
+- **Which genres:** what you type is a genre, a subgenre, a scene ("shoegaze", "canzone d'autore", "zeuhl"), as MusicBrainz names them. Suggestions show while you type, from YouTube Music's genres and common ones. A word no songs are tagged with (a typo, "akijaohgoadsg") is refused with a message, and nothing changes: the radio isn't made with it ignored.
 
-Only tags that read as genres are used: listeners' own lists ("seen live", "favorites"), countries, decades and instruments are left out, and "hip-hop" and "hip hop" are one. Without a key none of this shows.
+Only tags that read as genres are used: MusicBrainz's list of genres where it answers, and never lists, countries, decades or instruments; "hip-hop" and "hip hop" are one.
 
-### The Last.fm key
+MusicBrainz's genres and tags are [CC BY-NC-SA](https://creativecommons.org/licenses/by-nc-sa/4.0/): fine for a music player of your own, not for commercial use without the [MetaBrainz Foundation](https://metabrainz.org)'s licence.
 
-Free, at [last.fm/api/account/create](https://www.last.fm/api/account/create) (a name and a description; no callback needed). Where it goes depends on who answers the app:
+### Last.fm, optional
 
-- **The desktop app (this computer's library) and the phone on its own:** **Settings > Genres**, paste it, **Save**. Last.fm checks it first (a wrong one is refused there). It stays on that device and isn't shown again: on Windows and macOS the desktop app keeps it encrypted by the system (DPAPI, Keychain) in its `settings.json`; on the phone, in the app's own storage. **Remove** turns genres off. On the phone the artists' genres are kept between launches, so the statistics come back quickly.
-- **A Musike server** (and the apps connected to it): `MUSIKE_LASTFM_KEY` on the server. The apps use the server's key and never see it. While the server can't be reached, the statistics keep the genres it already gave; for genre pages and radios meanwhile, an app can have a key of its own in **Settings > Genres**, used only then (on the Windows app it's kept in the app's own storage, not encrypted by the system).
+Since 1 December 2026 a Last.fm API key works only if the account that made it has [Last.fm Pro](https://www.last.fm/pro). With one, Last.fm answers the genres instead of MusicBrainz and ListenBrainz (its listeners tag more, especially smaller artists). A key Last.fm refuses changes nothing: MusicBrainz and ListenBrainz answer, and Last.fm is asked again after 6 hours.
+
+- **The desktop app (this computer's library) and the phone on its own:** **Settings > Genres**, paste it, **Save**. Last.fm checks it first (a key it refuses, or one without Pro, is refused there). It stays on that device and isn't shown again: on Windows and macOS the desktop app keeps it encrypted by the system (DPAPI, Keychain) in its `settings.json`; on the phone, in the app's own storage. **Remove** goes back to MusicBrainz.
+- **A Musike server** (and the apps connected to it): `MUSIKE_LASTFM_KEY` on the server. The apps use the server's genres and never see the key. While the server can't be reached, the apps ask MusicBrainz and ListenBrainz themselves (or Last.fm, with a key of their own in **Settings > Genres**).
 
 On a server, keep it in the compose's `.env`, not in the compose itself:
 
@@ -730,7 +732,7 @@ Server environment variables (all optional):
 | `MUSIKE_BIN_DIR` | | Private tools folder (the desktop app uses `%APPDATA%\Musike\bin`) |
 | `MUSIKE_LANG` | `en` | The app's language on devices that haven't picked one in Settings: `en`, `it`, `pt-BR`, `vi` (the browser, and the phone and desktop apps connected to this server). Also YouTube Music's language when a request doesn't say |
 | `MUSIKE_LOCATION` | `BR` | Country for YouTube Music results, as a two-letter code (`IT`, `US`) |
-| `MUSIKE_LASTFM_KEY` | | Last.fm API key: [genres](#genres-lastfm) in the statistics, genre pages, radio towards a genre |
+| `MUSIKE_LASTFM_KEY` | | Last.fm API key, optional (a Last.fm Pro account since December 2026): [genres](#genres) from Last.fm instead of MusicBrainz and ListenBrainz |
 | `LOG_LEVEL` | `warn` | Server log detail: `info` or `debug` for more, `error` for less |
 
 ## API
@@ -777,13 +779,13 @@ Every route answers JSON. Errors look like `{ "error": "message", "code"?: "tool
 | `GET` | `/api/home` | Discover: YouTube Music's picks for Home (charts, new albums, moods, curated playlists), cached 15 minutes |
 | `GET` | `/api/moods` | YouTube Music's moods (they open as `/api/genres/:gid`) |
 | `GET` | `/api/weekly-mix` | This account's Weekly Mix (`null` with an empty library), the same all week |
-| `GET` | `/api/lastfm` | `{ enabled, own }`: whether there's a Last.fm key; `own`: set in the desktop app's Settings (not `MUSIKE_LASTFM_KEY`) |
+| `GET` | `/api/lastfm` | `{ enabled, own, lastfm }`: genres on (always); `own`: a Last.fm key set in the desktop app's Settings (not `MUSIKE_LASTFM_KEY`); `lastfm`: Last.fm answering (its key works), otherwise MusicBrainz and ListenBrainz |
 | `POST` | `/api/genres/artists` | `{ names }`: their genres; `pending` are still being looked up (ask again) |
-| `GET` | `/api/tags/popular` | Last.fm's most used genres |
+| `GET` | `/api/tags/popular` | Genres to pick from: Last.fm's most used, or common ones MusicBrainz knows |
 | `GET` | `/api/tags/:tag/songs`, `/artists`, `/albums` | A genre's most listened songs, artists and albums, on YouTube Music |
 | `GET` | `/api/genre-radio?from=&to=&mode=` | A radio in `from`, or moving from `from` to `to`; `mode=mix`: songs of `to` to mix in (artists of both first, none of `from` only) |
-| `GET` | `/api/genres/all` | YouTube Music's genres (with their Last.fm tag) and Last.fm's most used ones, as one list |
-| `GET` | `/api/genres/match?id=` or `?tag=` | A genre's other half: a YouTube Music genre's Last.fm tag, or a tag's YouTube Music genre |
+| `GET` | `/api/genres/all` | YouTube Music's genres (with their tag) and the genres to pick from, as one list |
+| `GET` | `/api/genres/match?id=` or `?tag=` | A genre's other half: a YouTube Music genre's tag, or a tag's YouTube Music genre |
 | `POST` | `/api/playlists/:pid/save` | A radio playlist saved as a playlist like the others, with only its kept tracks (409 when none is kept; one saved already is returned as it is) |
 | `PUT` / `DELETE` | `/api/library/artists/:aid` | Saves / removes an artist in the library |
 | `PUT` / `DELETE` | `/api/library/albums/:alid` | Saves / removes an album in the library |

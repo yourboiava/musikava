@@ -469,7 +469,7 @@ ipcMain.handle("musike:lastfm-key", async (event, input: unknown): Promise<Lastf
   }
   writeSettings({ lastfmKey: key ? seal(key) : null });
   s.lastfm.setLastfmKey(key || null);
-  return { ok: true, enabled: s.lastfm.lastfmEnabled() };
+  return { ok: true, enabled: s.lastfm.genresEnabled() };
 });
 
 /**

@@ -1,4 +1,6 @@
-import { genres as ytGenres, searchAlbums, searchArtists, type AlbumCard, type ArtistCard } from "./browse.js";
+// Genres: Last.fm while its key works, MusicBrainz and ListenBrainz otherwise (brainz.ts). The file keeps its old name.
+import * as brainz from "./brainz.js";
+import { byPlays, genres as ytGenres, parseCount, searchAlbums, searchArtists, type AlbumCard, type ArtistCard } from "./browse.js";
 import { config } from "./config.js";
 import type { Db } from "./db.js";
 import { type Lang, msg } from "./i18n.js";
@@ -20,7 +22,11 @@ const envKey = ((config as { lastfmKey?: string }).lastfmKey ?? "").trim();
 let key = envKey;
 let keyFromSettings = false;
 
-export const lastfmEnabled = () => !!key;
+/**
+ * Genres are always there: MusicBrainz and ListenBrainz need no key (brainz.ts). Last.fm answers instead while a key
+ * of its works (since December 2026, a key of a Last.fm Pro account).
+ */
+export const genresEnabled = () => true;
 /** Whether the key in use was set in the app's settings (it can be removed there), not MUSIKE_LASTFM_KEY. */
 export const lastfmKeyFromSettings = () => keyFromSettings;
 
@@ -29,9 +35,27 @@ export const lastfmKeyFromSettings = () => keyFromSettings;
  * scrobbling, which Musike doesn't do). Its answer says so in words, with no code of its own: read from the message.
  */
 const wantsPro = (body: { message?: string } | null) => /\bpro\b|subscri/i.test(body?.message ?? "");
-/** After Last.fm refused the key for Pro, it isn't asked again for a while (statistics ask about many artists). */
-const REFUSED_FOR_MS = 10 * 60_000;
+/**
+ * After Last.fm refused the key for Pro, it isn't asked again for a while: MusicBrainz and ListenBrainz answer
+ * meanwhile (a key gets Pro rarely; changing it in Settings asks again at once).
+ */
+const REFUSED_FOR_MS = 6 * 3600_000;
 let refusedAt = 0;
+
+/** Whether Last.fm answers the genres now: its key set, and not refused lately. */
+export const lastfmInUse = () => !!key && Date.now() - refusedAt >= REFUSED_FOR_MS;
+
+/** Asked to Last.fm while its key works; refused for Pro meanwhile (402), to MusicBrainz and ListenBrainz instead. */
+async function bySource<T>(viaLastfm: () => Promise<T>, viaBrainz: () => Promise<T>): Promise<T> {
+  if (lastfmInUse()) {
+    try {
+      return await viaLastfm();
+    } catch (e) {
+      if (!(e instanceof HttpError && e.status === 402)) throw e;
+    }
+  }
+  return viaBrainz();
+}
 
 /** The key from the app's settings (checked first with checkLastfmKey); null goes back to MUSIKE_LASTFM_KEY, if any. */
 export function setLastfmKey(k: string | null) {
@@ -236,14 +260,118 @@ function genreTags(raw: { name?: unknown; count?: unknown }[], artist = ""): Tag
 
 const artistKey = (name: string) => tagKey(name.split(/,| & | feat\.? | ft\. /i)[0] ?? name);
 
-/** An artist's genres (most fitting first), kept 30 days. */
+/** An artist's genres (most fitting first), kept 30 days: Last.fm's listeners' tags, or MusicBrainz's votes. */
 export function artistTags(artist: string): Promise<Tag[]> {
   const name = artist.split(/,| & | feat\.? | ft\. /i)[0]!.trim();
-  return remembered(`artist-tags:${artistKey(name)}`, 30 * DAY, async () => {
-    const r = await call<{ toptags?: { tag?: { name?: string; count?: number }[] } }>("artist.gettoptags", { artist: name, autocorrect: 1 });
-    return genreTags(r.toptags?.tag ?? [], name);
-  }).then((tags) => tags.filter(isGenre));
+  return remembered(`artist-tags:${artistKey(name)}`, 30 * DAY, () =>
+    bySource(
+      async () => {
+        const r = await call<{ toptags?: { tag?: { name?: string; count?: number }[] } }>("artist.gettoptags", { artist: name, autocorrect: 1 });
+        return genreTags(r.toptags?.tag ?? [], name);
+      },
+      () => brainzArtistTags(name),
+    ),
+  ).then((tags) => tags.filter(isGenre));
 }
+
+// ---- MusicBrainz and ListenBrainz -------------------------------------------------------------------------------
+
+/** MusicBrainz's genres by key ("post punk" -> "post-punk"), kept 30 days; asked again in 10 minutes if it failed. */
+let mbGenreMap: { at: number; map: Map<string, string> } | null = null;
+async function mbGenres(): Promise<Map<string, string>> {
+  if (mbGenreMap && Date.now() - mbGenreMap.at < (mbGenreMap.map.size ? 30 * DAY : 10 * 60_000)) return mbGenreMap.map;
+  const names = await remembered("mb-genres", 30 * DAY, () => brainz.genreNames()).catch(() => [] as string[]);
+  mbGenreMap = { at: Date.now(), map: new Map(names.map((n) => [tagKey(n), n])) };
+  return mbGenreMap.map;
+}
+
+/** Last.fm's names for a few genres, as MusicBrainz names them. */
+const BRAINZ_NAME: Record<string, string> = { rnb: "r&b", christmas: "christmas music", "hip hop": "hip hop" };
+
+/** A genre as MusicBrainz and ListenBrainz spell it ("post punk" -> "post-punk"). */
+async function brainzName(tag: string): Promise<string> {
+  const key = tagKey(tag);
+  return BRAINZ_NAME[key] ?? (await mbGenres()).get(key) ?? key;
+}
+
+/** All the votes an artist's tags got: the better known of two artists with one name. */
+const votes = (a: brainz.BrainzArtist) => a.tags.reduce((n, t) => n + t.count, 0);
+
+/**
+ * An artist's genres on MusicBrainz: the artist with this name (the better known one when several share it), its
+ * tags that MusicBrainz counts as genres, weighted by their votes (the most voted 100).
+ */
+async function brainzArtistTags(name: string): Promise<Tag[]> {
+  const found = (await brainz.artistsNamed(name)).filter((a) => sameName(a.name, name) || a.score >= 95);
+  const best = found.sort((x, y) => Number(sameName(y.name, name)) - Number(sameName(x.name, name)) || votes(y) - votes(x) || y.score - x.score)[0];
+  if (!best) return [];
+  const genres = await mbGenres();
+  const tags = best.tags.filter((t) => !genres.size || genres.has(tagKey(t.name)));
+  const most = Math.max(1, ...tags.map((t) => t.count));
+  return genreTags(
+    tags.sort((x, y) => y.count - x.count).map((t) => ({ name: t.name, count: Math.round((100 * t.count) / most) })),
+    name,
+  );
+}
+
+/** A genre's most listened recordings on ListenBrainz (MusicBrainz's tags), most listened first, with their titles. */
+async function brainzTagTracks(tag: string): Promise<TagTrack[]> {
+  const rows = await brainz.recordingsTagged([await brainzName(tag)], "OR", 200);
+  rows.sort((x, y) => y.percent - x.percent);
+  const recs = await brainz.recordingsById(rows.map((r) => r.id));
+  return recs.map((r) => ({ title: r.title, artist: r.artist, ...(r.album ? { album: r.album } : {}) }));
+}
+
+/** Songs tagged with both genres: the middle of a radio from one to the other. */
+async function brainzBothTracks(a: string, b: string): Promise<TagTrack[]> {
+  const rows = await brainz.recordingsTagged([await brainzName(a), await brainzName(b)], "AND", 100);
+  rows.sort((x, y) => y.percent - x.percent);
+  return (await brainz.recordingsById(rows.map((r) => r.id))).map((r) => ({ title: r.title, artist: r.artist }));
+}
+
+/** A genre's artists: those of its most listened songs (the most songs first), then MusicBrainz's tagged artists. */
+async function brainzTagArtists(tag: string, limit: number): Promise<string[]> {
+  const [songs, tagged] = await Promise.all([
+    tagTracks(tag, 200).catch(() => [] as TagTrack[]),
+    brainzName(tag).then((n) => brainz.artistsTagged(n, 100)).catch(() => [] as brainz.BrainzArtist[]),
+  ]);
+  const count = new Map<string, { name: string; n: number }>();
+  for (const s of songs) {
+    const k = plain(s.artist);
+    count.set(k, { name: count.get(k)?.name ?? s.artist, n: (count.get(k)?.n ?? 0) + 1 });
+  }
+  const names = [...[...count.values()].sort((x, y) => y.n - x.n).map((x) => x.name), ...tagged.map((a) => a.name)];
+  const seen = new Set<string>();
+  return names.filter((n) => !seen.has(plain(n)) && !!seen.add(plain(n))).slice(0, limit);
+}
+
+/** A genre's albums: the albums its most listened songs come from, the most songs first. */
+async function brainzTagAlbums(tag: string, limit: number): Promise<TagTrack[]> {
+  const count = new Map<string, { title: string; artist: string; n: number }>();
+  for (const s of await tagTracks(tag, 200)) {
+    if (!s.album) continue;
+    const k = `${plain(s.artist)}|${plain(s.album)}`;
+    count.set(k, { title: s.album, artist: s.artist, n: (count.get(k)?.n ?? 0) + 1 });
+  }
+  return [...count.values()]
+    .sort((x, y) => y.n - x.n)
+    .slice(0, limit)
+    .map(({ title, artist }) => ({ title, artist }));
+}
+
+/**
+ * Genres to pick from without Last.fm's chart: common ones, as MusicBrainz names them (those it doesn't know are
+ * left out once its list is in).
+ */
+const COMMON_GENRES = [
+  "rock", "pop", "electronic", "hip hop", "jazz", "metal", "indie rock", "alternative rock", "punk", "folk", "soul",
+  "blues", "classical", "ambient", "house", "techno", "r&b", "reggae", "country", "funk", "disco", "dance-pop",
+  "progressive rock", "hard rock", "heavy metal", "death metal", "black metal", "thrash metal", "doom metal",
+  "progressive metal", "post-rock", "shoegaze", "dream pop", "synth-pop", "new wave", "post-punk", "grunge", "emo",
+  "hardcore punk", "trip hop", "downtempo", "drum and bass", "dubstep", "trance", "idm", "lo-fi", "singer-songwriter",
+  "indie pop", "psychedelic rock", "art rock", "garage rock", "k-pop", "j-pop", "latin", "reggaeton", "bossa nova",
+  "afrobeat", "gospel", "soundtrack", "canzone d'autore", "italo disco", "chillout",
+];
 
 /** The tags of what's known already, without asking Last.fm: for answering at once and asking for the rest after. */
 export function knownArtistTags(artist: string): Tag[] | undefined {
@@ -253,13 +381,20 @@ export function knownArtistTags(artist: string): Tag[] | undefined {
 /** Kept tags are checked again when read: a tag added to NOT_GENRES later goes at once, not after 30 days. */
 const isGenre = (t: Tag) => !NOT_GENRES.has(t.name);
 
-/** Last.fm's most used tags (its "top tags" chart), as genres: for picking one. */
+/** The most used genres, for picking one: Last.fm's "top tags" chart, or common ones MusicBrainz knows. */
 export function popularTags(): Promise<string[]> {
-  return remembered("top-tags", DAY, async () => {
-    const r = await call<{ tags?: { tag?: { name?: string }[] } }>("chart.gettoptags", { limit: 100 });
-    const keys = (r.tags?.tag ?? []).map((t) => tagKey(String(t.name ?? ""))).filter((k) => k && !NOT_GENRES.has(k) && !/^\d0s$|^\d{4}s?$/.test(k));
-    return [...new Set(keys)].slice(0, 60);
-  });
+  return bySource(
+    () =>
+      remembered("top-tags", DAY, async () => {
+        const r = await call<{ tags?: { tag?: { name?: string }[] } }>("chart.gettoptags", { limit: 100 });
+        const keys = (r.tags?.tag ?? []).map((t) => tagKey(String(t.name ?? ""))).filter((k) => k && !NOT_GENRES.has(k) && !/^\d0s$|^\d{4}s?$/.test(k));
+        return [...new Set(keys)].slice(0, 60);
+      }),
+    async () => {
+      const genres = await mbGenres();
+      return COMMON_GENRES.map(tagKey).filter((k) => !genres.size || genres.has(k));
+    },
+  );
 }
 
 interface Named {
@@ -270,31 +405,54 @@ const artistOf = (x: Named) => (typeof x.artist === "string" ? x.artist : (x.art
 
 /** A genre's most listened artists (names), kept a day. */
 export function tagArtists(tag: string, limit = 100): Promise<string[]> {
-  return remembered(`tag-artists:${tagKey(tag)}:${limit}`, DAY, async () => {
-    const r = await call<{ topartists?: { artist?: Named[] } }>("tag.gettopartists", { tag: tagKey(tag), limit });
-    return (r.topartists?.artist ?? []).map((a) => String(a.name ?? "")).filter(Boolean);
-  });
+  return bySource(
+    () =>
+      remembered(`tag-artists:${tagKey(tag)}:${limit}`, DAY, async () => {
+        const r = await call<{ topartists?: { artist?: Named[] } }>("tag.gettopartists", { tag: tagKey(tag), limit });
+        return (r.topartists?.artist ?? []).map((a) => String(a.name ?? "")).filter(Boolean);
+      }),
+    () => remembered(`bz-tag-artists:${tagKey(tag)}:${limit}`, DAY, () => brainzTagArtists(tag, limit)),
+  );
 }
 
 export interface TagTrack {
   title: string;
   artist: string;
+  /** The album it's on (MusicBrainz), for a genre's albums. */
+  album?: string;
 }
 
 /** A genre's most listened songs, kept a day. */
 export function tagTracks(tag: string, limit = 100): Promise<TagTrack[]> {
-  return remembered(`tag-tracks:${tagKey(tag)}:${limit}`, DAY, async () => {
-    const r = await call<{ tracks?: { track?: Named[] } }>("tag.gettoptracks", { tag: tagKey(tag), limit });
-    return (r.tracks?.track ?? []).map((t) => ({ title: String(t.name ?? ""), artist: artistOf(t) })).filter((t) => t.title && t.artist);
-  });
+  return bySource(
+    () =>
+      remembered(`tag-tracks:${tagKey(tag)}:${limit}`, DAY, async () => {
+        const r = await call<{ tracks?: { track?: Named[] } }>("tag.gettoptracks", { tag: tagKey(tag), limit });
+        return (r.tracks?.track ?? []).map((t) => ({ title: String(t.name ?? ""), artist: artistOf(t) })).filter((t) => t.title && t.artist);
+      }),
+    // ListenBrainz's are asked once per genre, as many as it gives: the pages and the radio take what they need.
+    () => remembered(`bz-tag-tracks:${tagKey(tag)}`, DAY, () => brainzTagTracks(tag)).then((t) => t.slice(0, limit)),
+  );
+}
+
+/** Songs of both genres (MusicBrainz and ListenBrainz; with Last.fm the radio finds them through their artists). */
+function bothTracks(a: string, b: string): Promise<TagTrack[]> {
+  return bySource(
+    async () => [],
+    () => remembered(`bz-both-tracks:${tagKey(a)}|${tagKey(b)}`, DAY, () => brainzBothTracks(a, b)),
+  );
 }
 
 /** A genre's most listened albums, kept a day. */
 export function tagAlbums(tag: string, limit = 40): Promise<TagTrack[]> {
-  return remembered(`tag-albums:${tagKey(tag)}:${limit}`, DAY, async () => {
-    const r = await call<{ albums?: { album?: Named[] } }>("tag.gettopalbums", { tag: tagKey(tag), limit });
-    return (r.albums?.album ?? []).map((a) => ({ title: String(a.name ?? ""), artist: artistOf(a) })).filter((a) => a.title && a.artist);
-  });
+  return bySource(
+    () =>
+      remembered(`tag-albums:${tagKey(tag)}:${limit}`, DAY, async () => {
+        const r = await call<{ albums?: { album?: Named[] } }>("tag.gettopalbums", { tag: tagKey(tag), limit });
+        return (r.albums?.album ?? []).map((a) => ({ title: String(a.name ?? ""), artist: artistOf(a) })).filter((a) => a.title && a.artist);
+      }),
+    () => brainzTagAlbums(tag, limit),
+  );
 }
 
 // ---- On YouTube Music -------------------------------------------------------------------------------------------
@@ -370,22 +528,34 @@ async function mapFew<A, B>(items: A[], fn: (a: A) => Promise<B | null>, atOnce 
 
 // ---- Genre pages ------------------------------------------------------------------------------------------------
 
+/** Most subscribers on YouTube Music first ("1.2M subscribers" in its own line); those without a count keep their place after. */
+function bySubscribers(cards: ArtistCard[]): ArtistCard[] {
+  return cards
+    .map((c, i) => ({ c, i, n: parseCount(c.info.split("•").slice(1).join(" ")) ?? -1 }))
+    .sort((x, y) => y.n - x.n || x.i - y.i)
+    .map((x) => x.c);
+}
+
+// The genre's artists and songs, found on YouTube Music and ordered by what it counts: subscribers, plays.
 export const genreArtistsOf = (tag: string, find: Finder, n = 24) =>
-  tagArtists(tag, 60).then((names) => mapFew(names.slice(0, n + 8), (name) => findArtist(name, find)).then((a) => a.slice(0, n)));
+  tagArtists(tag, 60).then((names) => mapFew(names.slice(0, n + 8), (name) => findArtist(name, find)).then((a) => bySubscribers(a).slice(0, n)));
 
 export const genreSongsOf = (tag: string, find: Finder, n = 30) =>
-  tagTracks(tag, 60).then((list) => mapFew(list.slice(0, n + 10), (t) => findSong(t, find)).then((s) => s.slice(0, n)));
+  tagTracks(tag, 60).then((list) => mapFew(list.slice(0, n + 10), (t) => findSong(t, find)).then((s) => byPlays(s).slice(0, n)));
 
 export const genreAlbumsOf = (tag: string, find: Finder, n = 18) =>
   tagAlbums(tag, 40).then((list) => mapFew(list.slice(0, n + 6), (a) => findAlbum(a, find)).then((a) => a.slice(0, n)));
 
 // ---- Genres of a list of artists (the statistics) ---------------------------------------------------------------
 
-/** New lookups per question: the rest are answered on the next one (the app asks again while some are missing). */
-const LOOKUPS_PER_ASK = 20;
+/**
+ * New lookups per question: the rest are answered on the next one (the app asks again while some are missing).
+ * Last.fm takes about 5 a second, MusicBrainz 1.
+ */
+const lookupsPerAsk = () => (lastfmInUse() ? 20 : 6);
 
 /**
- * The genres of these artists: what's known at once, up to LOOKUPS_PER_ASK more from Last.fm, and the names
+ * The genres of these artists: what's known at once, a few more looked up (lookupsPerAsk), and the names
  * still to look up (`pending`).
  */
 export async function tagsOfArtists(names: string[]): Promise<{ tags: Record<string, Tag[]>; pending: string[] }> {
@@ -396,7 +566,7 @@ export async function tagsOfArtists(names: string[]): Promise<{ tags: Record<str
     if (known) tags[name] = known;
     else missing.push(name);
   }
-  const now = missing.slice(0, LOOKUPS_PER_ASK);
+  const now = missing.slice(0, lookupsPerAsk());
   let refused: unknown = null;
   await Promise.all(
     now.map(async (name) => {
@@ -408,7 +578,7 @@ export async function tagsOfArtists(names: string[]): Promise<{ tags: Record<str
   );
   // The key refused (Last.fm Pro): said, not shown as artists without genres.
   if (refused && !Object.values(tags).some((t) => t.length)) throw refused;
-  return { tags, pending: missing.slice(LOOKUPS_PER_ASK) };
+  return { tags, pending: missing.slice(now.length) };
 }
 
 // ---- Radio from one genre to another ----------------------------------------------------------------------------
@@ -479,7 +649,13 @@ export async function genreRadio(from: string, to: string | null, find: Finder, 
   known(to!, tracksB, artistsB);
   const inA = new Set([...artistsA, ...tracksA.map((t) => t.artist)].map(plain));
   const inB = new Set([...artistsB, ...tracksB.map((t) => t.artist)].map(plain));
-  const both = [...tracksA, ...tracksB].filter((t) => inA.has(plain(t.artist)) && inB.has(plain(t.artist)));
+  // Songs by artists of both, and songs tagged with both (MusicBrainz and ListenBrainz).
+  const tagged = await bothTracks(a, b).catch(() => [] as TagTrack[]);
+  const sameSong = new Set<string>();
+  const both = [...tagged, ...[...tracksA, ...tracksB].filter((t) => inA.has(plain(t.artist)) && inB.has(plain(t.artist)))].filter((t) => {
+    const k = `${plain(t.artist)}|${plain(t.title)}`;
+    return !sameSong.has(k) && !!sameSong.add(k);
+  });
   const onlyA = tracksA.filter((t) => !inB.has(plain(t.artist)));
   const onlyB = tracksB.filter((t) => !inA.has(plain(t.artist)));
   if (mode === "mix") {
@@ -558,8 +734,8 @@ export interface AnyGenre {
  */
 export async function allGenres(lang: Lang): Promise<AnyGenre[]> {
   const yt = await ytWithEnglish(lang).catch(() => []);
-  const out: AnyGenre[] = yt.map((g) => ({ name: g.name, id: g.id, tag: lastfmEnabled() ? tagOfYtName(g.english) : null }));
-  if (!lastfmEnabled()) return out;
+  const out: AnyGenre[] = yt.map((g) => ({ name: g.name, id: g.id, tag: genresEnabled() ? tagOfYtName(g.english) : null }));
+  if (!genresEnabled()) return out;
   const taken = new Set(out.map((g) => g.tag).filter(Boolean));
   for (const tag of await popularTags().catch(() => [])) {
     if (!taken.has(tag)) out.push({ name: tagName(tag), id: null, tag });
@@ -572,7 +748,7 @@ export async function matchGenre(lang: Lang, given: { id?: string; tag?: string 
   const yt = await ytWithEnglish(lang).catch(() => []);
   if (given.id) {
     const g = yt.find((x) => x.id === given.id);
-    return { name: g?.name ?? "", id: given.id, tag: lastfmEnabled() && g ? tagOfYtName(g.english) : null };
+    return { name: g?.name ?? "", id: given.id, tag: genresEnabled() && g ? tagOfYtName(g.english) : null };
   }
   const tag = tagKey(given.tag ?? "");
   const g = yt.find((x) => tagOfYtName(x.english) === tag || tagKey(x.english) === tag || tagKey(x.name) === tag);

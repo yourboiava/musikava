@@ -31,7 +31,8 @@ import {
   genreArtistsOf,
   genreRadio,
   genreSongsOf,
-  lastfmEnabled,
+  genresEnabled,
+  lastfmInUse,
   lastfmKeyFromSettings,
   matchGenre,
   popularTags,
@@ -162,7 +163,7 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
   radio: (id) => call(() => radio(id)),
   genres: () => call(() => genres(getLang())),
   moods: () => call(() => moods(getLang())),
-  lastfm: async () => ({ enabled: lastfmEnabled(), own: lastfmKeyFromSettings() }),
+  lastfm: async () => ({ enabled: genresEnabled(), own: lastfmKeyFromSettings(), lastfm: lastfmInUse() }),
   setLastfmKey: (key) =>
     call(async () => {
       const k = (key ?? "").trim().slice(0, 100);
@@ -170,7 +171,7 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
       if (k) localStorage.setItem(LASTFM_KEY, k);
       else localStorage.removeItem(LASTFM_KEY);
       setLastfmKey(k || null);
-      return { enabled: lastfmEnabled() };
+      return { enabled: genresEnabled() };
     }),
   genresOfArtists: (names) =>
     call(() => tagsOfArtists(names.filter((n) => typeof n === "string" && !!n.trim()).map((n) => n.trim().slice(0, 200)))),

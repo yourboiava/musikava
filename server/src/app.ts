@@ -42,7 +42,8 @@ import {
   genreArtistsOf,
   genreRadio,
   genreSongsOf,
-  lastfmEnabled,
+  genresEnabled,
+  lastfmInUse,
   lastfmKeyFromSettings,
   matchGenre,
   popularTags,
@@ -437,9 +438,10 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   app.get("/api/genres", async (req) => ({ genres: await genres(langOf(req)) }));
 
-  // Genres from Last.fm (MUSIKE_LASTFM_KEY): whether they're on, the genres of a list of artists (the statistics),
-  // a genre's artists, songs and albums, and the radio from one genre to another.
-  app.get("/api/lastfm", async () => ({ enabled: lastfmEnabled(), own: lastfmKeyFromSettings() }));
+  // Genres (MusicBrainz and ListenBrainz, or Last.fm while MUSIKE_LASTFM_KEY works): whether they're on and from
+  // where, the genres of a list of artists (the statistics), a genre's artists, songs and albums, and the radio from
+  // one genre to another.
+  app.get("/api/lastfm", async () => ({ enabled: genresEnabled(), own: lastfmKeyFromSettings(), lastfm: lastfmInUse() }));
   app.post("/api/genres/artists", async (req) => {
     const { names } = (req.body ?? {}) as { names?: unknown };
     if (!Array.isArray(names)) throw new HttpError(400, msg("invalidTag"));
