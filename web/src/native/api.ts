@@ -47,6 +47,10 @@ import { HttpError, VIDEO_ID } from "../../../server/src/types";
 import { getLang, getT } from "../i18n";
 import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikeApi, type ServerLink, type SystemInfo } from "../lib/apiTypes";
 import type { Track } from "../lib/types";
+import { desktop } from "../lib/desktop";
+import { desktopConnection } from "../lib/desktopConnection";
+import { desktopDownloads } from "../lib/desktopDownloads";
+import * as web from "../lib/webShare";
 import { androidFullscreen } from "./android";
 import { androidDownloads } from "./downloads";
 import { iosDownloads } from "./iosDownloads";
@@ -384,10 +388,14 @@ export async function explainStreamError(url: string, error?: MediaError | null)
 
 /** Where the library and the music come from: this phone, or a Musike server (Settings > Server). */
 // The phone's own library, with its plays' times, copied into an account (Settings > Server).
-export const connection: Connection = makeConnection(saved, api, () => library.exportLibrary(lib));
+// In the desktop app's client: Settings > Server is the app's (this computer's library, or a server).
+export const connection: Connection = desktop?.connect
+  ? desktopConnection(desktop.connect, desktop.localLibrary, api)
+  : makeConnection(saved, api, () => library.exportLibrary(lib));
 
 /** A picture (the listening report) through Android's share sheet: written to the app's cache, then shared. */
 export async function shareImage(blob: Blob, name: string, title: string): Promise<"shared" | "saved" | "cancelled"> {
+  if (desktop) return web.shareImage(blob, name, title);
   const data = await new Promise<string>((done, fail) => {
     const reader = new FileReader();
     reader.onload = () => done(String(reader.result).split(",")[1] ?? "");
@@ -405,6 +413,7 @@ export async function shareImage(blob: Blob, name: string, title: string): Promi
 
 /** Links go out through Android's share sheet (WhatsApp, Telegram, copy...). */
 export async function shareLink(title: string, url: string): Promise<"shared" | "copied" | "cancelled"> {
+  if (desktop) return web.shareLink(title, url);
   try {
     await Share.share({ title, text: title, url, dialogTitle: title });
     return "shared";
@@ -415,11 +424,13 @@ export async function shareLink(title: string, url: string): Promise<"shared" | 
 
 /** Backups are shared through Android's share sheet (save to Files, Drive, send to the computer…). */
 export async function saveFile(name: string, text: string) {
+  if (desktop) return web.saveFile(name, text);
   const { uri } = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
   await Share.share({ title: name, files: [uri] });
 }
 
-export const systemMedia = media;
+// The desktop app's client: the system's media controls come from the page's own media session.
+export const systemMedia = desktop ? null : media;
 
 /**
  * On the phone alone there's no video (videos play as audio). Connected to a server, the server streams the video
@@ -458,7 +469,8 @@ const downloadSource: DownloadsBackend["source"] = async (id, other) => {
     }
   }
   const audio = await resolveAudio(id);
-  // googlevideo serves the stream to the client that plays it: the web view on Android, AVPlayer on the iPhone.
+  // googlevideo serves the stream to the client that plays it: the web view on Android (and the desktop app's page),
+  // AVPlayer on the iPhone.
   return { url: audio.url, headers: { "User-Agent": onIos ? IOS_YOUTUBE_UA : navigator.userAgent } };
 };
 
@@ -467,7 +479,9 @@ export const downloads: DownloadsBackend | null = onAndroid
   ? androidDownloads(downloadSource)
   : onIos
     ? iosDownloads(downloadSource)
-    : null;
+    : desktop?.files?.fetchPiece
+      ? desktopDownloads(desktop.files, downloadSource, true)
+      : null;
 
 /** Android Auto's lists and searches (native/car.ts), loaded only in the Android app. */
 export const startCar: (() => void) | null = onAndroid ? () => void import("./car").then((m) => m.startCar()) : null;

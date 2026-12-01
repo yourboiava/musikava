@@ -1,6 +1,6 @@
-import { getT } from "../i18n";
 import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikeApi, type ServerLink, type SystemMedia } from "./apiTypes";
 import { desktop } from "./desktop";
+import { desktopConnection } from "./desktopConnection";
 import { desktopDownloads } from "./desktopDownloads";
 import { httpBackend } from "./httpApi";
 
@@ -26,64 +26,8 @@ if (setKey) {
 export const streamSource = (id: string, kind: "audio" | "video", height: number): string | Promise<string> =>
   http.streamPath(id, kind, height);
 
-/** Saves a text file the way this platform does it: a browser download (the desktop app shows "Save as"). */
-export async function saveFile(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: name });
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-/**
- * Shares a link: the system's share sheet where the browser has one (not in the desktop app), otherwise copied.
- * Called straight from a click: the share sheet needs it.
- */
-export async function shareLink(title: string, url: string): Promise<"shared" | "copied" | "cancelled"> {
-  if (!desktop && typeof navigator.share === "function") {
-    try {
-      await navigator.share({ title, url });
-      return "shared";
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return "cancelled";
-    }
-  }
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(url);
-    return "copied";
-  }
-  // http, where the clipboard API isn't there.
-  const area = Object.assign(document.createElement("textarea"), { value: url, readOnly: true });
-  area.style.position = "fixed";
-  area.style.opacity = "0";
-  document.body.appendChild(area);
-  area.select();
-  const ok = document.execCommand("copy");
-  area.remove();
-  if (!ok) throw new Error("copy");
-  return "copied";
-}
-
-/** Shares a picture (the listening report): the share sheet where there is one with files, otherwise downloaded. */
-export async function shareImage(blob: Blob, name: string, title: string): Promise<"shared" | "saved" | "cancelled"> {
-  const file = new File([blob], name, { type: blob.type });
-  if (!desktop && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title });
-      return "shared";
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return "cancelled";
-    }
-  }
-  const url = URL.createObjectURL(blob);
-  const a = Object.assign(document.createElement("a"), { href: url, download: name });
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return "saved";
-}
+// Saving and sharing the way a browser (and the desktop app) does it: see webShare.ts.
+export { saveFile, shareImage, shareLink } from "./webShare";
 
 /**
  * Downloads for offline listening: in the desktop app, into folders the person picks, fetched from the server this page
@@ -108,39 +52,7 @@ export const explainStreamError = (url: string, _error?: MediaError | null) => h
  * Where the library lives, for the apps: the Android app (native/api.ts) and the desktop app, which shows either
  * this computer's own library or a Musike server's pages. In a browser: null.
  */
-export const connection: Connection | null = desktop?.connect ? desktopConnection(desktop.connect, desktop.localLibrary) : null;
-
-function desktopConnection(
-  connect: NonNullable<NonNullable<typeof desktop>["connect"]>,
-  localLibrary: NonNullable<typeof desktop>["localLibrary"],
-): Connection {
-  const server = desktop?.server ?? null;
-  return {
-    mode: server ? "server" : "device",
-    url: server ?? desktop?.lastServer ?? "",
-
-    async connect(input) {
-      const t = getT();
-      const result = await connect(input);
-      if ("error" in result) {
-        if (result.error === "cancelled") return;
-        throw new ApiError(400, result.error === "invalid" ? t.server.invalidAddress : t.server.unreachable);
-      }
-    },
-
-    async useDevice() {
-      // Sign out of the server first, so the session doesn't linger there.
-      if (server) await Promise.race([api.logout(), new Promise((r) => setTimeout(r, 5000))]).catch(() => {});
-      await connect(null);
-    },
-
-    async uploadLocalLibrary() {
-      const library = await localLibrary?.();
-      if (!library) throw new ApiError(404, getT().server.nothingToCopy);
-      return api.importLibrary({ format: "musike-backup", version: 1, exportedAt: new Date().toISOString(), library }, "merge");
-    },
-  };
-}
+export const connection: Connection | null = desktop?.connect ? desktopConnection(desktop.connect, desktop.localLibrary, api) : null;
 
 /** Whether the server answers: only the Android app connected to one (native/api.ts). */
 export const link: ServerLink | null = null;

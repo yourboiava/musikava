@@ -59,7 +59,11 @@ async function readAll(res: Response, controller: AbortController): Promise<Uint
 
 const running = new Map<string, { stopped: boolean; controller: AbortController | null }>();
 
-export function desktopDownloads(files: DesktopFiles, source: DownloadsBackend["source"]): DownloadsBackend {
+/**
+ * `inApp`: the pieces are fetched by the app itself (the client for a server: its page can't fetch across origins,
+ * and the link carries its own sign-in); otherwise by this page, with its own sign-in.
+ */
+export function desktopDownloads(files: DesktopFiles, source: DownloadsBackend["source"], inApp = false): DownloadsBackend {
   return {
     folderPicker: true,
     pickFolder: () => files.pick(),
@@ -78,6 +82,11 @@ export function desktopDownloads(files: DesktopFiles, source: DownloadsBackend["
           stopped: () => run.stopped,
           onProgress,
           piece: async (start, end) => {
+            if (inApp && files.fetchPiece) {
+              const r = await files.fetchPiece(job.id, { url: job.url, headers: job.headers, start, end });
+              if ("error" in r) throw coded(r.error === "no_space" ? "no_space" : "io", r.error);
+              return { status: r.status, type: r.type, range: r.range, bytes: r.bytes, head: new Uint8Array(r.head) };
+            }
             const controller = new AbortController();
             run.controller = controller;
             const connect = setTimeout(() => controller.abort(), STALL_MS);

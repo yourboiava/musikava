@@ -2,7 +2,7 @@ import { createReadStream, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, open, readdir, readFile, rename, rm, rmdir, stat, statfs, unlink, writeFile, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { BrowserWindow, dialog, ipcMain, powerSaveBlocker, protocol } from "electron";
+import { BrowserWindow, dialog, ipcMain, net, powerSaveBlocker, protocol } from "electron";
 
 /**
  * Downloads for offline listening in the desktop app: the folders are picked with the system's dialog, the files are
@@ -197,6 +197,37 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
       await job.handle.write(data);
       job.bytes += data.byteLength;
       return { ok: true };
+    }),
+  );
+
+  // A piece fetched here and appended to the open download (the client's page can't fetch across origins).
+  ipcMain.handle(
+    "musike:files-fetch-piece",
+    guard(async (id: unknown, req: { url?: unknown; headers?: unknown; start?: unknown; end?: unknown }) => {
+      const job = jobs.get(String(id));
+      if (!job) throw new Error("Not open");
+      const url = typeof req.url === "string" ? req.url : "";
+      if (!/^https?:\/\//i.test(url)) throw new Error("Only http and https");
+      const start = Number(req.start);
+      const end = Number(req.end);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start) throw new Error("Bad range");
+      const headers: Record<string, string> = {};
+      if (req.headers && typeof req.headers === "object") {
+        for (const [k, v] of Object.entries(req.headers as Record<string, unknown>)) if (typeof v === "string") headers[k] = v;
+      }
+      headers.Range = `bytes=${start}-${end}`;
+      const res = await net.fetch(url, { headers, credentials: "omit", signal: AbortSignal.timeout(60_000) });
+      const type = res.headers.get("content-type") ?? "";
+      const range = res.headers.get("content-range");
+      const usable = (res.status === 206 || (res.status === 200 && start === 0)) && !/^(text\/|application\/json)/i.test(type);
+      if (!usable) {
+        await res.body?.cancel().catch(() => {});
+        return { status: res.status, type, range, bytes: 0, head: [] as number[] };
+      }
+      const data = new Uint8Array(await res.arrayBuffer());
+      await job.handle.write(data);
+      job.bytes += data.byteLength;
+      return { status: res.status, type, range, bytes: data.byteLength, head: Array.from(data.subarray(0, 12)) };
     }),
   );
 

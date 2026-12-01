@@ -34,6 +34,14 @@ contextBridge.exposeInMainWorld("musikeDesktop", {
     readText: (tree: string, path: string) => ipcRenderer.invoke("musike:files-read-text", tree, path),
     list: (tree: string) => ipcRenderer.invoke("musike:files-list", tree),
     keepAwake: (on: boolean) => ipcRenderer.send("musike:files-keep-awake", on),
+    fetchPiece: (id: string, req: { url: string; headers: Record<string, string>; start: number; end: number }) =>
+      ipcRenderer.invoke("musike:files-fetch-piece", id, req),
+  },
+  /** The app's own client for a server (main process: client.ts): HTTP without cross-origin limits, its files. */
+  client: {
+    http: (req: { url: string; method: string; headers: Record<string, string>; body?: string; timeoutMs?: number }) =>
+      ipcRenderer.invoke("musike:client-http", req),
+    fs: (op: string, args: Record<string, unknown>) => ipcRenderer.invoke("musike:client-fs", op, args),
   },
   // Windows taskbar thumbnail controls
   updateMediaControls: (state: { hasTrack: boolean; playing: boolean; favorite: boolean; labels: { favorite: string; previous: string; play: string; next: string } }) =>

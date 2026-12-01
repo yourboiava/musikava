@@ -10,10 +10,10 @@
   "main": "dist/main.mjs",
   "scripts": {
     "bundle": "node scripts/bundle.mjs",
-    "start": "pnpm --filter @musike/web build && node scripts/bundle.mjs && electron .",
-    "dist": "pnpm --filter @musike/web build && node scripts/bundle.mjs && electron-builder --win nsis --publish never",
-    "dist:mac": "pnpm --filter @musike/web build && node scripts/bundle.mjs && electron-builder --mac --publish never",
-    "dist:linux": "pnpm --filter @musike/web build && node scripts/bundle.mjs && electron-builder --linux --publish never",
+    "start": "pnpm --filter @musike/web build && pnpm --filter @musike/web build:desktop && node scripts/bundle.mjs && electron .",
+    "dist": "pnpm --filter @musike/web build && pnpm --filter @musike/web build:desktop && node scripts/bundle.mjs && electron-builder --win nsis --publish never",
+    "dist:mac": "pnpm --filter @musike/web build && pnpm --filter @musike/web build:desktop && node scripts/bundle.mjs && electron-builder --mac --publish never",
+    "dist:linux": "pnpm --filter @musike/web build && pnpm --filter @musike/web build:desktop && node scripts/bundle.mjs && electron-builder --linux --publish never",
     "typecheck": "tsc --noEmit"
   },
   "build": {
@@ -32,6 +32,10 @@
       {
         "from": "../web/dist",
         "to": "web"
+      },
+      {
+        "from": "../web/dist-desktop",
+        "to": "web-client"
       }
     ],
     "artifactBuildCompleted": "build/collect.cjs",

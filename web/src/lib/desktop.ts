@@ -3,6 +3,17 @@ type MediaAction = "toggle" | "next" | "previous" | "favorite";
 
 type Failed = { error: string };
 
+export interface DesktopClient {
+  http(req: {
+    url: string;
+    method: string;
+    headers: Record<string, string>;
+    body?: string;
+    timeoutMs?: number;
+  }): Promise<{ status: number; headers: Record<string, string>; body: string } | Failed>;
+  fs(op: string, args: Record<string, unknown>): Promise<unknown>;
+}
+
 /** Downloads (desktop/src/files.ts): only the folders picked in the system's dialog. Missing in builds before it. */
 export interface DesktopFiles {
   readSettings(): string | null;
@@ -21,6 +32,14 @@ export interface DesktopFiles {
     { files: { uri: string; path: string; name: string; size: number; mime: string; modified: number }[] } | Failed
   >;
   keepAwake(on: boolean): void;
+  /**
+   * A piece of a track fetched by the app itself and appended to the open download (the client: its page can't fetch
+   * across origins). Missing in builds before it.
+   */
+  fetchPiece?(
+    id: string,
+    req: { url: string; headers: Record<string, string>; start: number; end: number },
+  ): Promise<{ status: number; type: string; range: string | null; bytes: number; head: number[] } | Failed>;
 }
 
 interface DesktopBridge {
@@ -38,6 +57,11 @@ interface DesktopBridge {
   /** Settings > Genres (this computer's own library): the Last.fm API key, checked first; null removes it. */
   setLastfmKey?: (key: string | null) => Promise<{ ok: true; enabled: boolean } | { ok: false; error: string }>;
   files?: DesktopFiles;
+  /**
+   * The app's own client for a Musike server (web/src/desktop-client): HTTP without cross-origin limits and files in
+   * the app's folder, through the main process (desktop/src/client.ts). Missing in builds before it.
+   */
+  client?: DesktopClient;
   updateMediaControls?: (state: { hasTrack: boolean; playing: boolean; favorite: boolean; labels: { favorite: string; previous: string; play: string; next: string } }) => void;
   onMediaAction?: (fn: (action: MediaAction) => void) => () => void;
 }

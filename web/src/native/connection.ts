@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { getT } from "../i18n";
 import { ApiError, type Connection, type ErrorCode, type MusikeApi } from "../lib/apiTypes";
+import { desktop } from "../lib/desktop";
 import { httpBackend } from "../lib/httpApi";
 import { nativeFetch } from "./http";
 
@@ -18,6 +19,11 @@ interface Saved {
 }
 
 export function savedConnection(): Saved {
+  // The desktop app's client: the server is the one the app was told in Settings > Server (it's only shown for one).
+  if (desktop?.client) {
+    const url = desktop.server ?? "";
+    return { mode: url ? "server" : "device", url: url || (desktop.lastServer ?? "") };
+  }
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Saved>;
     const url = typeof s.url === "string" ? s.url : "";

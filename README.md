@@ -65,7 +65,8 @@ Musike started from the idea behind the old Discord music bots: a server that fe
 **One library, every device**
 - A Musike server with [accounts](#accounts) is the library: the browser, the Android app and the Windows app connect to it (**Settings > Server**) and show the same favorites, playlists, history and play counts
 - **Live** (over [HTTPS](#http-or-https)): a change on one device (a favorite, a playlist, a track played) shows up on the others within seconds, without reloading
-- **Offline on the phone:** when the server can't be reached, the Android app keeps playing and searching from its own copy of your library, queues your changes and sends them when the server is back. It tries 5 times in the first seconds, then every 20 seconds; **Try now** in Settings says what happened
+- **Offline with a server:** when the server can't be reached, the Android, iPhone and Windows apps keep playing and searching from their own copy of your library, queue your changes and send them when the server is back. They try 5 times in the first seconds, then every 20 seconds; **Try now** in Settings says what happened
+- **The Windows app's own client:** connected to a server, the Windows app shows its own client (the phone's, with the copy and the queue), not the server's page; it signs in with your account like the phones. `"serverPage": true` in its settings.json brings the server's page back
 - **Devices** (over [HTTPS](#http-or-https)): every device open with your account appears in the Devices button. One plays at a time and the others are its remote: play, pause, seek, skip, volume, the queue, or move playback to this device
 
 **You**
@@ -138,7 +139,7 @@ The Android and Windows apps work on their own, with no other computer. Connecte
 | **Devices, remote control, changes showing up live** | No | Yes |
 | **Downloads for offline listening** | Android, iPhone, Windows: from YouTube to the phone; on Windows from this computer's own server | Android, iPhone, Windows: from the server |
 | **Listening statistics** | Windows: every play with its time, all the charts. Android: every play with its time from this version on (the last 30,000; the older ones folded into totals), all the charts; plays from before it count in the totals only | Every play with its time: all the charts |
-| **When the server can't be reached** | Nothing changes | Android keeps playing and searching from its own copy of the library, audio only, and sends the changes when the server is back. Windows offers to try again, or to use this computer's own library, which is a separate one |
+| **When the server can't be reached** | Nothing changes | The apps (Android, iPhone, Windows) keep playing and searching from their own copy of the library, audio only, and send the changes when the server is back |
 | **YouTube's bot check** | Depends on the device's connection: mobile data, shared by many people, gets it more often | Depends on the server's connection: rarely from home, more often through a VPN (the [pot service](#docker-behind-a-vpn) helps) |
 | **Android Auto** | Yes | Yes |
 
@@ -328,6 +329,7 @@ On first launch, a screen shows the official tools being downloaded: **yt-dlp** 
 | `data` | `musike.db` (SQLite) with playlists, favorites, history and every play with its time. A `library.json` from an earlier version moves into it on the first start, kept as `library.json.imported` |
 | `cache` | HD videos already downloaded |
 | `backups` | copies of the library made at each update |
+| `client` | the app's own client for a server: its copy of the server's library (`data/server-copy.json`) |
 | `downloads.json` | the folders picked for downloads and your own music (Settings > Downloads): the only folders the app's pages may touch |
 
 **To update, just install the new version over the old one.** `%APPDATA%\Musike` is separate from the program folder, and neither updating nor uninstalling deletes it. To be safe, the installer also copies the library to `backups\library-before-install-<version>.json` before replacing the old version, and the app keeps another dated copy on the first launch of each version (the 5 most recent): `library-<date>-before-<version>.db`, with a `.db-wal` next to it when there was one (and `.json` from the versions before SQLite). To restore one, close Musike and copy it over `data\musike.db` (its `.db-wal` as `data\musike.db-wal`), or a `.json` over `data\library.json`. With this computer's own library, `data\backups` also gets a copy every day, as on a server.

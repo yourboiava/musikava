@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell } from "electron";
 import type { RunningServer } from "../../server/src/app.js";
 import { backupLibraryOnUpdate } from "./backup.js";
+import { clientDir, registerClientBridge, startClient, type Client } from "./client.js";
 import { registerFiles, registerMediaScheme } from "./files.js";
 
 // No top-level await in this file: Electron only fires "ready" after the entry module finishes
@@ -78,6 +79,11 @@ interface Settings {
   server?: string | null;
   lastServer?: string;
   lastfmKey?: string | null;
+  /**
+   * With a server, show the server's own page as before, instead of the app's own client (which keeps a copy of the
+   * library for when the server is out of reach). Only by hand in settings.json: a way back should the client fail.
+   */
+  serverPage?: boolean;
 }
 
 function readSettings(): Settings {
@@ -88,6 +94,7 @@ function readSettings(): Settings {
       server: typeof s.server === "string" ? serverAddress(s.server) : null,
       lastServer: typeof s.lastServer === "string" ? (serverAddress(s.lastServer) ?? undefined) : undefined,
       lastfmKey: typeof s.lastfmKey === "string" ? s.lastfmKey : null,
+      serverPage: s.serverPage === true,
     };
   } catch {
     return {}; // first launch
@@ -310,6 +317,7 @@ const originOf = (url: string) => {
 
 let mainWindow: BrowserWindow | null = null;
 let server: RunningServer | null = null;
+let client: Client | null = null;
 
 async function launch() {
   const splash = createSplash();
@@ -319,6 +327,20 @@ async function launch() {
     if (server) {
       await server.close();
       server = null;
+    }
+    // The app's own client: it works with the server out of reach too (its copy of the library, music from YouTube),
+    // so it opens either way. The server's own page only by hand (serverPage), or in a build without the client.
+    const dir = clientDir(app.isPackaged, process.resourcesPath, here);
+    if (dir && !readSettings().serverPage) {
+      try {
+        client ??= await startClient(dir);
+        mainWindow = createMainWindow(`${client.url}/`);
+        mainWindow.once("ready-to-show", () => splash.destroy());
+        return;
+      } catch (err) {
+        await splash.webContents.executeJavaScript(`window.fail(${JSON.stringify((err as Error).message)}, true)`).catch(() => {});
+        return;
+      }
     }
     if (!(await reachable(remote))) {
       const message = JSON.stringify(SERVER_DOWN[lang](remote));
@@ -381,7 +403,12 @@ ipcMain.on("musike:retry", (event) => relaunch(BrowserWindow.fromWebContents(eve
 /** Pages of this app itself (the local server, the splash), as opposed to a Musike server's. */
 function fromThisApp(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean {
   const url = event.senderFrame?.url ?? "";
-  return url.startsWith("file://") || (!!server && originOf(url) === `http://127.0.0.1:${server.port}`);
+  return url.startsWith("file://") || (!!server && originOf(url) === `http://127.0.0.1:${server.port}`) || fromClient(event);
+}
+
+/** The app's own client for a server (client.ts). */
+function fromClient(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean {
+  return !!client && originOf(event.senderFrame?.url ?? "") === client.url;
 }
 
 /** This app's own pages, or the page of the Musike server it is connected to (Settings > Server). */
@@ -486,6 +513,8 @@ app.on("before-quit", () => void server?.close());
 void app.whenReady().then(() => {
   // Downloads for offline listening (Settings > Downloads): for this computer's page and the server's.
   registerFiles(userData, fromAppOrServer);
+  // The client for a server: its HTTP and its files (client.ts).
+  registerClientBridge(userData, fromClient);
   // A server's pages get no more than the app's own: full screen for videos, copying links. Nothing else.
   const allowed = new Set(["fullscreen", "clipboard-sanitized-write"]);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(allowed.has(permission)));

@@ -777,12 +777,12 @@ export const it: Messages = {
   },
 
   offline: {
-    gone: "Il server non è raggiungibile: Musike continua da questo telefono e invia le tue modifiche quando torna.",
+    gone: "Il server non è raggiungibile: Musike continua da questo dispositivo e invia le tue modifiche quando torna.",
     back: "Di nuovo sul server.",
     backSent: (n) => (n === 1 ? "Di nuovo sul server: 1 modifica inviata." : `Di nuovo sul server: ${n} modifiche inviate.`),
     needsServer: "Serve il server, che ora non è raggiungibile.",
     status: (since) =>
-      `Il server non risponde dalle ${since}. Musike riproduce e cerca da questo telefono, con la libreria com'era in quel momento.`,
+      `Il server non risponde dalle ${since}. Musike riproduce e cerca da questo dispositivo, con la libreria com'era in quel momento.`,
     pending: (n) => (n === 1 ? "1 modifica in attesa del server." : `${n} modifiche in attesa del server.`),
     retry: "Riprova ora",
     trying: "Provo…",

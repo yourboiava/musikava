@@ -45,14 +45,38 @@ function nativeBackend(): Plugin {
   };
 }
 
+/**
+ * The Windows app's own client (`vite build --mode desktop`): the phone's build (native/api.ts: its offline copy of
+ * the server's library, its queue of changes, the music from YouTube with the server out of reach), with Capacitor's
+ * plugins played by the desktop app (src/desktop-client: HTTP and files through its main process). The app shows it
+ * when connected to a Musike server, instead of the server's own page.
+ */
+function desktopClient(): Plugin {
+  const shims: Record<string, string> = {
+    "@capacitor/core": src("desktop-client", "core.ts"),
+    "@capacitor/filesystem": src("desktop-client", "filesystem.ts"),
+    "@capacitor/app": src("desktop-client", "app.ts"),
+    "@capacitor/share": src("desktop-client", "share.ts"),
+  };
+  return {
+    name: "musike-desktop-client",
+    enforce: "pre",
+    resolveId(source) {
+      return shims[source] ?? null;
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
-  const native = mode === "native";
+  const desktop = mode === "desktop";
+  const native = mode === "native" || desktop;
   return {
     define: { __APP_VERSION__: JSON.stringify(version) },
-    build: native ? { outDir: "dist-native", emptyOutDir: true } : undefined,
+    build: native ? { outDir: desktop ? "dist-desktop" : "dist-native", emptyOutDir: true } : undefined,
     plugins: [
       react(),
       tailwindcss(),
+      ...(desktop ? [desktopClient()] : []),
       native
         ? nativeBackend()
         : VitePWA({
