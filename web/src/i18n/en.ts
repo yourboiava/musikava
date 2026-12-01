@@ -900,6 +900,9 @@ export const en = {
     playlists: "Playlists",
     recent: "Recent",
     recentlyPlayed: "Recently played",
+    carPlay: "CarPlay",
+    carPlayBody:
+      "Musike has CarPlay: the same lists and buttons as Android Auto, and Siri plays what you ask for. iOS shows it in the car only in an app signed with Apple's CarPlay permission, which a developer account has to ask Apple for: the IPA of the releases is not signed, so installed with Sideloadly or AltStore Musike doesn't appear in CarPlay.",
     settings: "Android Auto",
     background: "Open Musike by itself in the car",
     backgroundBody:

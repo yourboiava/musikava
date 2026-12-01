@@ -55,7 +55,7 @@ import { androidFullscreen } from "./android";
 import { androidDownloads } from "./downloads";
 import { iosDownloads } from "./iosDownloads";
 import { makeConnection, savedConnection, serverBackend } from "./connection";
-import { media, Playback } from "./media";
+import { carBridge, carPlayInfo, media, Playback } from "./media";
 import { offlineCapable } from "./offline";
 import { nativeStorage } from "./storage";
 import { forgetUrl, resolveAudio } from "./streams";
@@ -484,7 +484,8 @@ export const downloads: DownloadsBackend | null = onAndroid
       : null;
 
 /** Android Auto's lists and searches (native/car.ts), loaded only in the Android app. */
-export const startCar: (() => void) | null = onAndroid ? () => void import("./car").then((m) => m.startCar()) : null;
+/** Android Auto, and CarPlay on an iPhone (native/car.ts answers both). */
+export const startCar: (() => void) | null = carBridge ? () => void import("./car").then((m) => m.startCar()) : null;
 
 /**
  * YouTube links opened with Musike, or shared to it (MainActivity turns a share into the same link). The App plugin
@@ -495,16 +496,25 @@ export const openedLinks: ((open: (url: string) => void) => () => void) | null =
   return () => void sub.then((s) => s.remove());
 };
 
-/** Settings > Android Auto: opening the app from the car, and the car's log. */
+/** Settings > Android Auto (opening the app from the car) or CarPlay, and the car's log. */
 export const car: CarSettings | null = onAndroid
   ? {
+      kind: "androidAuto",
       info: () => Playback.carInfo(),
       openBackgroundSettings: () => Playback.openBackgroundSettings(),
       shareLog: async (text) => {
         await Share.share({ title: "Musike Android Auto", text, dialogTitle: "Musike Android Auto" }).catch(() => {});
       },
     }
-  : null;
+  : onIos && carBridge
+    ? {
+        kind: "carPlay",
+        info: () => carPlayInfo(),
+        shareLog: async (text) => {
+          await Share.share({ title: "Musike CarPlay", text, dialogTitle: "Musike CarPlay" }).catch(() => {});
+        },
+      }
+    : null;
 
 /** The cinema view's full screen: the app hides the system bars and turns the screen itself (native/android.ts). */
 export const appFullscreen: ((on: boolean, landscape: boolean) => Promise<void>) | null = androidFullscreen;

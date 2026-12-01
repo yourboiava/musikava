@@ -103,6 +103,7 @@ Musike started from the idea behind the old Discord music bots: a server that fe
 **Phone**
 - **Swipe a track:** to the right, it goes in the queue; to the left, in one of your playlists, it comes out of the playlist (with **Undo** for a few seconds). On every list of tracks, in the Android and iPhone apps (any touch screen)
 - The Now Playing sheet has everything for the track in one row under the controls: Start radio, lyrics, devices, Audio/Video, share, the queue and the track's menu. A long title slides along
+- On a computer and a tablet the player bar has, next to the heart, the track's **download** button (a tick once downloaded, which removes it) and its **menu**. In a narrow window the title keeps its room: the download button gives way first, then the heart, and the menu has both
 - The sheets coming up from the bottom (the track's menu, Settings and the other dialogs) close when pulled down
 - Connected to a server it can't reach, the phone plays audio with the artwork instead of offering video
 - Out of the Now Playing sheet, a playing video goes on in a small window you can drag anywhere on the screen and close
@@ -384,15 +385,28 @@ Next to play, pause and skip, the car shows Musike's own buttons (the first four
 
 On Android 13 and later the phone's media controls show the first two as well. Videos can't show in Android Auto: Google is opening it to video apps only while parked, rolling out from late 2026 for phones with Android 17, and for apps that sign up with Google.
 
+The iPhone app has the same in [CarPlay](#carplay), for whoever signs it with Apple's CarPlay permission.
+
 To build the APK yourself you need JDK 21 and the Android SDK (Android Studio installs both): `pnpm install && pnpm --filter @musike/mobile apk` (creates `release/Musike-Setup-<version>-Android.apk`; unsigned unless `mobile/android/keystore.properties` points to your signing key). With `MUSIKE_APP_ID=<another id>` the APK installs next to the official app instead of replacing it (an APK signed with another key can't update it).
 
 ### Option 5: iPhone app
 
-`Musike-Setup-<version>-iOS.ipa` in [this fork's releases](https://github.com/yourboiava/musike/releases/latest), when its build passed. **Not signed and not tried on an iPhone:** GitHub builds it on a Mac (Actions > **iOS IPA**) and only checks that it opens in the iOS Simulator (a screenshot is in the run's artifacts). It's the same app as the Android one, downloads included (in Musike's folder in the Files app), without what is Android's own (Android Auto, Android TV, the Android full screen: on the iPhone a video goes full screen in iOS's own player, and YouTube links can't be shared to it).
+`Musike-Setup-<version>-iOS.ipa` in [this fork's releases](https://github.com/yourboiava/musike/releases/latest), when its build passed. **Not signed and not tried on an iPhone:** GitHub builds it on a Mac (Actions > **iOS IPA**) and only checks that it opens in the iOS Simulator (a screenshot is in the run's artifacts). It's the same app as the Android one, downloads included (in Musike's folder in the Files app), without what is Android's own (Android TV, the Android full screen: on the iPhone a video goes full screen in iOS's own player, and YouTube links can't be shared to it). In the car it has CarPlay, which iOS shows only in an app signed with Apple's permission ([below](#carplay)).
 
 To install it, sign it with your own Apple ID: [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io). With a free Apple ID the signature lasts 7 days (AltStore renews it by itself when the computer running AltServer is on the same network), and at most 3 apps signed this way at once; with a paid developer account, a year.
 
 To build it yourself on a Mac with Xcode: `pnpm install && pnpm --filter @musike/mobile ipa`. Or install it from Safari as an app, from your Musike server: see [Option 8](#option-8-from-the-browser-as-an-app).
+
+#### CarPlay
+
+The iPhone app works in CarPlay as the Android app does in [Android Auto](#android-auto): the tabs Recently played, Favorites, Playlists (with your albums) and Queue, Now Playing with the buttons **favorite**, **radio**, **lyrics** (the line being sung in place of the artist, in the car only), **shuffle** and **repeat**, and **Up Next** for the queue. Opening Musike in the car resumes the last track, also with the phone locked and the app closed (it starts in the background). **Siri** plays what you ask for ("play ... on Musike"), in the car or not. **Settings > CarPlay** keeps a log of the car's requests.
+
+**Not tried in a car, and not in the IPA you sideload:** iOS shows an app in CarPlay only if it is signed with Apple's CarPlay audio permission (`com.apple.developer.carplay-audio`), which Apple grants to a paid developer account on request ([CarPlay](https://developer.apple.com/carplay/)). With an account that has it:
+
+- **From the IPA:** re-sign it with a provisioning profile that lists `com.apple.developer.carplay-audio` (and `com.apple.developer.siri` for Siri). Everything else is already in the app.
+- **From the source:** `mobile/ios/App/App/CarPlay.entitlements` has both. Set it in Xcode (**Signing & Capabilities**, or the build setting **Code Signing Entitlements** = `App/CarPlay.entitlements`) or pass `CODE_SIGN_ENTITLEMENTS=App/CarPlay.entitlements` to `xcodebuild`. It isn't set in the project, as an account without the CarPlay permission couldn't build with it.
+
+To try it without a car, and without asking Apple: the Simulator doesn't check the permission with Apple. On a Mac with Xcode, build for the Simulator with `CODE_SIGN_ENTITLEMENTS=App/CarPlay.entitlements`, open Musike, then **I/O > External Displays > CarPlay**.
 
 ### Option 6: Docker
 

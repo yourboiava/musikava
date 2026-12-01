@@ -12,6 +12,12 @@ import WebKit
 final class MusikePlayback: NSObject, WKScriptMessageHandler {
     private weak var webView: WKWebView?
     private var nowPlaying: [String: Any] = [:]
+    /// The position the web app last sent, and when: republishing (the artwork, a line of the lyrics) gives the system
+    /// the position now, as it counts on from the elapsed time it is given.
+    private var position: (seconds: Double, at: Date, playing: Bool) = (0, Date(), false)
+    private var artist = ""
+    /// The line of the lyrics being sung, shown in the car in place of the artist (empty: the artist).
+    private var carLine = ""
     private var artworks: [String: MPMediaItemArtwork] = [:]
     private var artworkURL = ""
     private var artworkTask: URLSessionDataTask?
@@ -84,10 +90,11 @@ final class MusikePlayback: NSObject, WKScriptMessageHandler {
     }
 
     private func setTrack(_ body: [String: Any]) {
+        artist = body["artist"] as? String ?? ""
         nowPlaying[MPMediaItemPropertyTitle] = body["title"] as? String ?? ""
-        nowPlaying[MPMediaItemPropertyArtist] = body["artist"] as? String ?? ""
+        nowPlaying[MPMediaItemPropertyArtist] = shownArtist
         nowPlaying[MPMediaItemPropertyAlbumTitle] = body["album"] as? String ?? ""
-        nowPlaying[MPNowPlayingInfoPropertyElapsedPlaybackTime] = number(body["position"])
+        position = (number(body["position"]), Date(), position.playing)
         if number(body["duration"]) > 0 { nowPlaying[MPMediaItemPropertyPlaybackDuration] = number(body["duration"]) }
         publish()
         if let link = body["artwork"] as? String { loadArtwork(link) }
@@ -95,14 +102,29 @@ final class MusikePlayback: NSObject, WKScriptMessageHandler {
 
     private func setState(_ body: [String: Any]) {
         let playing = body["playing"] as? Bool ?? false
-        nowPlaying[MPNowPlayingInfoPropertyElapsedPlaybackTime] = number(body["position"])
+        position = (number(body["position"]), Date(), playing)
         nowPlaying[MPNowPlayingInfoPropertyPlaybackRate] = playing ? 1.0 : 0.0
         if number(body["duration"]) > 0 { nowPlaying[MPMediaItemPropertyPlaybackDuration] = number(body["duration"]) }
         if playing { try? AVAudioSession.sharedInstance().setActive(true) }
         publish(state: playing ? .playing : .paused)
     }
 
+    /// The line of the lyrics being sung in the car (MusikeCarPlay), or nothing new when the car comes or goes: either
+    /// way the car shows the line or the artist, as it should now. The phone's lock screen keeps the artist.
+    func showInCar(line: String? = nil) {
+        if let line { carLine = line }
+        guard nowPlaying[MPMediaItemPropertyTitle] != nil else { return }
+        nowPlaying[MPMediaItemPropertyArtist] = shownArtist
+        publish()
+    }
+
+    private var shownArtist: String {
+        MusikeCarPlay.shared.connected && !carLine.isEmpty ? carLine : artist
+    }
+
     private func publish(state: MPNowPlayingPlaybackState? = nil) {
+        let elapsed = position.seconds + (position.playing ? Date().timeIntervalSince(position.at) : 0)
+        nowPlaying[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nowPlaying
         if let state { MPNowPlayingInfoCenter.default().playbackState = state }
     }

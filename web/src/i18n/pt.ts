@@ -888,6 +888,9 @@ export const pt: Messages = {
     playlists: "Playlists",
     recent: "Recentes",
     recentlyPlayed: "Tocadas recentemente",
+    carPlay: "CarPlay",
+    carPlayBody:
+      "O Musike tem CarPlay: as mesmas listas e botões do Android Auto, e a Siri toca o que você pedir. O iOS só o mostra no carro num app assinado com a permissão de CarPlay da Apple, que uma conta de desenvolvedor precisa pedir à Apple: o IPA das versões não é assinado, então instalado com Sideloadly ou AltStore o Musike não aparece no CarPlay.",
     settings: "Android Auto",
     background: "Abrir o Musike sozinho no carro",
     backgroundBody:

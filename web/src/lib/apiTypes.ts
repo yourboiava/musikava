@@ -72,10 +72,11 @@ export type TopRange = "3m" | "all" | { since: number };
 
 /** Settings > Android Auto (the Android app only). */
 export interface CarSettings {
-  /** Whether the app may open itself from the car, and what happened with the car lately. */
-  info(): Promise<{ background: boolean; xiaomi: boolean; log: string[] }>;
-  /** The system page where that's allowed. */
-  openBackgroundSettings(): Promise<void>;
+  kind: "androidAuto" | "carPlay";
+  /** What happened with the car lately; on Android, whether the app may open itself from the car. */
+  info(): Promise<{ background?: boolean; xiaomi?: boolean; log: string[] }>;
+  /** The system page where Android allows that. */
+  openBackgroundSettings?(): Promise<void>;
   /** Sends the car's log through the share sheet. */
   shareLog(text: string): Promise<void>;
 }

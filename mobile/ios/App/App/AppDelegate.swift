@@ -1,5 +1,7 @@
 import UIKit
 import Capacitor
+import CarPlay
+import Intents
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -33,6 +35,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Called when the application is about to terminate. Save data if appropriate. See also applicationDidEnterBackground:.
     }
 
+    // Siri's "play ... on Musike" (MusikeSiri), handled by the app itself: no extension needed.
+    func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
+        if intent is INPlayMediaIntent { return MusikeSiri.shared }
+        return nil
+    }
+
     // Downloads that ended while the app was closed: iOS opens it in the background to say so (MusikeDownloads).
     func application(_ application: UIApplication,
                      handleEventsForBackgroundURLSession identifier: String,
@@ -47,6 +55,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      configurationForConnecting connectingSceneSession: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        // The car's screen (MusikeCarPlay): only in an app signed with Apple's CarPlay permission.
+        if connectingSceneSession.role == .carTemplateApplication {
+            let config = UISceneConfiguration(name: "CarPlay", sessionRole: connectingSceneSession.role)
+            config.sceneClass = CPTemplateApplicationScene.self
+            config.delegateClass = CarPlaySceneDelegate.self
+            return config
+        }
         let config = UISceneConfiguration(name: "Default Configuration",
                                           sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self

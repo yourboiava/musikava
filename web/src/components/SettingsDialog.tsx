@@ -363,12 +363,16 @@ function ShareSection() {
   );
 }
 
-/** Android Auto: whether the app may open itself from the car, and the car's log to send along. */
+/**
+ * Android Auto (whether the app may open itself from the car) or CarPlay (what it needs), the lyrics in the car, and
+ * the car's log to send along.
+ */
 function CarSection() {
   const t = useT();
   const carLyrics = useCarLyrics((s) => s.on);
   const setCarLyrics = useCarLyrics((s) => s.set);
-  const [info, setInfo] = useState<{ background: boolean; xiaomi: boolean; log: string[] } | null>(null);
+  const [info, setInfo] = useState<{ background?: boolean; xiaomi?: boolean; log: string[] } | null>(null);
+  const carPlay = car?.kind === "carPlay";
   useEffect(() => {
     const read = () => void car?.info().then(setInfo).catch(() => {});
     read();
@@ -381,26 +385,30 @@ function CarSection() {
   return (
     <section className="flex flex-col gap-3">
       <h3 className="flex items-center gap-1.5 text-xs font-medium text-fg-3">
-        <CarProfileIcon size={14} /> {t.car.settings}
+        <CarProfileIcon size={14} /> {carPlay ? t.car.carPlay : t.car.settings}
       </h3>
-      <div className="flex flex-col gap-2 rounded-[14px] bg-surface-1 p-3 ring-1 ring-line">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-medium">{t.car.background}</span>
-          <span className={cn("shrink-0 text-xs font-medium", info.background ? "text-accent" : "text-fg-3")}>
-            {info.background ? t.car.allowed : t.car.notAllowed}
-          </span>
+      {carPlay ? (
+        <p className="rounded-[14px] bg-surface-1 p-3 text-xs text-fg-2 ring-1 ring-line">{t.car.carPlayBody}</p>
+      ) : (
+        <div className="flex flex-col gap-2 rounded-[14px] bg-surface-1 p-3 ring-1 ring-line">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">{t.car.background}</span>
+            <span className={cn("shrink-0 text-xs font-medium", info.background ? "text-accent" : "text-fg-3")}>
+              {info.background ? t.car.allowed : t.car.notAllowed}
+            </span>
+          </div>
+          <p className="text-xs text-fg-2">
+            {t.car.backgroundBody} {info.xiaomi && t.car.backgroundXiaomi}
+          </p>
+          <button
+            type="button"
+            onClick={() => void car?.openBackgroundSettings?.().catch(() => {})}
+            className="flex h-9 items-center self-start rounded-full bg-surface-2 px-4 text-sm font-medium ring-1 ring-line hover:bg-surface-3"
+          >
+            {t.car.allow}
+          </button>
         </div>
-        <p className="text-xs text-fg-2">
-          {t.car.backgroundBody} {info.xiaomi && t.car.backgroundXiaomi}
-        </p>
-        <button
-          type="button"
-          onClick={() => void car?.openBackgroundSettings().catch(() => {})}
-          className="flex h-9 items-center self-start rounded-full bg-surface-2 px-4 text-sm font-medium ring-1 ring-line hover:bg-surface-3"
-        >
-          {t.car.allow}
-        </button>
-      </div>
+      )}
       <div className="rounded-[14px] bg-surface-1 ring-1 ring-line">
         <SwitchRow label={t.car.lyrics} body={t.car.lyricsBody} checked={carLyrics} onChange={setCarLyrics} />
       </div>

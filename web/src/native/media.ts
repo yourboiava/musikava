@@ -120,3 +120,106 @@ const iosMedia: SystemMedia = {
 };
 
 export const media: SystemMedia = iosBridge ? iosMedia : androidMedia;
+
+// The car's screen: Android Auto (PlaybackService.java, through the MusikePlayback plugin) and CarPlay
+// (ios/App/App/MusikeCarPlay.swift, through the musikeCar message handler). native/car.ts answers both the same way.
+
+/** What the car lists: a folder (browsable) or a track (playable). */
+export interface CarItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  browsable?: boolean;
+}
+
+/** The car's buttons (null favorite: the track can't be one, a file of your own) and the lyrics' line. */
+export interface CarState {
+  favorite?: boolean | null;
+  shuffle?: boolean;
+  repeat?: "off" | "all" | "one";
+  lyrics?: boolean;
+  line?: string;
+}
+
+export interface CarBridge {
+  /** How the car's buttons look now, or the line being sung: only what changed. */
+  update(state: CarState): void;
+  /** The car asks what a folder holds; `answer` sends the items back. */
+  onBrowse(fn: (parent: string, answer: (items: CarItem[]) => void) => void): void;
+  /**
+   * The car's requests: "open" (Musike opened in the car), "playItem" (value: the item's id), "search" (value: what
+   * was said), and its buttons: "favorite", "radio", "lyrics", "shuffle", "repeat".
+   */
+  onAction(fn: (action: string, value?: string) => void): void;
+  /** Everything is listening: the requests made before (the car may start the app) can come. */
+  ready(): void;
+}
+
+/** The car's actions among the plugin's "action" events (the others are the lock screen's buttons). */
+const CAR_ACTIONS = new Set(["playItem", "search", "favorite", "radio", "lyrics", "shuffle", "repeat"]);
+
+const androidCar: CarBridge = {
+  update: (state) => void Playback.update(state).catch(() => {}),
+  onBrowse(fn) {
+    void Playback.addListener("browse", (e) =>
+      fn(e.parent, (items) => void Playback.browseResult({ request: e.request, items }).catch(() => {})),
+    );
+  },
+  onAction(fn) {
+    void Playback.addListener("action", (e) => CAR_ACTIONS.has(e.action) && fn(e.action, e.value));
+    // The car's own requests, kept by the plugin until heard (made before the page started).
+    void Playback.addListener("car", (e) => fn(e.action, e.value));
+  },
+  ready() {},
+};
+
+type CarEvent =
+  | { kind: "browse"; request: string; parent: string }
+  | { kind: "action"; action: string; value?: string }
+  | { kind: "info"; log: string[]; connected: boolean };
+
+const carHandler = (
+  globalThis as { webkit?: { messageHandlers?: { musikeCar?: MessageBridge } } }
+).webkit?.messageHandlers?.musikeCar;
+
+let carBrowse: Parameters<CarBridge["onBrowse"]>[0] | null = null;
+let carAction: Parameters<CarBridge["onAction"]>[0] | null = null;
+const carInfoWaiting: ((e: { log: string[]; connected: boolean }) => void)[] = [];
+
+if (carHandler) {
+  (globalThis as { __musikeCar?: (e: CarEvent) => void }).__musikeCar = (e) => {
+    if (e.kind === "browse") {
+      carBrowse?.(e.parent, (items) => carHandler.postMessage({ type: "items", request: e.request, items }));
+    } else if (e.kind === "action") carAction?.(e.action, e.value);
+    else if (e.kind === "info") carInfoWaiting.splice(0).forEach((fn) => fn(e));
+  };
+}
+
+const iosCar: CarBridge | null = carHandler
+  ? {
+      update: (state) => carHandler.postMessage({ type: "update", ...state }),
+      onBrowse(fn) {
+        carBrowse = fn;
+      },
+      onAction(fn) {
+        carAction = fn;
+      },
+      ready: () => carHandler.postMessage({ type: "ready" }),
+    }
+  : null;
+
+/** The car this phone shows Musike on: Android Auto on Android, CarPlay on an iPhone. */
+export const carBridge: CarBridge | null = iosBridge ? iosCar : androidCar;
+
+/** CarPlay's recent events (connected, what it asked, what went unanswered), for Settings. */
+export function carPlayInfo(): Promise<{ log: string[]; connected: boolean }> {
+  return new Promise((done) => {
+    if (!carHandler) return done({ log: [], connected: false });
+    const timer = setTimeout(() => done({ log: [], connected: false }), 2000);
+    carInfoWaiting.push((e) => {
+      clearTimeout(timer);
+      done(e);
+    });
+    carHandler.postMessage({ type: "info" });
+  });
+}

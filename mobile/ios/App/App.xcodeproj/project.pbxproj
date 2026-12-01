@@ -21,6 +21,7 @@
 		AA0000000000000000000006 /* MusikeYouTube.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000005 /* MusikeYouTube.swift */; };
 		AA0000000000000000000008 /* MusikeAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000007 /* MusikeAudio.swift */; };
 		AA000000000000000000000A /* MusikeDownloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000009 /* MusikeDownloads.swift */; };
+		AA000000000000000000000C /* MusikeCarPlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000B /* MusikeCarPlay.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -39,6 +40,7 @@
 		AA0000000000000000000005 /* MusikeYouTube.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikeYouTube.swift; sourceTree = "<group>"; };
 		AA0000000000000000000007 /* MusikeAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikeAudio.swift; sourceTree = "<group>"; };
 		AA0000000000000000000009 /* MusikeDownloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikeDownloads.swift; sourceTree = "<group>"; };
+		AA000000000000000000000B /* MusikeCarPlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikeCarPlay.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -80,6 +82,7 @@
 				AA0000000000000000000005 /* MusikeYouTube.swift */,
 				AA0000000000000000000007 /* MusikeAudio.swift */,
 				AA0000000000000000000009 /* MusikeDownloads.swift */,
+				AA000000000000000000000B /* MusikeCarPlay.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -180,6 +183,7 @@
 				AA0000000000000000000006 /* MusikeYouTube.swift in Sources */,
 				AA0000000000000000000008 /* MusikeAudio.swift in Sources */,
 				AA000000000000000000000A /* MusikeDownloads.swift in Sources */,
+				AA000000000000000000000C /* MusikeCarPlay.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

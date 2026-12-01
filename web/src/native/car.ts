@@ -7,20 +7,12 @@ import { locally, selectCurrent, usePlayer } from "../player/player";
 import { isPersonal } from "../stores/downloads";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
-import { Playback } from "./media";
+import { carBridge, type CarItem } from "./media";
 
-// Android Auto (PlaybackService.java browses through here): the car's screen lists what you played lately, your
-// favorites, playlists and albums, and the queue, and plays what is picked; voice searches play the first results.
-// Opening Musike in the car resumes the last track. The car is this phone: what it starts plays here, even while
-// the phone controls another device.
-
-/** What the car lists: a folder (browsable) or a track (playable). */
-interface CarItem {
-  id: string;
-  title: string;
-  subtitle?: string;
-  browsable?: boolean;
-}
+// Android Auto (PlaybackService.java browses through here) and CarPlay (MusikeCarPlay.swift): the car's screen lists
+// what you played lately, your favorites, playlists and albums, and the queue, and plays what is picked; voice
+// searches (Google Assistant, Siri) play the first results. Opening Musike in the car resumes the last track. The car
+// is this phone: what it starts plays here, even while the phone controls another device.
 
 /** Tracks shown in the car, by list, to play the one picked (and the rest after it). */
 const lists = new Map<string, Track[]>();
@@ -152,8 +144,8 @@ async function search(query: string) {
   if (results.length) locally(() => usePlayer.getState().playList(results.slice(0, MAX), 0));
 }
 
-// The car's own buttons, next to play, pause and skip (PlaybackService.playbackState): favorite, a radio from the
-// track playing, the lyrics under the title, shuffle and repeat. What they show comes from here; pressing one
+// The car's own buttons, next to play, pause and skip (PlaybackService.playbackState, CarPlay's Now Playing):
+// favorite, a radio from the track playing, the lyrics under the title, shuffle and repeat. What they show comes from here; pressing one
 // comes back as an "action". Like everything the car does, they drive this phone's own player.
 
 type Buttons = { favorite: boolean | null; shuffle: boolean; repeat: "off" | "all" | "one"; lyrics: boolean };
@@ -174,7 +166,7 @@ function syncButtons() {
     return;
   }
   shown = now;
-  void Playback.update(now).catch(() => {});
+  carBridge?.update(now);
 }
 
 /**
@@ -210,7 +202,7 @@ let ticker: ReturnType<typeof setInterval> | undefined;
 function sendLine(text: string) {
   if (text === sentLine) return;
   sentLine = text;
-  void Playback.update({ line: text }).catch(() => {});
+  carBridge?.update({ line: text });
 }
 
 /** The line at `position`: a moment early, as lyric files time the voice and not the beat (as in the app). */
@@ -262,9 +254,10 @@ function loadLyrics() {
 
 let started = false;
 
-/** Answers the car (Android only; the service asks only while Android Auto is connected). */
+/** Answers the car (it asks only while connected: Android Auto, CarPlay). */
 export function startCar() {
-  if (started) return;
+  const bridge = carBridge;
+  if (started || !bridge) return;
   started = true;
   // The buttons and the lyrics follow the track, shuffle, repeat, your favorites and the lyrics' switch.
   syncButtons();
@@ -280,25 +273,21 @@ export function startCar() {
     syncButtons();
     loadLyrics();
   });
-  void Playback.addListener("browse", (e) => {
-    browse(e.parent)
+  bridge.onBrowse((parent, answer) => {
+    void browse(parent)
       .catch(() => [] as CarItem[])
-      .then((items) => Playback.browseResult({ request: e.request, items }))
-      .catch(() => {});
+      .then(answer);
   });
-  void Playback.addListener("action", (e) => {
-    if (e.action === "playItem" && e.value) void play(e.value).catch(() => {});
-    else if (e.action === "search") void search(e.value ?? "").catch(() => {});
-    else if (e.action === "favorite") carFavorite();
-    else if (e.action === "radio") void carRadio().catch(() => {});
-    else if (e.action === "lyrics") useCarLyrics.getState().set(!useCarLyrics.getState().on);
-    else if (e.action === "shuffle") locally(() => usePlayer.getState().toggleShuffle());
-    else if (e.action === "repeat") locally(() => usePlayer.getState().cycleRepeat());
+  // Also the requests made before the page started (the car opened the app).
+  bridge.onAction((action, value) => {
+    if (action === "open") void resume().catch(() => {});
+    else if (action === "playItem" && value) void play(value).catch(() => {});
+    else if (action === "search") void search(value ?? "").catch(() => {});
+    else if (action === "favorite") carFavorite();
+    else if (action === "radio") void carRadio().catch(() => {});
+    else if (action === "lyrics") useCarLyrics.getState().set(!useCarLyrics.getState().on);
+    else if (action === "shuffle") locally(() => usePlayer.getState().toggleShuffle());
+    else if (action === "repeat") locally(() => usePlayer.getState().cycleRepeat());
   });
-  // The car's own requests, also those made before the page started (the car opened the app).
-  void Playback.addListener("car", (e) => {
-    if (e.action === "open") void resume().catch(() => {});
-    else if (e.action === "playItem" && e.value) void play(e.value).catch(() => {});
-    else if (e.action === "search") void search(e.value ?? "").catch(() => {});
-  });
+  bridge.ready();
 }
