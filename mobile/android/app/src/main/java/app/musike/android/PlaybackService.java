@@ -1,6 +1,7 @@
 package app.musike.android;
 
 import android.annotation.SuppressLint;
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -203,6 +204,25 @@ public class PlaybackService extends MediaBrowserService {
     private String artworkUrl = "";
     private Bitmap artwork;
     private long lastLaunch;
+    /** When the car last asked for something: while it's recent, the car is waiting for the app to open. */
+    private long carAskedAt;
+    /** Opening attempts since the car started waiting (see launchApp). */
+    private int launchTries;
+    private static final long[] RELAUNCH_MS = { 6_000, 15_000, 40_000, 90_000 };
+    private static final long CAR_WAITS_MS = 4 * 60_000;
+    private final Runnable relaunch = () -> {
+        if (!appOpen() && carWaiting()) launchApp();
+    };
+    /** Unlocking the phone while the car waits: the app opens right then (Android allows it more readily). */
+    private final BroadcastReceiver onUnlock = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (appOpen() || !carWaiting()) return;
+            log("phone unlocked, the car is waiting: opening the app");
+            lastLaunch = 0;
+            launchApp();
+        }
+    };
     private final Runnable saveLists = this::writeLists;
 
     /** Shows what the app reported, starting the service when music starts. */
@@ -248,6 +268,10 @@ public class PlaybackService extends MediaBrowserService {
     /** The app is open: what the car asked meanwhile goes to it, and the car's lists are refreshed. */
     static void appReady() {
         log("app ready" + (waiting.isEmpty() ? "" : ", " + waiting.size() + " waiting"));
+        if (instance != null) {
+            instance.launchTries = 0;
+            instance.main.removeCallbacks(instance.relaunch);
+        }
         if (car != null) for (String[] w : waiting) car.onCar(w[0], w[1]);
         waiting.clear();
         if (instance != null) instance.notifyChildrenChanged(ROOT);
@@ -363,19 +387,47 @@ public class PlaybackService extends MediaBrowserService {
 
     /**
      * Musike opened in the car while the app is closed: it's started in the background (its page holds the library
-     * and plays the music), if Android lets it.
+     * and plays the music), if Android lets it. With a window on screen when "display over other apps" is granted
+     * (see BackgroundStart); tried again a few times while the car waits (Android may refuse, the page may be slow
+     * to come up), and right away when the phone is unlocked.
      */
     private void launchApp() {
+        if (appOpen()) return;
         long now = SystemClock.elapsedRealtime();
-        if (now - lastLaunch < 20_000) return;
+        if (now - lastLaunch < 4_000) return;
         lastLaunch = now;
+        KeyguardManager keyguard = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        boolean locked = keyguard != null && keyguard.isKeyguardLocked();
+        boolean allowed = canStartInBackground(this);
+        int attempt = ++launchTries;
         Intent intent = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_BACKGROUND, true);
-        try {
-            startActivity(intent);
-            log("opening the app in the background (" + (canStartInBackground(this) ? "allowed" : "not allowed in Settings, Android may block it") + ")");
-        } catch (RuntimeException e) {
-            log("could not open the app: " + e.getMessage());
-        }
+        BackgroundStart.run(this, locked, () -> {
+            if (appOpen()) return;
+            try {
+                startActivity(intent);
+                log(
+                    "opening the app in the background, try " + attempt + " (Android " + Build.VERSION.SDK_INT +
+                    (locked ? ", phone locked" : "") +
+                    (allowed ? "" : ", \"display over other apps\" off: Android may block it") + ")"
+                );
+            } catch (RuntimeException e) {
+                log("could not open the app: " + e.getMessage());
+            }
+        });
+        main.removeCallbacks(relaunch);
+        if (attempt <= RELAUNCH_MS.length) main.postDelayed(relaunch, RELAUNCH_MS[attempt - 1]);
+        else log("the app didn't open: open it on the phone (or unlock it)");
+    }
+
+    /** The car asked for something lately (and the app is closed): it waits for it. */
+    private boolean carWaiting() {
+        return carAskedAt > 0 && SystemClock.elapsedRealtime() - carAskedAt < CAR_WAITS_MS;
+    }
+
+    /** The car asks: a new round of attempts to open the app if the last ones are over. */
+    private void carAsks() {
+        if (!carWaiting()) launchTries = 0;
+        carAskedAt = SystemClock.elapsedRealtime();
     }
 
     private boolean appOpen() {
@@ -401,6 +453,10 @@ public class PlaybackService extends MediaBrowserService {
             channel.setShowBadge(false);
             notifications.createNotificationChannel(channel);
         }
+
+        IntentFilter unlock = new IntentFilter(Intent.ACTION_USER_PRESENT);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(onUnlock, unlock, RECEIVER_NOT_EXPORTED);
+        else registerReceiver(onUnlock, unlock);
 
         session = new MediaSession(this, "Musike");
         session.setSessionActivity(openApp());
@@ -490,6 +546,7 @@ public class PlaybackService extends MediaBrowserService {
         if (CARS.contains(clientPackageName)) {
             // Musike opened in the car: the last track plays (the app opens first if it's closed).
             log("opened in the car" + (appOpen() ? "" : ", app closed"));
+            carAsks();
             toCar("open", null);
             if (!appOpen()) launchApp();
         }
@@ -511,6 +568,7 @@ public class PlaybackService extends MediaBrowserService {
     private void ask(String parent, Result<List<MediaItem>> result) {
         List<Entry> kept = QUEUE.equals(parent) ? null : lists.get(parent);
         if (!appOpen()) {
+            carAsks();
             launchApp();
             if (kept != null) {
                 result.sendResult(items(kept));
@@ -585,6 +643,12 @@ public class PlaybackService extends MediaBrowserService {
         for (Pending p : pending.values()) if (p.result != null) p.result.sendResult(new ArrayList<>());
         pending.clear();
         main.removeCallbacks(saveLists);
+        main.removeCallbacks(relaunch);
+        try {
+            unregisterReceiver(onUnlock);
+        } catch (RuntimeException ignored) {
+            // never registered
+        }
         releaseWakeLock();
         setNoisyReceiver(false);
         session.setActive(false);

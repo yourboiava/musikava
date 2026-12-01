@@ -130,7 +130,17 @@ export interface DownloadsBackend {
    * when the source stays too slow, unless `patient` (then it goes on at whatever speed it gets).
    */
   download(
-    job: { id: string; tree: string; dir: string; name: string; url: string; headers: Record<string, string>; patient?: boolean },
+    job: {
+      id: string;
+      tree: string;
+      dir: string;
+      name: string;
+      url: string;
+      headers: Record<string, string>;
+      patient?: boolean;
+      /** What the page needs to record it should it finish while the page is gone (handsOver). */
+      meta?: string;
+    },
     onProgress: (bytes: number, total: number) => void,
   ): Promise<SavedFile>;
   cancel(id: string): Promise<void>;
@@ -144,6 +154,18 @@ export interface DownloadsBackend {
   keepAwake(on: boolean, text: string): Promise<void>;
   /** What the player plays a file from. */
   playUrl(uri: string, name: string): string;
+  /**
+   * The platform downloads on its own once handed a job (the iPhone: iOS's background transfers, which go on with the
+   * app in the background or closed). Several are handed at once; each answers whenever it's done.
+   */
+  handsOver?: boolean;
+  /**
+   * Downloads the platform finished for a page that wasn't there to wait for them (the app was closed meanwhile), with
+   * the `meta` they were handed with. Told again at every start until `recorded`.
+   */
+  onFinished?(handler: (saved: SavedFile & { id: string }, meta: string) => void): void;
+  /** The index on disk has this download: the platform can forget it finished it. */
+  recorded?(id: string): void;
   /**
    * Where the settings (the folders, the space) are kept, when this page's own storage isn't the right place: the
    * desktop app's page for this computer and a server's page have different origins, the folders are the same.

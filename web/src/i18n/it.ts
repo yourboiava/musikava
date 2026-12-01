@@ -801,7 +801,7 @@ export const it: Messages = {
     settingsBody:
       "I brani scaricati si ascoltano senza connessione, solo su questo dispositivo. Vanno in una cartella che scegli tu (sul telefono anche la scheda SD), ordinati per artista e album, e restano lì anche se disinstalli Musike.",
     settingsBodyApp:
-      "I brani scaricati si ascoltano senza connessione, solo su questo iPhone. Vanno nella cartella di Musike, ordinati per artista e album; se elimini l'app spariscono anche loro. iOS mette in pausa i download quando Musike è in secondo piano senza musica: continuano quando torni nell'app.",
+      "I brani scaricati si ascoltano senza connessione, solo su questo iPhone. Vanno nella cartella di Musike, ordinati per artista e album; se elimini l'app spariscono anche loro. Vanno avanti anche con Musike in secondo piano o chiusa, e compaiono in Offline quando la riapri.",
     appFolder: "La cartella di Musike nell'app File",
     appFolderHint:
       "File > Sul mio iPhone > Musike: i download sono in Downloads. Metti i tuoi file audio in qualsiasi altro punto della cartella (o copiali lì dal computer, con il Finder o iTunes) e li ascolti da Offline > I tuoi file.",
@@ -892,7 +892,7 @@ export const it: Messages = {
     settings: "Android Auto",
     background: "Apri Musike da solo in auto",
     backgroundBody:
-      "Aprendo Musike in Android Auto con l'app chiusa, parte in background e riprende l'ultimo brano. Android lo permette solo con \"Mostra sopra altre app\".",
+      "Aprendo Musike in Android Auto con l'app chiusa, parte in background e riprende l'ultimo brano. Android lo permette solo con \"Mostra sopra altre app\". Se Android lo trattiene lo stesso (col telefono bloccato, per esempio), riprova per qualche minuto e si apre appena sblocchi il telefono.",
     backgroundXiaomi: "Su Xiaomi attiva anche \"Mostra finestre pop-up durante l'esecuzione in background\".",
     allowed: "Consentito",
     notAllowed: "Non consentito",

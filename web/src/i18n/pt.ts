@@ -800,7 +800,7 @@ export const pt: Messages = {
     settingsBody:
       "As músicas baixadas tocam sem conexão, só neste aparelho. Vão para uma pasta que você escolhe (no telefone, também o cartão SD), organizadas por artista e álbum, e continuam lá se você desinstalar o Musike.",
     settingsBodyApp:
-      "As músicas baixadas tocam sem conexão, só neste iPhone. Vão para a pasta do próprio Musike, organizadas por artista e álbum; apagar o app apaga elas também. O iOS pausa os downloads quando o Musike está em segundo plano sem música tocando: eles continuam quando você volta.",
+      "As músicas baixadas tocam sem conexão, só neste iPhone. Vão para a pasta do próprio Musike, organizadas por artista e álbum; apagar o app apaga elas também. Eles continuam com o Musike em segundo plano ou fechado, e aparecem em Offline quando você o abre de novo.",
     appFolder: "A pasta do Musike no app Arquivos",
     appFolderHint:
       "Arquivos > No Meu iPhone > Musike: os downloads ficam em Downloads. Coloque seus próprios arquivos de áudio em qualquer outro lugar da pasta (ou copie do computador, pelo Finder ou iTunes) e eles tocam em Offline > Seus arquivos.",
@@ -891,7 +891,7 @@ export const pt: Messages = {
     settings: "Android Auto",
     background: "Abrir o Musike sozinho no carro",
     backgroundBody:
-      "Abrir o Musike no Android Auto com o app fechado o inicia em segundo plano e retoma a última faixa. O Android só permite com \"Sobrepor a outros apps\".",
+      "Abrir o Musike no Android Auto com o app fechado o inicia em segundo plano e retoma a última faixa. O Android só permite com \"Sobrepor a outros apps\". Se o Android ainda o segurar (com o celular bloqueado, por exemplo), ele tenta de novo por alguns minutos e abre assim que você desbloquear o celular.",
     backgroundXiaomi: "Na Xiaomi, ative também \"Exibir janelas pop-up durante a execução em segundo plano\".",
     allowed: "Permitido",
     notAllowed: "Não permitido",

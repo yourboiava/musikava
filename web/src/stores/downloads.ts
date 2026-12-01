@@ -370,6 +370,44 @@ async function placeOf(job: Job, s: DownloadSettings, taken: Set<string>): Promi
 let working = false;
 let cancelled = false;
 
+/**
+ * Downloads handed to the platform and not done yet (the iPhone's background transfers, which go on with the app in
+ * the background or closed), in the order they were handed: the first one is the one shown as downloading.
+ */
+const handed: { id: string; title: string; name: string; bytes: number; total: number }[] = [];
+
+function showHanded() {
+  const first = handed[0];
+  useDownloads.setState({ active: first ? { id: first.id, title: first.title, bytes: first.bytes, total: first.total } : null });
+}
+
+/** A track downloaded: in the index, out of the missing ones. */
+function recordDone(track: Track, saved: SavedFile, album: DownloadEntry["album"], counted = true) {
+  const entry: DownloadEntry = { track, ...saved, at: Date.now(), album };
+  useDownloads.setState((x) => {
+    const missing = new Set(x.missing);
+    missing.delete(track.id);
+    return {
+      entries: { ...x.entries, [track.id]: entry },
+      missing,
+      run: counted ? { ...x.run, done: x.run.done + 1 } : x.run,
+    };
+  });
+  // Once the index on disk has it, the platform can forget it finished it (see DownloadsBackend.recorded).
+  void scheduleWrite().then(() => backend?.recorded?.(track.id));
+}
+
+/** A download the platform finished while the page wasn't there to wait for it (the iPhone app closed meanwhile). */
+function adoptFinished(saved: SavedFile & { id: string }, meta: string) {
+  try {
+    const { track, album } = JSON.parse(meta) as { track: Track; album?: DownloadEntry["album"] };
+    if (track?.id !== saved.id) throw new Error("not this download");
+    recordDone(track, saved, album, false);
+  } catch {
+    backend?.recorded?.(saved.id);
+  }
+}
+
 function stopFor(reason: "quota" | "disk" | "folder") {
   const t = getT().downloads;
   const s = useDownloads.getState();
@@ -395,6 +433,7 @@ async function pump() {
     return t.notification(run.done + run.failed + 1, run.total || queue.length + 1);
   };
   await b.keepAwake(true, progress());
+  const inFlight: Promise<void>[] = [];
   try {
     for (;;) {
       const s = useDownloads.getState();
@@ -410,7 +449,8 @@ async function pump() {
       void b.keepAwake(true, progress());
 
       const need = estimateBytes(job.track);
-      if (usedBytes(s.entries) + need > s.settings.quotaMb * MB) {
+      const pendingBytes = handed.reduce((n, h) => n + (h.total || 0), 0);
+      if (usedBytes(s.entries) + pendingBytes + need > s.settings.quotaMb * MB) {
         stopFor("quota");
         break;
       }
@@ -427,7 +467,50 @@ async function pump() {
             .filter((e) => e.track.id !== job.track.id)
             .map((e) => e.path.replace(/\.[^./]+$/, "").toLocaleLowerCase()),
         );
+        for (const h of handed) taken.add(h.name);
         const where = await placeOf(job, s.settings, taken);
+        if (b.handsOver) {
+          // Handed over (the iPhone): on to the next one while it downloads, also with the app in the background.
+          const source = await b.source(job.track.id, false);
+          const entry = { id: job.track.id, title: job.track.title, name: `${where.dir}/${where.name}`.toLocaleLowerCase(), bytes: 0, total: 0 };
+          handed.push(entry);
+          showHanded();
+          const done = b
+            .download(
+              {
+                id: job.track.id,
+                tree,
+                dir: where.dir,
+                name: where.name,
+                url: source.url,
+                headers: source.headers,
+                meta: JSON.stringify({ track: job.track, album: where.album }),
+              },
+              (bytes, total) => {
+                entry.bytes = bytes;
+                entry.total = total;
+                if (handed[0] === entry) showHanded();
+              },
+            )
+            .then((saved) => {
+              recordDone(job.track, saved, where.album);
+              lastTitle = job.track.title;
+            })
+            .catch((e: { code?: string }) => {
+              if (e.code === "cancelled") return;
+              if (e.code === "no_space") {
+                if (useDownloads.getState().queue.length) stopFor("disk");
+                return;
+              }
+              useDownloads.setState((x) => ({ run: { ...x.run, failed: x.run.failed + 1 } }));
+            })
+            .finally(() => {
+              handed.splice(handed.indexOf(entry), 1);
+              showHanded();
+            });
+          inFlight.push(done);
+          continue;
+        }
         const fetch = async (other: boolean) => {
           const source = await b.source(job.track.id, other);
           return b.download(
@@ -442,14 +525,8 @@ async function pump() {
           if (e.code !== "slow") throw e;
           return fetch(true);
         });
-        const entry: DownloadEntry = { track: job.track, ...saved, at: Date.now(), album: where.album };
-        useDownloads.setState((x) => {
-          const missing = new Set(x.missing);
-          missing.delete(job.track.id);
-          return { entries: { ...x.entries, [job.track.id]: entry }, missing, run: { ...x.run, done: x.run.done + 1 } };
-        });
+        recordDone(job.track, saved, where.album);
         lastTitle = job.track.title;
-        void scheduleWrite();
       } catch (e) {
         const code = (e as { code?: string }).code;
         if (code === "cancelled") break;
@@ -460,6 +537,8 @@ async function pump() {
         useDownloads.setState((x) => ({ run: { ...x.run, failed: x.run.failed + 1 } }));
       }
     }
+    // Handed over: done when they all are (or cancelled).
+    await Promise.all(inFlight);
   } finally {
     working = false;
     const { run } = useDownloads.getState();
@@ -519,6 +598,9 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
       set({ entries: index.entries, collections: index.collections });
       cacheIndex(index);
     }
+    // Finished by the platform while the page wasn't there (the iPhone app closed during its downloads): added now,
+    // after the index on disk, which doesn't have them yet.
+    backend.onFinished?.(adoptFinished);
   },
 
   pickFolder: async () => {
@@ -639,7 +721,11 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
     const s = get();
     cancelled = true;
     set({ queue: [] });
-    if (backend && s.active) await backend.cancel(s.active.id).catch(() => {});
+    const b = backend;
+    if (!b) return;
+    if (s.active) await b.cancel(s.active.id).catch(() => {});
+    // Handed over and still going (the iPhone): all of them.
+    for (const h of handed.slice()) await b.cancel(h.id).catch(() => {});
   },
 
   refresh: async () => {

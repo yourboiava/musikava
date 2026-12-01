@@ -9,9 +9,11 @@ import { base64Head, base64Length, coded, extensionOf, isAudioName, MIME, rangeL
  * by artist and album like on Android, and any audio file put anywhere else in it is "your own music". There is no
  * folder to pick, and the folder goes with the app when it's deleted.
  *
- * The track comes in pieces (lib/rangeLoop.ts) through iOS's own HTTP stack (CapacitorHttp: no cross-origin limits,
- * the User-Agent YouTube wants), each piece appended to a .part file, renamed once complete. The player plays the file
- * natively (lib/audio.ts: AVPlayer opens file:// URLs).
+ * The track is handed to iOS (MusikeDownloads.swift: background transfers, which go on with the app in the
+ * background or closed, in pieces of 10 MB with Range) and the page is told when it's done, or told again at the next
+ * start if it wasn't there. Without that bridge (tests): in pieces (lib/rangeLoop.ts) through iOS's own HTTP stack
+ * (CapacitorHttp: no cross-origin limits, the User-Agent YouTube wants), each appended to a .part file, renamed once
+ * complete. The player plays the file natively (lib/audio.ts: AVPlayer opens file:// URLs).
  */
 
 export const IOS_TREE = "documents";
@@ -55,9 +57,74 @@ function writeError(e: unknown): Error {
 
 const stops = new Map<string, { now: boolean }>();
 
+// ---- iOS's background transfers (MusikeDownloads.swift) --------------------------------------------------------------
+
+interface NativeEvent {
+  id: string;
+  bytes?: number;
+  total?: number;
+  path?: string;
+  mime?: string;
+  meta?: string;
+  code?: string;
+}
+type Waiting = { onProgress: (bytes: number, total: number) => void; resolve: (s: SavedFile) => void; reject: (e: Error) => void };
+
+const host = globalThis as unknown as {
+  webkit?: { messageHandlers?: { musikeDownloads?: { postMessage(message: unknown): void } } };
+  __musikeDownloadsEvent?: (event: string, data: NativeEvent) => void;
+};
+/** The app's native downloader: there in the iPhone app (not in tests, nor in an older build). */
+const native = host.webkit?.messageHandlers?.musikeDownloads;
+const waiting = new Map<string, Waiting>();
+/** Finished with no page waiting for them (the app was closed meanwhile): for the store, once it's ready. */
+let orphans: { saved: SavedFile & { id: string }; meta: string }[] = [];
+let adopt: ((saved: SavedFile & { id: string }, meta: string) => void) | null = null;
+
+if (native) {
+  host.__musikeDownloadsEvent = (event, data) => {
+    const w = waiting.get(data.id);
+    if (event === "progress") {
+      w?.onProgress(data.bytes ?? 0, data.total ?? 0);
+    } else if (event === "done" && data.path) {
+      const saved = { id: data.id, uri: data.path, path: data.path, bytes: data.bytes ?? 0, mime: data.mime ?? "audio/mp4" };
+      if (w) {
+        waiting.delete(data.id);
+        w.resolve({ uri: saved.uri, path: saved.path, bytes: saved.bytes, mime: saved.mime });
+      } else if (adopt) {
+        adopt(saved, data.meta ?? "");
+      } else {
+        orphans.push({ saved, meta: data.meta ?? "" });
+      }
+    } else if (event === "failed") {
+      if (w) {
+        waiting.delete(data.id);
+        w.reject(coded(data.code || "http"));
+      } else {
+        // Nobody to tell: forgotten.
+        native.postMessage({ cmd: "ack", id: data.id });
+      }
+    }
+  };
+  // What finished (or failed) while this page wasn't there is told again now.
+  native.postMessage({ cmd: "hello" });
+}
+
 export function iosDownloads(source: DownloadsBackend["source"]): DownloadsBackend {
   return {
     folderPicker: false,
+    handsOver: !!native,
+
+    onFinished(handler) {
+      adopt = handler;
+      const pending = orphans;
+      orphans = [];
+      for (const o of pending) handler(o.saved, o.meta);
+    },
+
+    recorded(id) {
+      native?.postMessage({ cmd: "ack", id });
+    },
 
     async pickFolder() {
       await documentsUrl();
@@ -75,6 +142,16 @@ export function iosDownloads(source: DownloadsBackend["source"]): DownloadsBacke
 
     async download(job, onProgress): Promise<SavedFile> {
       checkTree(job.tree);
+      if (native) {
+        // Handed to iOS: it goes on with the app in the background or closed (pieces of 10 MB, like yt-dlp).
+        return new Promise<SavedFile>((resolve, reject) => {
+          waiting.set(job.id, { onProgress, resolve, reject });
+          native.postMessage({
+            cmd: "start",
+            job: { id: job.id, url: job.url, headers: job.headers, dir: job.dir, name: job.name, meta: job.meta ?? "" },
+          });
+        });
+      }
       const stop = { now: false };
       stops.set(job.id, stop);
       const part = `${job.dir}/${job.name}.part`;
@@ -131,6 +208,7 @@ export function iosDownloads(source: DownloadsBackend["source"]): DownloadsBacke
     },
 
     async cancel(id) {
+      if (native && waiting.has(id)) native.postMessage({ cmd: "cancel", id });
       const stop = stops.get(id);
       if (stop) stop.now = true;
     },
@@ -192,8 +270,7 @@ export function iosDownloads(source: DownloadsBackend["source"]): DownloadsBacke
       return out;
     },
 
-    // An iPhone app in the background goes on while it plays music; otherwise iOS pauses it, and the downloads with it,
-    // until it's opened again. There is no notification to keep it awake.
+    // Handed to iOS, the downloads go on in the background on their own (see download); there is no notification.
     keepAwake: async () => {},
 
     playUrl(uri) {

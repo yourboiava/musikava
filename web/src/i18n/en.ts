@@ -811,7 +811,7 @@ export const en = {
     settingsBody:
       "Downloaded tracks play without a connection, on this device only. They go to a folder you pick (on a phone, its SD card too), sorted by artist and album, and they stay there if you uninstall Musike.",
     settingsBodyApp:
-      "Downloaded tracks play without a connection, on this iPhone only. They go to Musike's own folder, sorted by artist and album; deleting the app deletes them too. iOS pauses the downloads while Musike is in the background with no music playing: they carry on when you come back.",
+      "Downloaded tracks play without a connection, on this iPhone only. They go to Musike's own folder, sorted by artist and album; deleting the app deletes them too. They go on with Musike in the background or closed, and show up in Offline when you open it again.",
     appFolder: "Musike's folder in the Files app",
     appFolderHint:
       "Files > On My iPhone > Musike: the downloads are in Downloads. Put your own audio files anywhere else in the folder (or copy them there from a computer, with Finder or iTunes) and they play from Offline > Your files.",
@@ -903,7 +903,7 @@ export const en = {
     settings: "Android Auto",
     background: "Open Musike by itself in the car",
     backgroundBody:
-      "Opening Musike in Android Auto with the app closed starts it in the background and resumes your last track. Android allows it only with \"Display over other apps\".",
+      "Opening Musike in Android Auto with the app closed starts it in the background and resumes your last track. Android allows it only with \"Display over other apps\". If Android still holds it back (with the phone locked, say), it tries again for a few minutes and opens as soon as you unlock the phone.",
     backgroundXiaomi: "On Xiaomi, also turn on \"Display pop-up windows while running in the background\".",
     allowed: "Allowed",
     notAllowed: "Not allowed",
