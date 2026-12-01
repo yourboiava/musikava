@@ -201,7 +201,7 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
         var list: [CPNowPlayingButton] = []
         if let favorite = buttons.favorite {
             list.append(button(favorite ? "heart.fill" : "heart", selected: favorite, action: "favorite"))
-            list.append(button("dot.radiowaves.left.and.right", action: "radio"))
+            list.append(button("radio", action: "radio"))
         }
         let lyrics = buttons.lyrics ? "quote.bubble.fill" : "quote.bubble"
         list.append(button(lyrics, selected: buttons.lyrics, action: "lyrics"))
