@@ -1,5 +1,6 @@
 # The iPhone app, not signed, for this fork: on every push to the "local" or "community" branch that touches the app,
-# or by hand (Actions > iOS IPA > Run workflow). The .ipa is in the run's artifacts, and musike-ship release puts it
+# or by hand (Actions > iOS IPA > Run workflow; there the Mac can be the Intel one, when GitHub's Apple-silicon Macs
+# are all busy and the run stays queued). The .ipa is in the run's artifacts, and musike-ship release puts it
 # in the release when the build passes.
 #
 # Not signed on purpose (no Apple account needed here): whoever installs it signs it with their own Apple ID
@@ -12,6 +13,12 @@ on:
     branches: [local, community]
     paths: ["web/**", "server/src/**", "mobile/**", "pnpm-lock.yaml", ".github/workflows/ios.yml"]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Mac to build on: macos-15 (Apple silicon), or macos-15-intel when the first stays queued"
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
 
 permissions:
   contents: read
@@ -22,7 +29,8 @@ concurrency:
 
 jobs:
   ipa:
-    runs-on: macos-15
+    # A push builds on Apple silicon; by hand, the Mac picked (no inputs on a push: the default).
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
