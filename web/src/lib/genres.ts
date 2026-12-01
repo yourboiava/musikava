@@ -5,6 +5,7 @@ import { selectShownIndex, selectShownQueue, usePlayer } from "../player/player"
 import { useLibrary } from "../stores/library";
 import { toast } from "../stores/ui";
 import { api } from "./api";
+import { ApiError } from "./apiTypes";
 import { towards } from "./genreKey";
 import type { GenreTag, RadioMode, Track } from "./types";
 
@@ -97,7 +98,12 @@ export function genreShares(artists: { name: string; count: number }[], tags: Re
  */
 export function useArtistGenres(names: string[], enabled: boolean) {
   const key = names.join("\n");
-  const [state, setState] = useState<{ tags: Record<string, GenreTag[]>; pending: number; failed: boolean }>({ tags: {}, pending: names.length, failed: false });
+  // `why`: Last.fm's refusal, in words (since December 2026 it wants the key's account on Last.fm Pro).
+  const [state, setState] = useState<{ tags: Record<string, GenreTag[]>; pending: number; failed: boolean; why?: string }>({
+    tags: {},
+    pending: names.length,
+    failed: false,
+  });
   useEffect(() => {
     if (!enabled || !names.length) return;
     let stop = false;
@@ -111,8 +117,9 @@ export function useArtistGenres(names: string[], enabled: boolean) {
           if (stop) return;
           setState({ tags, pending: r.pending.length, failed: false });
           ask = r.pending;
-        } catch {
-          if (!stop) setState((s) => ({ ...s, failed: true }));
+        } catch (e) {
+          const why = e instanceof ApiError && e.status === 402 ? e.message : undefined;
+          if (!stop) setState((s) => ({ ...s, failed: true, why }));
           return;
         }
       }

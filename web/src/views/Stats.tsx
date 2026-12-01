@@ -371,7 +371,7 @@ function Genres({ artists }: { artists: { name: string; count: number }[] }) {
   const t = useT();
   const enabled = useLastfm();
   const names = artists.map((a) => a.name);
-  const { tags, pending, failed } = useArtistGenres(names, enabled);
+  const { tags, pending, failed, why } = useArtistGenres(names, enabled);
   if (!enabled || !artists.length) return null;
   const shares = genreShares(artists, tags).slice(0, 10);
   return (
@@ -390,7 +390,7 @@ function Genres({ artists }: { artists: { name: string; count: number }[] }) {
         />
       )}
       {pending > 0 && !failed && <p className="text-xs text-fg-3">{t.genres.stillLooking(pending)}</p>}
-      {failed && <p className="text-xs text-fg-3">{t.genres.lookupFailed}</p>}
+      {failed && <p className="text-xs text-fg-3">{why ?? t.genres.lookupFailed}</p>}
       {!shares.length && !pending && !failed && <p className="text-sm text-fg-2">{t.genres.noneKnown}</p>}
     </Section>
   );

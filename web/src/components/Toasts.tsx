@@ -1,4 +1,5 @@
 import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { cn } from "../lib/format";
 import { AnimatePresence, motion } from "motion/react";
 import { useT } from "../i18n";
 import { useUi } from "../stores/ui";
@@ -22,7 +23,11 @@ export function Toasts() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 500, damping: 40 }}
-            className="pointer-events-auto flex max-w-md items-center gap-2.5 rounded-full border border-line-strong bg-surface-3 py-1.5 pr-1.5 pl-3 text-sm shadow-[0_8px_30px_rgb(0_0_0/0.35)]"
+            className={cn(
+              "pointer-events-auto flex max-w-md items-center gap-2.5 border border-line-strong bg-surface-3 py-1.5 pr-1.5 pl-3 text-sm shadow-[0_8px_30px_rgb(0_0_0/0.35)]",
+              // A long error is shown whole: a box instead of the pill.
+              toast.tone === "error" && toast.message.length > 90 ? "rounded-[18px]" : "rounded-full",
+            )}
           >
             <button type="button" onClick={() => dismiss(toast.id)} className="flex min-w-0 items-center gap-2.5 py-1 text-left" aria-label={t.toasts.dismiss(toast.message)}>
               {toast.tone === "error" ? (
@@ -30,7 +35,7 @@ export function Toasts() {
               ) : (
                 <CheckCircleIcon size={18} weight="fill" className="shrink-0 text-accent-text" />
               )}
-              <span className="line-clamp-2">{toast.message}</span>
+              <span className={toast.tone === "error" ? "line-clamp-6" : "line-clamp-2"}>{toast.message}</span>
             </button>
             {toast.action ? (
               <button

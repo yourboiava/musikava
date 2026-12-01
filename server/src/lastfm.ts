@@ -24,11 +24,21 @@ export const lastfmEnabled = () => !!key;
 /** Whether the key in use was set in the app's settings (it can be removed there), not MUSIKE_LASTFM_KEY. */
 export const lastfmKeyFromSettings = () => keyFromSettings;
 
+/**
+ * Since 1 December 2026 Last.fm answers a key only if the account that made it has Last.fm Pro (except for
+ * scrobbling, which Musike doesn't do). Its answer says so in words, with no code of its own: read from the message.
+ */
+const wantsPro = (body: { message?: string } | null) => /\bpro\b|subscri/i.test(body?.message ?? "");
+/** After Last.fm refused the key for Pro, it isn't asked again for a while (statistics ask about many artists). */
+const REFUSED_FOR_MS = 10 * 60_000;
+let refusedAt = 0;
+
 /** The key from the app's settings (checked first with checkLastfmKey); null goes back to MUSIKE_LASTFM_KEY, if any. */
 export function setLastfmKey(k: string | null) {
   const given = (k ?? "").trim();
   key = given || envKey;
   keyFromSettings = !!given;
+  refusedAt = 0;
 }
 
 /** Throws unless Last.fm takes `k`: one small request with it. */
@@ -39,6 +49,7 @@ export async function checkLastfmKey(k: string): Promise<void> {
   for (const [n, v] of Object.entries({ method: "chart.gettoptags", limit: 1, api_key: given, format: "json" })) url.searchParams.set(n, String(v));
   const res = await (config.fetch ?? fetch)(url, { headers: { "user-agent": "Musike (self-hosted music player)" } }).catch(() => null);
   const body = (await res?.json().catch(() => null)) as { error?: number; message?: string } | null;
+  if (wantsPro(body)) throw new HttpError(402, msg("lastfmPro"));
   // 10: not a key; 26: suspended.
   if (body?.error === 10 || body?.error === 26) throw new HttpError(400, msg("lastfmBadKey"));
   if (!res?.ok || !body || body.error) throw new HttpError(502, msg("lastfmFailed", { detail: body?.message ?? String(res?.status ?? "no answer") }));
@@ -153,6 +164,7 @@ async function slot<T>(fn: () => Promise<T>): Promise<T> {
 
 async function call<T>(method: string, params: Record<string, string | number>): Promise<T> {
   if (!key) throw new HttpError(404, msg("lastfmOff"));
+  if (Date.now() - refusedAt < REFUSED_FOR_MS) throw new HttpError(402, msg("lastfmPro"));
   const url = new URL(BASE);
   for (const [k, v] of Object.entries({ method, ...params, api_key: key, format: "json" })) url.searchParams.set(k, String(v));
   return slot(async () => {
@@ -160,6 +172,10 @@ async function call<T>(method: string, params: Record<string, string | number>):
     const body = (await res?.json().catch(() => null)) as { error?: number; message?: string } | null;
     // 6: no such artist or tag. Anything else (a wrong key, 29 too many requests) is Last.fm's trouble.
     if (body?.error === 6) return {} as T;
+    if (wantsPro(body)) {
+      refusedAt = Date.now();
+      throw new HttpError(402, msg("lastfmPro"));
+    }
     if (!res?.ok || !body || body.error) throw new HttpError(502, msg("lastfmFailed", { detail: body?.message ?? String(res?.status ?? "no answer") }));
     return body as T;
   });
@@ -381,11 +397,17 @@ export async function tagsOfArtists(names: string[]): Promise<{ tags: Record<str
     else missing.push(name);
   }
   const now = missing.slice(0, LOOKUPS_PER_ASK);
+  let refused: unknown = null;
   await Promise.all(
     now.map(async (name) => {
-      tags[name] = await artistTags(name).catch(() => []);
+      tags[name] = await artistTags(name).catch((e) => {
+        if (e instanceof HttpError && e.status === 402) refused = e;
+        return [];
+      });
     }),
   );
+  // The key refused (Last.fm Pro): said, not shown as artists without genres.
+  if (refused && !Object.values(tags).some((t) => t.length)) throw refused;
   return { tags, pending: missing.slice(LOOKUPS_PER_ASK) };
 }
 

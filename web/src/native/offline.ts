@@ -163,11 +163,20 @@ const MAKES_PLAYLIST = new Set<string>(["createPlaylist", "createRadioPlaylist"]
 /** The server didn't answer (as opposed to answering "no"): no network, refused, timed out, or a proxy's 502-504. */
 export function unreachable(e: unknown): boolean {
   if (e instanceof ApiError) {
-    // Not Musike's answer: the reverse proxy's 404 while the container restarts, a captive portal...
+    // Not Musike's answer: the reverse proxy's 502 or 404 while the container restarts, a captive portal...
     if (!e.fromServer) return true;
-    return e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504;
+    return e.status === 0;
   }
   return (e as Error)?.name !== "AbortError";
+}
+
+/**
+ * Musike answered, but what it asks for its answer didn't: YouTube, Last.fm, yt-dlp (its 502, 503, 504). The server
+ * is there: the app stays on it. The phone may try the same itself (YouTube from the phone's own address), and
+ * otherwise the server's words are what is shown (Last.fm wanting Pro, YouTube's bot check), not "out of reach".
+ */
+function upstream(e: unknown): boolean {
+  return e instanceof ApiError && e.fromServer && (e.status === 502 || e.status === 503 || e.status === 504);
 }
 
 /** The server's own trouble, worth trying again later rather than dropping the change: an error, too many requests. */
@@ -492,6 +501,10 @@ export function offlineCapable({ url, server, phone }: Options) {
           if (e instanceof Slow) {
             if (whenSlow === "phone") return instead(...a);
             if (whenSlow === "wait") throw new ApiError(408, t().slow, undefined, true);
+          } else if (upstream(e)) {
+            if (whenSlow !== "phone") throw e;
+            // The phone tries; failing too, the server's own reason is the one shown.
+            return instead(...a).catch(() => Promise.reject(e));
           } else if (!unreachable(e)) throw e;
           wentAway();
         }
@@ -716,8 +729,9 @@ export function offlineCapable({ url, server, phone }: Options) {
         try {
           return await watched(viaServer(), TIMEOUT_MS);
         } catch (e) {
-          // The server is there, only slow to give this stream: the phone plays this one.
-          if (e instanceof Slow) return viaPhone();
+          // The server is there, only slow to give this stream, or YouTube refused it to the server: the phone plays
+          // this one.
+          if (e instanceof Slow || upstream(e)) return viaPhone();
           if (!unreachable(e)) throw e;
           wentAway();
         }

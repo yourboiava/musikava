@@ -135,8 +135,9 @@ export const useUi = create<UiState>((set, get) => ({
   toast: (message, tone = "info", action) => {
     const id = ++toastSeq;
     set((s) => ({ toasts: [...s.toasts.slice(-2), { id, message, tone, action }] }));
-    // Toasts with an action stay longer so there is time to reach the button.
-    setTimeout(() => get().dismissToast(id), action ? 9000 : tone === "error" ? 5200 : 2800);
+    // Toasts with an action stay longer so there is time to reach the button; a long error long enough to read.
+    const errorMs = Math.min(12_000, Math.max(5200, message.length * 55));
+    setTimeout(() => get().dismissToast(id), action ? 9000 : tone === "error" ? errorMs : 2800);
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
