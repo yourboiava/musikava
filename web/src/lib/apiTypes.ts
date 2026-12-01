@@ -305,8 +305,6 @@ export interface MusikeApi {
    * doesn't take it), or removes it with null. Absent elsewhere: a server's key is in its environment.
    */
   setLastfmKey?(key: string | null): Promise<{ enabled: boolean }>;
-  /** Connected to a server: this device's own key (Settings > Genres), used only while the server is out of reach. */
-  deviceLastfm?(): Promise<{ enabled: boolean; own?: boolean }>;
   /** The genres of these artists; `pending`: still being looked up, ask again in a moment. */
   genresOfArtists(names: string[]): Promise<{ tags: Record<string, GenreTag[]>; pending: string[] }>;
   /** Last.fm's most used genres. */

@@ -25,23 +25,40 @@ const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 /** A time limit where the platform has one (not Safari before 16, an iPhone on iOS 15). */
 const timeout = () => (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(TIMEOUT_MS) : undefined);
 
-/** Requests started no closer than `gapMs`, in the order asked. */
+/**
+ * Requests started no closer than `gapMs`, in the order asked. `pause(ms)`: the next one (and those after it) not
+ * before then, when the service says it's asked too much.
+ */
 function spaced(gapMs: number) {
   let next = 0;
   let queue: Promise<void> = Promise.resolve();
-  return <T>(fn: () => Promise<T>): Promise<T> => {
+  const gate = <T>(fn: () => Promise<T>): Promise<T> => {
     const turn = queue.then(async () => {
-      const wait = next - Date.now();
-      if (wait > 0) await sleep(wait);
+      for (let wait = next - Date.now(); wait > 0; wait = next - Date.now()) await sleep(wait);
       next = Date.now() + gapMs;
     });
     queue = turn.catch(() => {});
     return turn.then(fn);
   };
+  gate.pause = (ms: number) => {
+    next = Math.max(next, Date.now() + ms);
+  };
+  return gate;
 }
 
 const musicbrainz = spaced(1100);
 const listenbrainz = spaced(250);
+
+/**
+ * 503 (MusicBrainz) or 429: asked too much from this address, by Musike or by others sharing it (a VPN's exit).
+ * The whole queue waits (what the service says, or 2, 4, 8 seconds), then this request is asked again.
+ */
+const RETRIES = 3;
+const busy = (status: number | undefined) => status === 503 || status === 429;
+function waitAfter(res: Response, attempt: number): number {
+  const said = Number(res.headers.get("retry-after"));
+  return Number.isFinite(said) && said > 0 ? Math.min(said, 30) * 1000 : 2000 * 2 ** attempt;
+}
 
 async function getJson<T>(url: URL, gate: ReturnType<typeof spaced>, source: string): Promise<T> {
   for (let attempt = 0; ; attempt++) {
@@ -51,9 +68,10 @@ async function getJson<T>(url: URL, gate: ReturnType<typeof spaced>, source: str
         signal: timeout(),
       }),
     ).catch(() => null);
-    // 503: MusicBrainz's "too fast" (shared address, another app): once more, a little later.
-    if ((res?.status === 503 || res?.status === 429) && attempt < 2) {
-      await sleep(2000 * (attempt + 1));
+    if (res && busy(res.status) && attempt < RETRIES) {
+      const wait = waitAfter(res, attempt);
+      gate.pause(wait);
+      await sleep(wait);
       continue;
     }
     if (!res?.ok) throw new HttpError(502, msg("brainzFailed", { source, detail: String(res?.status ?? "no answer") }));
@@ -168,25 +186,54 @@ function albumOf(r: MbRecording): string | null {
   return best ? String(best["release-group"]?.title ?? best.title ?? "") || null : null;
 }
 
-/** Titles and artists of recordings, by id: 40 to a search, in the order given. */
+function recordingOf(rec: MbRecording): BrainzRecording | null {
+  const id = String(rec.id ?? "");
+  const credit = rec["artist-credit"]?.[0];
+  const artist = String(credit?.name ?? credit?.artist?.name ?? "");
+  const title = String(rec.title ?? "");
+  return id && title && artist ? { id, title, artist, album: albumOf(rec) } : null;
+}
+
+/** Answers missing some of what was asked (a search failed): to use, not to keep. */
+export const incomplete = new WeakSet<object>();
+
+/**
+ * Titles and artists of recordings, by id: 40 to a search, in the order given. A search that fails leaves its 40
+ * out, not the others (the answer is `incomplete`); all failing, the error is said.
+ */
 export async function recordingsById(ids: string[]): Promise<BrainzRecording[]> {
   const found = new Map<string, BrainzRecording>();
+  let failed: unknown = null;
   for (let i = 0; i < ids.length; i += 40) {
     const chunk = ids.slice(i, i + 40);
     const url = new URL(`${MB}/recording`);
     url.searchParams.set("query", chunk.map((id) => `rid:${phrase(id)}`).join(" OR "));
     url.searchParams.set("limit", "100");
     url.searchParams.set("fmt", "json");
-    const r = await getJson<{ recordings?: MbRecording[] }>(url, musicbrainz, "MusicBrainz");
-    for (const rec of r.recordings ?? []) {
-      const id = String(rec.id ?? "");
-      const credit = rec["artist-credit"]?.[0];
-      const artist = String(credit?.name ?? credit?.artist?.name ?? "");
-      const title = String(rec.title ?? "");
-      if (id && title && artist && !found.has(id)) found.set(id, { id, title, artist, album: albumOf(rec) });
+    try {
+      const r = await getJson<{ recordings?: MbRecording[] }>(url, musicbrainz, "MusicBrainz");
+      for (const rec of r.recordings ?? []) {
+        const one = recordingOf(rec);
+        if (one && !found.has(one.id)) found.set(one.id, one);
+      }
+    } catch (e) {
+      failed = e;
     }
   }
-  return ids.flatMap((id) => (found.has(id) ? [found.get(id)!] : []));
+  if (!found.size && failed) throw failed;
+  const out = ids.flatMap((id) => (found.has(id) ? [found.get(id)!] : []));
+  if (failed) incomplete.add(out);
+  return out;
+}
+
+/** Recordings tagged with a genre on MusicBrainz itself (no popularity: how well the tag fits), with their titles. */
+export async function recordingsTaggedOnMb(tag: string, limit = 100): Promise<BrainzRecording[]> {
+  const url = new URL(`${MB}/recording`);
+  url.searchParams.set("query", `tag:${phrase(tag)}`);
+  url.searchParams.set("limit", String(Math.min(100, limit)));
+  url.searchParams.set("fmt", "json");
+  const r = await getJson<{ recordings?: MbRecording[] }>(url, musicbrainz, "MusicBrainz");
+  return (r.recordings ?? []).map(recordingOf).filter((x): x is BrainzRecording => !!x);
 }
 
 /** MusicBrainz's list of genres (a couple of thousand names, "post-punk", "trip hop", "canzone d'autore"...). */

@@ -150,13 +150,16 @@ function cacheSet(key: string, value: unknown) {
 
 /** Remembered for `ttl`; the same question asked meanwhile waits for the same answer. */
 const flying = new Map<string, Promise<unknown>>();
+/** Answers put together while a source failed: used, not kept (the next question asks again). */
+const partial = new WeakSet<object>();
+
 async function remembered<T>(key: string, ttl: number, load: () => Promise<T>): Promise<T> {
   const hit = cacheGet<T>(key, ttl);
   if (hit !== undefined) return hit;
   const going = flying.get(key) as Promise<T> | undefined;
   if (going) return going;
   const p = load().then((v) => {
-    cacheSet(key, v);
+    if (!(typeof v === "object" && v !== null && partial.has(v))) cacheSet(key, v);
     return v;
   });
   flying.set(key, p);
@@ -314,12 +317,42 @@ async function brainzArtistTags(name: string): Promise<Tag[]> {
   );
 }
 
-/** A genre's most listened recordings on ListenBrainz (MusicBrainz's tags), most listened first, with their titles. */
+/**
+ * A genre's songs: its most listened recordings on ListenBrainz (MusicBrainz's tags), most listened first, with their
+ * titles from MusicBrainz; with too few (ListenBrainz not answering, MusicBrainz busy), those MusicBrainz itself has
+ * tagged with it. Each song once.
+ */
 async function brainzTagTracks(tag: string): Promise<TagTrack[]> {
-  const rows = await brainz.recordingsTagged([await brainzName(tag)], "OR", 200);
-  rows.sort((x, y) => y.percent - x.percent);
-  const recs = await brainz.recordingsById(rows.map((r) => r.id));
-  return recs.map((r) => ({ title: r.title, artist: r.artist, ...(r.album ? { album: r.album } : {}) }));
+  const name = await brainzName(tag);
+  let songs: brainz.BrainzRecording[] = [];
+  let error: unknown = null;
+  let missing = false;
+  try {
+    const rows = await brainz.recordingsTagged([name], "OR", 200);
+    rows.sort((x, y) => y.percent - x.percent);
+    // The 120 most listened: enough for the pages and a radio's pick, 3 searches on MusicBrainz.
+    songs = await brainz.recordingsById(rows.slice(0, 120).map((r) => r.id));
+    missing = brainz.incomplete.has(songs);
+  } catch (e) {
+    error = e;
+  }
+  if (songs.length < 10) {
+    try {
+      songs = [...songs, ...(await brainz.recordingsTaggedOnMb(name, 100))];
+    } catch (e) {
+      error ??= e;
+    }
+  }
+  if (!songs.length && error) throw error;
+  const seen = new Set<string>();
+  const out: TagTrack[] = songs
+    .filter((r) => {
+      const k = `${plain(r.artist)}|${plain(r.title)}`;
+      return !seen.has(k) && !!seen.add(k);
+    })
+    .map((r) => ({ title: r.title, artist: r.artist, ...(r.album ? { album: r.album } : {}) }));
+  if (error || missing) partial.add(out);
+  return out;
 }
 
 /** Songs tagged with both genres: the middle of a radio from one to the other. */
@@ -536,15 +569,66 @@ function bySubscribers(cards: ArtistCard[]): ArtistCard[] {
     .map((x) => x.c);
 }
 
+/**
+ * The most played songs of these artists on YouTube Music, a few each: a genre's songs when its own list can't be had
+ * (MusicBrainz or ListenBrainz failing). What's found is kept as each song's match, so it isn't searched again.
+ */
+async function songsOfArtists(names: string[], find: Finder, each = 4): Promise<TagTrack[]> {
+  const lists = await mapFew(names.slice(0, 15), async (name) => {
+    const hits = byPlays((await find.song(name)).filter((h) => h.artist.split(/,|&/).some((a) => sameName(a, name))));
+    return hits.slice(0, each).map((h) => {
+      cacheSet(`yt-song:${plain(name)}|${plain(h.title)}`, h);
+      return { title: h.title, artist: name };
+    });
+  });
+  return lists.flat();
+}
+
+/**
+ * A genre's songs and artists. Its songs failing or too few, its artists' most played songs take their place; with
+ * neither, the songs' error is said (not "unknown genre").
+ */
+async function songsAndArtists(tag: string, find: Finder, limit: number): Promise<{ tracks: TagTrack[]; artists: string[]; error: unknown }> {
+  const [songs, artists] = await Promise.all([
+    tagTracks(tag, limit).then(
+      (t) => ({ t, e: null as unknown }),
+      (e: unknown) => ({ t: [] as TagTrack[], e }),
+    ),
+    tagArtists(tag, 200).catch(() => [] as string[]),
+  ]);
+  let tracks = songs.t;
+  if (tracks.length < FEWEST_TAGGED && artists.length) tracks = [...tracks, ...(await songsOfArtists(artists, find).catch(() => []))];
+  if (!tracks.length && !artists.length && songs.e) throw songs.e;
+  return { tracks, artists, error: songs.e };
+}
+
 // The genre's artists and songs, found on YouTube Music and ordered by what it counts: subscribers, plays.
-export const genreArtistsOf = (tag: string, find: Finder, n = 24) =>
+export const genreArtistsOf = (tag: string, find: Finder, n = 36) =>
   tagArtists(tag, 60).then((names) => mapFew(names.slice(0, n + 8), (name) => findArtist(name, find)).then((a) => bySubscribers(a).slice(0, n)));
 
-export const genreSongsOf = (tag: string, find: Finder, n = 30) =>
-  tagTracks(tag, 60).then((list) => mapFew(list.slice(0, n + 10), (t) => findSong(t, find)).then((s) => byPlays(s).slice(0, n)));
+export async function genreSongsOf(tag: string, find: Finder, n = 30): Promise<Track[]> {
+  const { tracks } = await songsAndArtists(tag, find, 60);
+  return byPlays(await mapFew(tracks.slice(0, n + 10), (t) => findSong(t, find))).slice(0, n);
+}
 
-export const genreAlbumsOf = (tag: string, find: Finder, n = 18) =>
-  tagAlbums(tag, 40).then((list) => mapFew(list.slice(0, n + 6), (a) => findAlbum(a, find)).then((a) => a.slice(0, n)));
+/** The genre's albums; their list failing or empty, the albums of its first artists on YouTube Music. */
+export async function genreAlbumsOf(tag: string, find: Finder, n = 18): Promise<AlbumCard[]> {
+  let failed: unknown = null;
+  const list = await tagAlbums(tag, 40).catch((e: unknown) => {
+    failed = e;
+    return [] as TagTrack[];
+  });
+  const found = await mapFew(list.slice(0, n + 6), (a) => findAlbum(a, find));
+  if (found.length >= Math.min(6, n)) return found.slice(0, n);
+  const artists = await tagArtists(tag, 60).catch(() => [] as string[]);
+  const seen = new Set(found.map((a) => a.id));
+  const more = await mapFew(artists.slice(0, 10), async (name) =>
+    (await find.albums(name)).filter((a) => !!a.artist && sameName(a.artist, name) && !seen.has(a.id)).slice(0, 2),
+  );
+  const all = [...found, ...more.flat().filter((a) => !seen.has(a.id) && !!seen.add(a.id))];
+  if (!all.length && failed) throw failed;
+  return all.slice(0, n);
+}
 
 // ---- Genres of a list of artists (the statistics) ---------------------------------------------------------------
 
@@ -624,12 +708,15 @@ export interface GenreRadio {
 export type RadioMode = "fade" | "mix";
 
 /**
- * A genre is anything Last.fm's listeners tag with: a word with no songs tagged ("akijaohgoadsg", a typo) is no genre
- * to go to. Refused, rather than a radio that quietly ignores it.
+ * A genre is anything listeners tag with: a word with no songs tagged ("akijaohgoadsg", a typo) is no genre to go to.
+ * Refused, rather than a radio that quietly ignores it. Few found because a source failed isn't that: what was found
+ * plays; nothing found, the source's error is said.
  */
 const FEWEST_TAGGED = 5;
-function known(name: string, tracks: unknown[], artists: unknown[]) {
-  if (tracks.length < FEWEST_TAGGED && artists.length < FEWEST_TAGGED) throw new HttpError(404, msg("unknownGenre", { genre: name.trim() }));
+function known(name: string, got: { tracks: unknown[]; artists: unknown[]; error: unknown }) {
+  if (got.tracks.length >= FEWEST_TAGGED || got.artists.length >= FEWEST_TAGGED) return;
+  if (got.error && got.tracks.length) return;
+  throw got.error ?? new HttpError(404, msg("unknownGenre", { genre: name.trim() }));
 }
 
 export async function genreRadio(from: string, to: string | null, find: Finder, n = 30, mode: RadioMode = "fade"): Promise<GenreRadio> {
@@ -639,14 +726,16 @@ export async function genreRadio(from: string, to: string | null, find: Finder, 
   const lastArtist = { v: "" };
   // Some songs aren't on YouTube Music: a few more are asked for than kept.
   const extra = (k: number) => Math.ceil(k * 1.4);
-  const [tracksA, artistsA] = await Promise.all([tagTracks(a, 150), tagArtists(a, 200)]);
-  known(from, tracksA, artistsA);
+  const gotA = await songsAndArtists(a, find, 150);
+  known(from, gotA);
+  const { tracks: tracksA, artists: artistsA } = gotA;
   if (!b || b === a) {
     const found = await mapFew(spread(shuffle(tracksA), extra(n), used, lastArtist), (t) => findSong(t, find));
     return { from: a, to: null, tracks: found.slice(0, n) };
   }
-  const [tracksB, artistsB] = await Promise.all([tagTracks(b, 150), tagArtists(b, 200)]);
-  known(to!, tracksB, artistsB);
+  const gotB = await songsAndArtists(b, find, 150);
+  known(to!, gotB);
+  const { tracks: tracksB, artists: artistsB } = gotB;
   const inA = new Set([...artistsA, ...tracksA.map((t) => t.artist)].map(plain));
   const inB = new Set([...artistsB, ...tracksB.map((t) => t.artist)].map(plain));
   // Songs by artists of both, and songs tagged with both (MusicBrainz and ListenBrainz).

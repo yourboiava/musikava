@@ -73,8 +73,6 @@ export const it: Messages = {
     settingsTitle: "Generi",
     settingsBody:
       "I generi delle statistiche, le pagine dei generi e le radio verso un genere vengono da MusicBrainz e ListenBrainz, gratis e senza chiave, ordinati per ascolti di YouTube Music. Una chiave API di Last.fm è facoltativa: con una risponde Last.fm, ma dal dicembre 2026 una chiave funziona solo su un account Last.fm Pro. Resta su questo dispositivo.",
-    deviceBody:
-      "I generi li dà il server. Quando non è raggiungibile questo dispositivo chiede da solo a MusicBrainz e ListenBrainz; una chiave Last.fm qui (account Pro) è facoltativa e si usa solo allora.",
     sourceLabel: "Generi da",
     keyRefused: "Chiave Last.fm impostata, ma Last.fm la rifiuta (vuole Last.fm Pro): i generi vengono da MusicBrainz.",
     getKey: "Crea una chiave API di Last.fm",
@@ -787,7 +785,7 @@ export const it: Messages = {
     needsServer: "Serve il server, che ora non è raggiungibile.",
     slow: "Il server ci sta mettendo troppo a rispondere: riprova tra poco.",
     genresNeedServer:
-      "Per i generi serve la chiave Last.fm del server, che ora non è raggiungibile. Per averli intanto, imposta una chiave su questo dispositivo in Impostazioni > Generi.",
+      "Per i generi serve il server, che ora non è raggiungibile. Tornano appena risponde.",
     status: (since) =>
       `Il server non risponde dalle ${since}. Musike riproduce e cerca da questo dispositivo, con la libreria com'era in quel momento.`,
     pending: (n) => (n === 1 ? "1 modifica in attesa del server." : `${n} modifiche in attesa del server.`),

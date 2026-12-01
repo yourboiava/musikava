@@ -209,7 +209,7 @@ const writeJson = (key: string, value: unknown) => {
   }
 };
 
-/** Genres that need Last.fm: the server's key, or this device's own (Settings > Genres) while the server is away. */
+/** Genre calls: the server answers them; out of reach, the device asks MusicBrainz and ListenBrainz itself. */
 const LASTFM_CALLS = ["popularTags", "tagArtists", "tagSongs", "tagAlbums", "genreRadio"] as const;
 
 interface Options {
@@ -523,15 +523,15 @@ export function offlineCapable({ url, server, phone }: Options) {
   // before the phone's own feed stands in (which has only what the phone itself gets from YouTube).
   api.home = either(bind("home"), local.home.bind(local), HOME_TIMEOUT_MS) as MusikeApi["home"];
 
-  // Genres: with the server's Last.fm key while it answers, however long a genre radio takes it. Out of reach: this
-  // device's own key, if one is set (Settings > Genres); without one, it says the server is needed (not "no key").
-  const deviceLastfm = async () => (await local.lastfm().catch(() => ({ enabled: false }))).enabled;
+  // Genres: the server's while it answers, however long a genre radio takes it. Out of reach: the device asks
+  // MusicBrainz and ListenBrainz itself (genresEnabled); an older engine without them says the server is needed.
+  const deviceGenres = async () => (await local.lastfm().catch(() => ({ enabled: false }))).enabled;
   for (const k of LASTFM_CALLS) {
     const viaPhone = (local[k] as (...a: unknown[]) => Promise<unknown>).bind(local);
     (api as unknown as Record<string, unknown>)[k] = either(
       bind(k),
       async (...a: unknown[]) => {
-        if (!(await deviceLastfm())) throw new ApiError(0, t().genresNeedServer);
+        if (!(await deviceGenres())) throw new ApiError(0, t().genresNeedServer);
         return viaPhone(...a);
       },
       TIMEOUT_MS,
@@ -561,7 +561,7 @@ export function offlineCapable({ url, server, phone }: Options) {
         if (kept[name]) tags[name] = kept[name];
         else missing.push(name);
       }
-      if (!missing.length || !(await deviceLastfm())) return { tags, pending: [] };
+      if (!missing.length || !(await deviceGenres())) return { tags, pending: [] };
       const r = await local.genresOfArtists(missing);
       return { tags: { ...tags, ...r.tags }, pending: r.pending };
     },
@@ -580,9 +580,6 @@ export function offlineCapable({ url, server, phone }: Options) {
       return { enabled: here.enabled || readJson<boolean>(LASTFM_KEY, false), own: here.own };
     },
   );
-  // This device's own key, for when the server is out of reach (Settings > Genres).
-  api.setLastfmKey = local.setLastfmKey?.bind(local);
-  api.deviceLastfm = () => local.lastfm();
 
   // The account's settings, picture and mix of the week: kept as the server gives them, for the phone's engine to
   // use while the server is out of reach (COPY_KEYS), instead of the phone's own.

@@ -1,5 +1,5 @@
 import { ArrowSquareOutIcon, TagIcon } from "@phosphor-icons/react";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useT } from "../i18n";
 import { api } from "../lib/api";
 import { lastfmChanged, useLastfmStatus } from "../lib/genres";
@@ -11,8 +11,8 @@ const CREATE_KEY = "https://www.last.fm/api/account/create";
  * Settings > Genres, where the app is its own server (the desktop app on this computer, the phone on its own): where
  * the genres come from (MusicBrainz and ListenBrainz, free, no key), and a Last.fm API key, optional: with one that
  * works (a Last.fm Pro account since December 2026) Last.fm answers instead. Checked with Last.fm before it's kept,
- * kept on this device only, never shown again. Connected to a server, the key here is this device's, used only
- * while the server can't be reached (api.deviceLastfm).
+ * kept on this device only, never shown again. Not shown connected to a server: the server answers the genres (with
+ * MUSIKE_LASTFM_KEY if it has one), and while it can't be reached the device asks MusicBrainz and ListenBrainz.
  */
 export function LastfmSection() {
   const t = useT();
@@ -20,14 +20,9 @@ export function LastfmSection() {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Connected to a server: this device's own key, not the server's.
-  const [device, setDevice] = useState<{ enabled: boolean; own?: boolean; lastfm?: boolean } | null>(null);
-  const askDevice = useCallback(() => void api.deviceLastfm?.().then(setDevice, () => {}), []);
-  useEffect(askDevice, [askDevice]);
   if (!api.setLastfmKey) return null;
-  const forServer = !!api.deviceLastfm;
-  const own = forServer ? !!device?.own : status.own;
-  const fromLastfm = forServer ? !!device?.lastfm : status.lastfm;
+  const own = status.own;
+  const fromLastfm = status.lastfm;
 
   const save = async (value: string | null) => {
     setBusy(true);
@@ -36,7 +31,6 @@ export function LastfmSection() {
       await api.setLastfmKey!(value);
       setKey("");
       lastfmChanged();
-      askDevice();
       toast(value ? t.genres.keySaved : t.genres.keyRemoved);
     } catch (e) {
       setError((e as Error).message);
@@ -57,7 +51,7 @@ export function LastfmSection() {
             {fromLastfm ? "Last.fm" : "MusicBrainz, ListenBrainz"}
           </span>
         </div>
-        <p className="text-sm text-fg-2">{forServer ? t.genres.deviceBody : t.genres.settingsBody}</p>
+        <p className="text-sm text-fg-2">{t.genres.settingsBody}</p>
         <a
           href={CREATE_KEY}
           target="_blank"

@@ -78,8 +78,6 @@ export const en = {
     settingsTitle: "Genres",
     settingsBody:
       "The genres of your statistics, the genre pages and the radios towards a genre come from MusicBrainz and ListenBrainz, free and without a key, ordered by YouTube Music's plays. A Last.fm API key is optional: with one, Last.fm answers instead, but since December 2026 a key works only on a Last.fm Pro account. It stays on this device.",
-    deviceBody:
-      "The server answers the genres. While it can't be reached this device asks MusicBrainz and ListenBrainz itself; a Last.fm key here (a Pro account) is optional and used only then.",
     sourceLabel: "Genres from",
     keyRefused: "Last.fm key set, but Last.fm refuses it (it wants Last.fm Pro): genres come from MusicBrainz.",
     getKey: "Get a Last.fm API key",
@@ -796,7 +794,7 @@ export const en = {
     needsServer: "This needs the server, which can't be reached right now.",
     slow: "The server is taking too long to answer: try again in a moment.",
     genresNeedServer:
-      "Genres need the server's Last.fm key, and the server can't be reached right now. To have them meanwhile, set a key on this device in Settings > Genres.",
+      "Genres need the server, and it can't be reached right now. They come back as soon as it answers.",
     status: (since: string) => `The server hasn't answered since ${since}. Musike plays and searches from this device, with your library as it was then.`,
     pending: (n: number) => (n === 1 ? "1 change waiting for the server." : `${n} changes waiting for the server.`),
     retry: "Try now",

@@ -236,7 +236,21 @@ function GenreView({ ytId, tag, lang }: { ytId?: string; tag?: string; lang: Lan
         <>
           {tracks.length > 0 && <SelectableTrackList key={`${id}:${tagKey}`} tracks={tracks} />}
           {loadingTracks && <TrackListSkeleton />}
-          {!loadingTracks && !tracks.length && <EmptyState icon={<MusicNotesIcon size={28} />} title={t.genre.noSongs} body={t.genre.noSongsBody} />}
+          {!loadingTracks && !tracks.length && (
+            // The genre's songs failed (MusicBrainz busy...): its reason, not "no songs".
+            <EmptyState
+              icon={songs.status === "error" ? <WarningCircleIcon size={28} /> : <MusicNotesIcon size={28} />}
+              title={t.genre.noSongs}
+              body={songs.status === "error" ? songs.message : t.genre.noSongsBody}
+              action={
+                songs.status === "error" ? (
+                  <button type="button" onClick={songs.retry} className="mt-2 h-11 rounded-full bg-surface-3 px-6 text-sm font-medium hover:bg-surface-4">
+                    {t.common.retry}
+                  </button>
+                ) : undefined
+              }
+            />
+          )}
         </>
       )}
 
@@ -245,6 +259,18 @@ function GenreView({ ytId, tag, lang }: { ytId?: string; tag?: string; lang: Lan
           {albumList.length > 0 && <AlbumGrid albums={albumList} dense />}
           {albums.status === "loading" && <ArtistGridSkeleton />}
           {albums.status === "ok" && !albumList.length && <EmptyState icon={<MusicNotesIcon size={28} />} title={t.genres.nothing} body="" />}
+          {albums.status === "error" && (
+            <EmptyState
+              icon={<WarningCircleIcon size={28} />}
+              title={t.genres.nothing}
+              body={albums.message}
+              action={
+                <button type="button" onClick={albums.retry} className="mt-2 h-11 rounded-full bg-surface-3 px-6 text-sm font-medium hover:bg-surface-4">
+                  {t.common.retry}
+                </button>
+              }
+            />
+          )}
         </>
       )}
     </div>
