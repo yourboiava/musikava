@@ -7,6 +7,7 @@ import type { Track } from "../lib/types";
 import {
   collectionKey,
   estimateBytes,
+  isPersonal,
   toMb,
   usedBytes,
   useDownloads,
@@ -132,6 +133,35 @@ export function DownloadButton({ tracks, collection, album }: { tracks: Track[];
         <span className="absolute -right-0.5 -bottom-0.5 rounded-full bg-surface-3 px-1 font-mono text-[10px] leading-4 text-fg-2 tabular-nums">
           {done}
         </span>
+      )}
+    </IconButton>
+  );
+}
+
+/**
+ * The track playing's download button (the desktop player bar): downloads it; once downloaded, a tick that removes the
+ * download. Nothing for your own files, which are on this device already.
+ */
+export function TrackDownloadButton({ track, className }: { track: Track | null; className?: string }) {
+  const t = useT();
+  const supported = useDownloads((s) => s.supported);
+  const downloaded = useDownloads((s) => !!track && !!s.entries[track.id] && !s.missing.has(track.id));
+  const busy = useDownloads((s) => !!track && (s.active?.id === track.id || s.queue.some((j) => j.track.id === track.id)));
+  if (!supported || !track || isPersonal(track.id)) return null;
+  return (
+    <IconButton
+      label={downloaded ? t.downloads.remove : t.downloads.download}
+      size="sm"
+      active={downloaded}
+      className={className}
+      onClick={() =>
+        downloaded ? void useDownloads.getState().remove([track.id]) : busy ? undefined : void useDownloads.getState().download([track])
+      }
+    >
+      {downloaded ? (
+        <CheckCircleIcon size={19} weight="fill" />
+      ) : (
+        <DownloadSimpleIcon size={19} className={cn(busy && "animate-pulse")} />
       )}
     </IconButton>
   );

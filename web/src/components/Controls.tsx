@@ -217,7 +217,15 @@ export function VolumePopover({ className }: { className?: string }) {
   );
 }
 
-export function FavoriteButton({ track, size = "md" }: { track: Track | null; size?: "sm" | "md" | "lg" }) {
+export function FavoriteButton({
+  track,
+  size = "md",
+  className,
+}: {
+  track: Track | null;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+}) {
   const isFavorite = useLibrary((s) => !!track && s.favorites.some((t) => t.id === track.id));
   const toggle = useLibrary((s) => s.toggleFavorite);
   const t = useT();
@@ -228,6 +236,7 @@ export function FavoriteButton({ track, size = "md" }: { track: Track | null; si
       size={size}
       disabled={!track}
       onClick={() => track && void toggle(track)}
+      className={className}
     >
       <HeartIcon size={size === "lg" ? 24 : 19} weight={isFavorite ? "fill" : "regular"} />
     </IconButton>

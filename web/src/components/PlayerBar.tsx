@@ -1,4 +1,4 @@
-import { KeyboardIcon, QueueIcon, SidebarSimpleIcon } from "@phosphor-icons/react";
+import { DotsThreeIcon, KeyboardIcon, QueueIcon, SidebarSimpleIcon } from "@phosphor-icons/react";
 import { cn } from "../lib/format";
 import { useT } from "../i18n";
 import { selectShown, selectShownStatus, usePlayer, useStatusText } from "../player/player";
@@ -8,6 +8,7 @@ import { DevicesButton, ElsewhereNote } from "./Devices";
 import { Marquee } from "./Marquee";
 import { Artwork } from "./Artwork";
 import { FavoriteButton, ModeSwitch, Scrubber, SleepButton, Transport, Volume, VolumePopover } from "./Controls";
+import { TrackDownloadButton } from "./Downloads";
 import { IconButton } from "./IconButton";
 import { LyricsButton, useLyricsNavigation } from "./Lyrics";
 
@@ -24,11 +25,14 @@ export function PlayerBar() {
   const panelTab = useLyricsNavigation().atLyrics && storeTab === "lyrics" ? "playing" : storeTab;
   const togglePanel = useUi((s) => s.togglePanel);
   const setShortcutsOpen = useUi((s) => s.setShortcutsOpen);
+  const openMenu = useUi((s) => s.openMenu);
 
   return (
     <div className="island shrink-0">
       <div className="island-core grid h-[84px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-3 lg:px-4">
-        <div className="flex min-w-0 items-center gap-3">
+        {/* A container: in a narrow window the title keeps its room, the buttons by the track give way (all of them are
+            in its menu too). */}
+        <div className="@container flex min-w-0 items-center gap-3">
           {track ? (
             <>
               <button
@@ -51,7 +55,19 @@ export function PlayerBar() {
                   )}
                 </div>
               </div>
-              <FavoriteButton track={track} size="sm" />
+              <FavoriteButton track={track} size="sm" className="@max-[228px]:hidden" />
+              <TrackDownloadButton track={track} className="@max-[300px]:hidden" />
+              {/* The track's menu (playlist, radio, share, download...), opening above the bar. */}
+              <IconButton
+                label={t.trackList.moreFor(track.title)}
+                size="sm"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  openMenu({ track, x: r.left, y: r.top - 8 });
+                }}
+              >
+                <DotsThreeIcon size={20} weight="bold" />
+              </IconButton>
             </>
           ) : (
             <p className="truncate pl-1 text-sm text-fg-3">{t.player.nothingPlaying}</p>
