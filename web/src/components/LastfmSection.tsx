@@ -1,5 +1,5 @@
 import { ArrowSquareOutIcon, TagIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useT } from "../i18n";
 import { api } from "../lib/api";
 import { lastfmChanged, useLastfmStatus } from "../lib/genres";
@@ -10,7 +10,8 @@ const CREATE_KEY = "https://www.last.fm/api/account/create";
 /**
  * Settings > Genres, where the app is its own server (the desktop app on this computer, the phone on its own): the
  * Last.fm API key for the genres (statistics, genre pages, radio towards a genre). Checked with Last.fm before it's
- * kept, kept on this device only, never shown again. A server has its own key (MUSIKE_LASTFM_KEY): nothing here then.
+ * kept, kept on this device only, never shown again. A server has its own key (MUSIKE_LASTFM_KEY): connected to one,
+ * the apps keep a key here only for while the server can't be reached (api.deviceLastfm).
  */
 export function LastfmSection() {
   const t = useT();
@@ -18,9 +19,14 @@ export function LastfmSection() {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Connected to a server: this device's own key, not the server's.
+  const [device, setDevice] = useState<{ enabled: boolean; own?: boolean } | null>(null);
+  const askDevice = useCallback(() => void api.deviceLastfm?.().then(setDevice, () => {}), []);
+  useEffect(askDevice, [askDevice]);
   if (!api.setLastfmKey) return null;
-  const on = status.enabled;
-  const own = status.own;
+  const forServer = !!api.deviceLastfm;
+  const on = forServer ? !!device?.enabled : status.enabled;
+  const own = forServer ? !!device?.own : status.own;
 
   const save = async (value: string | null) => {
     setBusy(true);
@@ -29,6 +35,7 @@ export function LastfmSection() {
       await api.setLastfmKey!(value);
       setKey("");
       lastfmChanged();
+      askDevice();
       toast(value ? t.genres.keySaved : t.genres.keyRemoved);
     } catch (e) {
       setError((e as Error).message);
@@ -55,7 +62,7 @@ export function LastfmSection() {
             {on ? t.genres.statusOn : t.genres.statusOff}
           </span>
         </div>
-        <p className="text-sm text-fg-2">{t.genres.settingsBody}</p>
+        <p className="text-sm text-fg-2">{forServer ? t.genres.deviceBody : t.genres.settingsBody}</p>
         <a
           href={CREATE_KEY}
           target="_blank"

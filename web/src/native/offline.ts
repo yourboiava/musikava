@@ -1,3 +1,4 @@
+import { weekOf } from "../../../server/src/browse";
 import type { LibraryStore } from "../../../server/src/library";
 import * as library from "../../../server/src/library";
 import { getT } from "../i18n";
@@ -21,11 +22,21 @@ import { fileStorage } from "./storage";
 const QUICK_TRIES = 5;
 const QUICK_MS = 2000;
 const RETRY_MS = 20_000;
-/** A server that doesn't answer within this long counts as out of reach (a page from YouTube can take a while). */
+/**
+ * A server that answers its health check but not the request within this long: that one answer comes from the
+ * phone (a page from YouTube can take a while), and the app stays on the server.
+ */
 const TIMEOUT_MS = 20_000;
 const HOME_TIMEOUT_MS = 60_000;
+/**
+ * What only the server does as it should (genres with its Last.fm key, a genre radio's dozens of YouTube searches,
+ * the account's mix of the week, a change): waited for this long at most, while the server answers its health check.
+ */
+const LONGEST_MS = 3 * 60_000;
 /** A request taking longer than this: the server's health is checked, so a network that hangs doesn't hold the app. */
 const SLOW_MS = 4000;
+/** ...and again this often while the answer is still coming. */
+const CHECK_MS = 10_000;
 const HEALTH_TIMEOUT_MS = 3000;
 /** For the first question at start (the sign-in state): the app waits for it. */
 const START_TIMEOUT_MS = 5000;
@@ -36,6 +47,31 @@ const MAX_QUEUED = 2000;
 const AUTH_KEY = "musike:offline-auth";
 const QUEUE_KEY = "musike:offline-queue";
 const OWNER_KEY = "musike:offline-owner";
+/** The artists' genres the server gave (Last.fm, with its key): the statistics have them while it's out of reach. */
+const TAGS_KEY = "musike:offline-tags";
+const MAX_TAGGED = 2000;
+/** Whether the server has a Last.fm key, as it said last time. */
+const LASTFM_KEY = "musike:offline-lastfm";
+
+/** Where the phone's engine keeps a library's settings, picture and mix of the week (native/api.ts phoneApi). */
+export interface EngineKeys {
+  settings: string;
+  image: string;
+  mix: string;
+  /** Whose mix it is, for the mix's own cache: the phone's own and a server account's are different mixes. */
+  who: string;
+}
+
+/**
+ * The account's settings, picture and mix of the week as the server last gave them: the phone's engine uses these
+ * while the server is out of reach, not the phone's own (kept as they are, for when it's on its own again).
+ */
+export const COPY_KEYS: EngineKeys = {
+  settings: "musike:offline-account-settings",
+  image: "musike:offline-profile-image",
+  mix: "musike:offline-weekly-mix",
+  who: "copy",
+};
 
 /** A change made without the server, to send when it's back. `tries`: times the server failed on it (5xx). */
 type Change = { method: Writes; args: unknown[]; localId?: string; tries?: number };
@@ -99,6 +135,10 @@ const CATALOG = [
   "searchPlaylists",
   "ytPlaylist",
   "videoFor",
+  "lyrics",
+  "prepare",
+  "loudness",
+  "prefetchAudio",
   "system",
   "topPlays",
   "discover",
@@ -133,6 +173,11 @@ export function unreachable(e: unknown): boolean {
 /** The server's own trouble, worth trying again later rather than dropping the change: an error, too many requests. */
 const passing = (e: unknown) => e instanceof ApiError && (e.status >= 500 || e.status === 429 || e.status === 408);
 
+/** The server is there (it answers its health check), only slower than the request waits for. */
+class Slow extends Error {}
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
 function within<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new ApiError(0, "timeout")), ms))]);
 }
@@ -146,10 +191,22 @@ const readJson = <T>(key: string, fallback: T): T => {
   }
 };
 
+const writeJson = (key: string, value: unknown) => {
+  try {
+    if (value === null || value === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* full: the server's answer just isn't kept for later */
+  }
+};
+
+/** Genres that need Last.fm: the server's key, or this device's own (Settings > Genres) while the server is away. */
+const LASTFM_CALLS = ["popularTags", "tagArtists", "tagSongs", "tagAlbums", "genreRadio"] as const;
+
 interface Options {
   url: string;
   server: MusikeApi;
-  /** The phone's own engine, over a library: the copy of the account's. */
+  /** The phone's own engine, over a library: the copy of the account's (with the account's settings: COPY_KEYS). */
   phone: (lib: LibraryStore) => MusikeApi;
 }
 
@@ -259,12 +316,18 @@ export function offlineCapable({ url, server, phone }: Options) {
   };
 
   /** Another account (or none) on this phone than the copy's: the copy and its queue aren't theirs. */
+  /** Another account, or signed out: the last one's settings, picture and mix go (the artists' genres stay). */
+  function forgetAccount() {
+    for (const key of [COPY_KEYS.settings, COPY_KEYS.image, COPY_KEYS.mix]) localStorage.removeItem(key);
+  }
+
   function owner(status: AuthStatus) {
     const who = status.enabled ? String(status.user?.id ?? "") : "open";
     if (!who) return;
     if (localStorage.getItem(OWNER_KEY) !== who) {
       localStorage.setItem(OWNER_KEY, who);
       localStorage.removeItem(QUEUE_KEY);
+      forgetAccount();
       void copyStorage.remove().then(() => (copy = library.jsonLibrary(copyStorage)));
       lastSnapshot = 0;
     }
@@ -290,15 +353,24 @@ export function offlineCapable({ url, server, phone }: Options) {
    * A request that takes long: if the server doesn't answer its health check either, it counts as out of reach
    * now, instead of after the whole timeout (a network that hangs rather than fails, like a VPN going down).
    */
-  async function watched<T>(p: Promise<T>): Promise<T> {
+  async function watched<T>(p: Promise<T>, patience: number): Promise<T> {
     let done = false;
-    p.then(
-      () => (done = true),
-      () => (done = true),
+    const settled = p.then(
+      () => void (done = true),
+      () => void (done = true),
     );
-    await Promise.race([p.then(() => {}, () => {}), new Promise((r) => setTimeout(r, SLOW_MS))]);
-    if (!done && !(await healthy())) throw new ApiError(0, "unreachable");
-    return p;
+    const start = Date.now();
+    let wait = SLOW_MS;
+    for (;;) {
+      await Promise.race([settled, sleep(wait)]);
+      if (done) return p;
+      if (!(await healthy())) throw new ApiError(0, "unreachable");
+      if (done) return p;
+      // The server is there: only a request that takes longer than this one waits for counts as slow.
+      const left = patience - (Date.now() - start);
+      if (left <= 0) throw new Slow();
+      wait = Math.min(CHECK_MS, left);
+    }
   }
 
   /** The server is gone: the app goes on from the phone at once, and says so if the quick tries don't bring it back. */
@@ -400,14 +472,27 @@ export function offlineCapable({ url, server, phone }: Options) {
 
   // ---- The API ---------------------------------------------------------------------------------------------------
 
-  /** Ask the server; out of reach, ask the phone instead (and note that the server is gone). */
-  function either<A extends unknown[], R>(ask: (...a: A) => Promise<R>, instead: (...a: A) => Promise<R>, ms = TIMEOUT_MS) {
+  /**
+   * Ask the server; out of reach, ask the phone instead (and note that the server is gone). A server that is there
+   * but slow (it answers its health check) is not gone: after `ms`, with `whenSlow` "phone" that one answer comes
+   * from the phone; "wait" waits for the server (what the phone can't do the same way), up to LONGEST_MS; "gone"
+   * counts it as out of reach (the sign-in state at start, which the app waits for).
+   */
+  function either<A extends unknown[], R>(
+    ask: (...a: A) => Promise<R>,
+    instead: (...a: A) => Promise<R>,
+    ms = TIMEOUT_MS,
+    whenSlow: "phone" | "wait" | "gone" = "phone",
+  ) {
     return async (...a: A): Promise<R> => {
       if (online) {
         try {
-          return await within(watched(ask(...a)), ms);
+          return await watched(ask(...a), whenSlow === "wait" ? LONGEST_MS : ms);
         } catch (e) {
-          if (!unreachable(e)) throw e;
+          if (e instanceof Slow) {
+            if (whenSlow === "phone") return instead(...a);
+            if (whenSlow === "wait") throw new ApiError(408, t().slow, undefined, true);
+          } else if (!unreachable(e)) throw e;
           wentAway();
         }
       }
@@ -425,6 +510,96 @@ export function offlineCapable({ url, server, phone }: Options) {
   // before the phone's own feed stands in (which has only what the phone itself gets from YouTube).
   api.home = either(bind("home"), local.home.bind(local), HOME_TIMEOUT_MS) as MusikeApi["home"];
 
+  // Genres: with the server's Last.fm key while it answers, however long a genre radio takes it. Out of reach: this
+  // device's own key, if one is set (Settings > Genres); without one, it says the server is needed (not "no key").
+  const deviceLastfm = async () => (await local.lastfm().catch(() => ({ enabled: false }))).enabled;
+  for (const k of LASTFM_CALLS) {
+    const viaPhone = (local[k] as (...a: unknown[]) => Promise<unknown>).bind(local);
+    (api as unknown as Record<string, unknown>)[k] = either(
+      bind(k),
+      async (...a: unknown[]) => {
+        if (!(await deviceLastfm())) throw new ApiError(0, t().genresNeedServer);
+        return viaPhone(...a);
+      },
+      TIMEOUT_MS,
+      "wait",
+    );
+  }
+  // The artists' genres the server gave are kept: the statistics show them while it's out of reach, with or
+  // without a key here (then only the artists it already gave).
+  api.genresOfArtists = either(
+    async (names: string[]) => {
+      const r = await server.genresOfArtists(names);
+      const kept = readJson<Record<string, unknown>>(TAGS_KEY, {});
+      for (const [name, tags] of Object.entries(r.tags)) {
+        delete kept[name];
+        kept[name] = tags;
+      }
+      const order = Object.keys(kept);
+      for (const old of order.slice(0, Math.max(0, order.length - MAX_TAGGED))) delete kept[old];
+      writeJson(TAGS_KEY, kept);
+      return r;
+    },
+    async (names: string[]) => {
+      const kept = readJson<Awaited<ReturnType<MusikeApi["genresOfArtists"]>>["tags"]>(TAGS_KEY, {});
+      const tags: typeof kept = {};
+      const missing: string[] = [];
+      for (const name of names) {
+        if (kept[name]) tags[name] = kept[name];
+        else missing.push(name);
+      }
+      if (!missing.length || !(await deviceLastfm())) return { tags, pending: [] };
+      const r = await local.genresOfArtists(missing);
+      return { tags: { ...tags, ...r.tags }, pending: r.pending };
+    },
+    TIMEOUT_MS,
+    "wait",
+  );
+  // Genres are on with the server's key; out of reach, if it had one (what it gave is kept) or this device has one.
+  api.lastfm = either(
+    async () => {
+      const s = await server.lastfm();
+      writeJson(LASTFM_KEY, s.enabled);
+      return s;
+    },
+    async () => {
+      const here = await local.lastfm();
+      return { enabled: here.enabled || readJson<boolean>(LASTFM_KEY, false), own: here.own };
+    },
+  );
+  // This device's own key, for when the server is out of reach (Settings > Genres).
+  api.setLastfmKey = local.setLastfmKey?.bind(local);
+  api.deviceLastfm = () => local.lastfm();
+
+  // The account's settings, picture and mix of the week: kept as the server gives them, for the phone's engine to
+  // use while the server is out of reach (COPY_KEYS), instead of the phone's own.
+  api.profileSettings = either(
+    async (signal?: AbortSignal) => {
+      const v = await server.profileSettings(signal);
+      writeJson(COPY_KEYS.settings, v);
+      return v;
+    },
+    local.profileSettings.bind(local),
+  );
+  api.profileImage = either(
+    async (signal?: AbortSignal) => {
+      const image = await server.profileImage(signal);
+      writeJson(COPY_KEYS.image, image);
+      return image;
+    },
+    local.profileImage.bind(local),
+  );
+  api.weeklyMix = either(
+    async (signal?: AbortSignal) => {
+      const mix = await server.weeklyMix(signal);
+      if (mix?.kind === "tracks" && mix.items.length) writeJson(COPY_KEYS.mix, { week: weekOf(), tracks: mix.items });
+      return mix;
+    },
+    local.weeklyMix.bind(local),
+    TIMEOUT_MS,
+    "wait",
+  );
+
   // Reads: the server's, which also refresh the copy now and then; offline, the copy's.
   api.library = either(
     async () => {
@@ -439,7 +614,14 @@ export function offlineCapable({ url, server, phone }: Options) {
 
   // Changes: to the server; offline, to the copy, and queued.
   for (const k of WRITES) {
-    const viaServer = bind(k);
+    const viaServer =
+      k === "setProfileSettings"
+        ? async (...a: unknown[]) => {
+            const v = await bind(k)(...a);
+            writeJson(COPY_KEYS.settings, v);
+            return v;
+          }
+        : bind(k);
     const viaCopy = (local[k] as (...a: unknown[]) => Promise<unknown>).bind(local);
     const offline = async (...asked: unknown[]) => {
       // A play keeps the time it was made: the server logs it then, not when it's sent.
@@ -448,7 +630,8 @@ export function offlineCapable({ url, server, phone }: Options) {
       enqueue({ method: k, args, localId: MAKES_PLAYLIST.has(k) ? (result as { id: string }).id : undefined });
       return result;
     };
-    const send = either(viaServer, offline);
+    // A change the server is slow with is waited for, not queued as well: it would be made twice.
+    const send = either(viaServer, offline, TIMEOUT_MS, "wait");
     (api as unknown as Record<string, unknown>)[k] =
       k === "pushHistory"
         ? // A play is never lost: whatever goes wrong on the server's side (the session ran out, an error), it's kept
@@ -482,6 +665,7 @@ export function offlineCapable({ url, server, phone }: Options) {
     },
     async () => readJson<AuthStatus>(AUTH_KEY, { enabled: false, setup: false, user: null }),
     START_TIMEOUT_MS,
+    "gone",
   );
 
   // Signing out: what was kept for this account goes.
@@ -490,6 +674,7 @@ export function offlineCapable({ url, server, phone }: Options) {
     localStorage.removeItem(AUTH_KEY);
     localStorage.removeItem(QUEUE_KEY);
     localStorage.removeItem(OWNER_KEY);
+    forgetAccount();
     await copyStorage.remove();
   };
 
@@ -499,7 +684,10 @@ export function offlineCapable({ url, server, phone }: Options) {
     const ask = bind(k);
     (api as unknown as Record<string, unknown>)[k] = async (...a: unknown[]) => {
       if (!online && !(await retry())) throw new ApiError(0, t().needsServer);
-      return ask(...a);
+      const result = await ask(...a);
+      // The account's picture, for when the server is out of reach.
+      if (k === "setProfileImage") writeJson(COPY_KEYS.image, result);
+      return result;
     };
   }
 
@@ -526,8 +714,10 @@ export function offlineCapable({ url, server, phone }: Options) {
       if (online && again && !(await healthy())) wentAway();
       if (online) {
         try {
-          return await within(watched(viaServer()), TIMEOUT_MS);
+          return await watched(viaServer(), TIMEOUT_MS);
         } catch (e) {
+          // The server is there, only slow to give this stream: the phone plays this one.
+          if (e instanceof Slow) return viaPhone();
           if (!unreachable(e)) throw e;
           wentAway();
         }

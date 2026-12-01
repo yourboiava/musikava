@@ -15,10 +15,17 @@ function region(): string {
 // a stand-in transport (a local proxy that does the same job).
 const devTransport = (globalThis as { __musikeTransport?: Transport }).__musikeTransport;
 
+/**
+ * The phone's HTTP stack (Capacitor's), or in the Windows app's client its main process (desktop-client/core.ts): a
+ * page's own fetch can't reach YouTube, Last.fm or LRCLIB (cross-origin), and the client's engine needs them while
+ * the server is out of reach.
+ */
+const native = Capacitor.isNativePlatform() || Capacitor.getPlatform() === "electron";
+
 export const config = {
   lang: "en",
   location: region(),
-  fetch: Capacitor.isNativePlatform() ? nativeFetch : devTransport ? makeFetch(devTransport) : undefined,
+  fetch: native ? nativeFetch : devTransport ? makeFetch(devTransport) : undefined,
   // Development only: a stand-in for Last.fm's API, for a test harness.
   lastfmUrl: (globalThis as { __musikeLastfmUrl?: string }).__musikeLastfmUrl ?? null,
 };

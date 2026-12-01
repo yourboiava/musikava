@@ -65,7 +65,7 @@ Musike started from the idea behind the old Discord music bots: a server that fe
 **One library, every device**
 - A Musike server with [accounts](#accounts) is the library: the browser, the Android app and the Windows app connect to it (**Settings > Server**) and show the same favorites, playlists, history and play counts
 - **Live** (over [HTTPS](#http-or-https)): a change on one device (a favorite, a playlist, a track played) shows up on the others within seconds, without reloading
-- **Offline with a server:** when the server can't be reached, the Android, iPhone and Windows apps keep playing and searching from their own copy of your library, queue your changes and send them when the server is back. They try 5 times in the first seconds, then every 20 seconds; **Try now** in Settings says what happened
+- **Offline with a server:** when the server can't be reached, the Android, iPhone and Windows apps keep playing and searching from their own copy of your library, queue your changes and send them when the server is back. They try 5 times in the first seconds, then every 20 seconds; **Try now** in Settings says what happened. Lyrics, even volume, YouTube links and the account's settings (colour, language, name, picture) and mix of the week keep working as they were; genres too ([with a key on the device](#the-lastfm-key) for new ones). A server that is only slow (a genre radio takes it dozens of YouTube searches) isn't taken for gone: the app waits for it, checking it still answers
 - **The Windows app's own client:** connected to a server, the Windows app shows its own client (the phone's, with the copy and the queue), not the server's page; it signs in with your account like the phones. `"serverPage": true` in its settings.json brings the server's page back
 - **Devices** (over [HTTPS](#http-or-https)): every device open with your account appears in the Devices button. One plays at a time and the others are its remote: play, pause, seek, skip, volume, the queue, or move playback to this device
 
@@ -580,7 +580,7 @@ Only tags that read as genres are used: listeners' own lists ("seen live", "favo
 Free, at [last.fm/api/account/create](https://www.last.fm/api/account/create) (a name and a description; no callback needed). Where it goes depends on who answers the app:
 
 - **The desktop app (this computer's library) and the phone on its own:** **Settings > Genres**, paste it, **Save**. Last.fm checks it first (a wrong one is refused there). It stays on that device and isn't shown again: on Windows and macOS the desktop app keeps it encrypted by the system (DPAPI, Keychain) in its `settings.json`; on the phone, in the app's own storage. **Remove** turns genres off. On the phone the artists' genres are kept between launches, so the statistics come back quickly.
-- **A Musike server** (and the apps connected to it): `MUSIKE_LASTFM_KEY` on the server; Settings has nothing to set then.
+- **A Musike server** (and the apps connected to it): `MUSIKE_LASTFM_KEY` on the server. The apps use the server's key and never see it. While the server can't be reached, the statistics keep the genres it already gave; for genre pages and radios meanwhile, an app can have a key of its own in **Settings > Genres**, used only then (on the Windows app it's kept in the app's own storage, not encrypted by the system).
 
 On a server, keep it in the compose's `.env`, not in the compose itself:
 

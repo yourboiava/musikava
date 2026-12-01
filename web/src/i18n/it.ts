@@ -73,6 +73,8 @@ export const it: Messages = {
     settingsTitle: "Generi",
     settingsBody:
       "I generi nelle statistiche, le pagine dei generi e la radio verso un genere vengono da Last.fm. Serve una chiave API gratuita: creala con un account Last.fm e incollala qui. Resta su questo dispositivo.",
+    deviceBody:
+      "Il server ha la sua chiave. Una chiave qui resta su questo dispositivo e si usa solo quando il server non è raggiungibile: pagine dei generi, radio verso un genere e generi dei nuovi artisti nelle statistiche continuano a funzionare.",
     getKey: "Crea una chiave API di Last.fm",
     statusOn: "Attivi",
     statusOff: "Spenti",
@@ -781,6 +783,9 @@ export const it: Messages = {
     back: "Di nuovo sul server.",
     backSent: (n) => (n === 1 ? "Di nuovo sul server: 1 modifica inviata." : `Di nuovo sul server: ${n} modifiche inviate.`),
     needsServer: "Serve il server, che ora non è raggiungibile.",
+    slow: "Il server ci sta mettendo troppo a rispondere: riprova tra poco.",
+    genresNeedServer:
+      "Per i generi serve la chiave Last.fm del server, che ora non è raggiungibile. Per averli intanto, imposta una chiave su questo dispositivo in Impostazioni > Generi.",
     status: (since) =>
       `Il server non risponde dalle ${since}. Musike riproduce e cerca da questo dispositivo, con la libreria com'era in quel momento.`,
     pending: (n) => (n === 1 ? "1 modifica in attesa del server." : `${n} modifiche in attesa del server.`),

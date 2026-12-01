@@ -78,6 +78,8 @@ export const en = {
     settingsTitle: "Genres",
     settingsBody:
       "The genres in your statistics, the genre pages and the radio towards a genre come from Last.fm. They need a free API key: make one with a Last.fm account, paste it here. It stays on this device.",
+    deviceBody:
+      "The server has its own key. A key here stays on this device and is used only while the server can't be reached: genre pages, radios towards a genre and the genres of new artists in your statistics keep working.",
     getKey: "Get a Last.fm API key",
     statusOn: "On",
     statusOff: "Off",
@@ -790,6 +792,9 @@ export const en = {
     back: "Back on the server.",
     backSent: (n: number) => (n === 1 ? "Back on the server: 1 change sent." : `Back on the server: ${n} changes sent.`),
     needsServer: "This needs the server, which can't be reached right now.",
+    slow: "The server is taking too long to answer: try again in a moment.",
+    genresNeedServer:
+      "Genres need the server's Last.fm key, and the server can't be reached right now. To have them meanwhile, set a key on this device in Settings > Genres.",
     status: (since: string) => `The server hasn't answered since ${since}. Musike plays and searches from this device, with your library as it was then.`,
     pending: (n: number) => (n === 1 ? "1 change waiting for the server." : `${n} changes waiting for the server.`),
     retry: "Try now",

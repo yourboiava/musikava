@@ -3,8 +3,11 @@
  * that is free, needs no key and allows this kind of use, as long as every client identifies itself.
  *
  * This module is plain fetch + string handling on purpose: the Android build imports it directly
- * (see web/src/native/api.ts) and runs it on the phone, so it must not reach for Node.
+ * (see web/src/native/api.ts) and runs it on the phone, so it must not reach for Node. Its fetch is config.fetch
+ * where the app has one (the phone's HTTP stack; the Windows app's client, through its main process).
  */
+
+import { config } from "./config.js";
 
 export interface LyricLine {
   /** Seconds into the track where the line starts. 0 for every line when the lyrics aren't synced. */
@@ -111,7 +114,7 @@ const qs = (params: Record<string, string | number | undefined>): string => {
 
 async function getJson<T>(path: string): Promise<T | null> {
   try {
-    const res = await fetch(`${ENDPOINT}${path}`, {
+    const res = await (config.fetch ?? fetch)(`${ENDPOINT}${path}`, {
       headers: { "user-agent": USER_AGENT, accept: "application/json" },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

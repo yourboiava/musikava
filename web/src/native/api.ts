@@ -56,7 +56,7 @@ import { androidDownloads } from "./downloads";
 import { iosDownloads } from "./iosDownloads";
 import { makeConnection, savedConnection, serverBackend } from "./connection";
 import { carBridge, carPlayInfo, media, Playback } from "./media";
-import { offlineCapable } from "./offline";
+import { COPY_KEYS, offlineCapable, type EngineKeys } from "./offline";
 import { nativeStorage } from "./storage";
 import { forgetUrl, resolveAudio } from "./streams";
 
@@ -90,15 +90,14 @@ useLastfmShelf({
   save: (entries) => localStorage.setItem(LASTFM_SHELF, JSON.stringify(entries)),
 });
 
-/** The phone's mix of the week, kept in its storage: the same all week, through restarts and language changes. */
-const MIX_KEY = "musike:weekly-mix";
-const phoneMixShelf = {
+/** The mix of the week, kept in the app's storage: the same all week, through restarts and language changes. */
+const mixShelf = (key: string) => ({
   get: async (_who: string, week: string) => {
-    const kept = JSON.parse(readLocal(MIX_KEY) ?? "null") as { week?: string; tracks?: Track[] } | null;
+    const kept = JSON.parse(readLocal(key) ?? "null") as { week?: string; tracks?: Track[] } | null;
     return kept?.week === week && Array.isArray(kept.tracks) ? kept.tracks : null;
   },
-  set: async (_who: string, week: string, tracks: Track[]) => localStorage.setItem(MIX_KEY, JSON.stringify({ week, tracks })),
-};
+  set: async (_who: string, week: string, tracks: Track[]) => localStorage.setItem(key, JSON.stringify({ week, tracks })),
+});
 
 /** A genre name as the server's routes take it. */
 const tagOf = (v: string) => {
@@ -136,11 +135,23 @@ const SYSTEM: SystemInfo = {
   job: null,
 };
 
-const PROFILE_IMAGE = "musike:profile-image";
-const ACCOUNT_SETTINGS = "musike:account-settings";
+/** Where the phone on its own keeps its settings, picture and mix (the copy of a server account has its own: COPY_KEYS). */
+const PHONE_KEYS: EngineKeys = {
+  settings: "musike:account-settings",
+  image: "musike:profile-image",
+  mix: "musike:weekly-mix",
+  who: "phone",
+};
 
-/** The phone's own engine (YouTube, from the phone) over a library: the phone's own, or the copy of a server account's. */
-function phoneApi(lib: library.LibraryStore): MusikeApi {
+/**
+ * The phone's own engine (YouTube, from the phone) over a library: the phone's own, or the copy of a server account's.
+ * `keys`: where that library's settings, picture and mix of the week are kept, so a server account's never mix with
+ * the phone's own.
+ */
+function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): MusikeApi {
+  const ACCOUNT_SETTINGS = keys.settings;
+  const PROFILE_IMAGE = keys.image;
+  const shelf = mixShelf(keys.mix);
   return {
   search: (q, type, signal) =>
     call(async () => {
@@ -184,7 +195,7 @@ function phoneApi(lib: library.LibraryStore): MusikeApi {
   weeklyMix: (signal) =>
     call(async () => {
       const [l, top] = await Promise.all([lib.getLibraryLite(), lib.topPlays(Date.now() - 28 * 24 * 3600_000, 30)]);
-      return weeklyMix("phone", { favorites: l.favorites, history: l.history, top: top.map((p) => p.track) }, getLang(), undefined, phoneMixShelf).catch(
+      return weeklyMix(keys.who, { favorites: l.favorites, history: l.history, top: top.map((p) => p.track) }, getLang(), undefined, shelf).catch(
         () => null,
       );
     }, signal),
@@ -350,7 +361,7 @@ function phoneApi(lib: library.LibraryStore): MusikeApi {
 const onThePhone = phoneApi(lib);
 
 /** Connected to a server: the server, or the phone with the account's copy while the server is out of reach. */
-const offline = server ? offlineCapable({ url: saved.url, server: server.api, phone: phoneApi }) : null;
+const offline = server ? offlineCapable({ url: saved.url, server: server.api, phone: (copy) => phoneApi(copy, COPY_KEYS) }) : null;
 
 export const api: MusikeApi = offline ? offline.api : onThePhone;
 
