@@ -3,6 +3,12 @@
 # are all busy and the run stays queued). The .ipa is in the run's artifacts, and musike-ship release puts it
 # in the release when the build passes.
 #
+# A release left without its .ipa (GitHub's Macs busy: "not acquired by Runner", "capacity constraints"):
+# - by hand, with `release` set to its tag (fork-YYYYMMDD-HHMM): that tag is built and the .ipa added to it;
+# - by itself, every 3 hours (on the default branch, "local"): the newest fork-* release without an .ipa, if it's
+#   less than 3 days old, is built and given its .ipa, on Apple silicon and the Intel Mac in turn. Nothing to do,
+#   it stops after a few seconds on Linux, no Mac asked for.
+#
 # Not signed on purpose (no Apple account needed here): whoever installs it signs it with their own Apple ID
 # (AltStore, Sideloadly and the like). Not tried on an iPhone by this fork: the run starts it in the iOS Simulator
 # and keeps a screenshot (artifact musike-ios-simulator-...), which shows it opens, not that everything works.
@@ -12,6 +18,8 @@ on:
   push:
     branches: [local, community]
     paths: ["web/**", "server/src/**", "mobile/**", "pnpm-lock.yaml", ".github/workflows/ios.yml"]
+  schedule:
+    - cron: "41 */3 * * *"
   workflow_dispatch:
     inputs:
       runner:
@@ -19,21 +27,70 @@ on:
         type: choice
         options: [macos-15, macos-15-intel]
         default: macos-15
+      release:
+        description: "A release's tag (fork-YYYYMMDD-HHMM): build that tag and add the .ipa to the release. Empty: this branch, artifact only"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
+# Runs that fill in a release wait for each other; they don't cancel a push's build, nor a push theirs.
 concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  group: ios-${{ (github.event_name == 'schedule' || inputs.release) && 'release' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' && !inputs.release }}
 
 jobs:
+  # What to build, on which Mac, and for which release (none: the artifact only).
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.pick.outputs.build }}
+      runner: ${{ steps.pick.outputs.runner }}
+      tag: ${{ steps.pick.outputs.tag }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RUNNER: ${{ inputs.runner }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          set -eu
+          tag=""
+          runner="${RUNNER:-macos-15}"
+          if [ "$EVENT" = schedule ]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" > releases.json
+            # The newest fork-* release (not a draft): left alone if it has its .ipa or is 3 days old or more.
+            tag=$(jq -r '[.[] | select(.draft | not) | select(.tag_name | startswith("fork-"))]
+              | sort_by(.created_at) | last // empty
+              | select([.assets[].name | endswith("-iOS.ipa")] | any | not)
+              | select(now - (.created_at | fromdateiso8601) < 3 * 86400)
+              | .tag_name' releases.json)
+            # Apple silicon and the Intel Mac in turn: one of them is often less busy.
+            if [ $((GITHUB_RUN_NUMBER % 2)) -eq 0 ]; then runner=macos-15-intel; else runner=macos-15; fi
+          elif [ -n "${RELEASE:-}" ]; then
+            case "$RELEASE" in fork-*) ;; *) echo "::error::Not a fork release tag: $RELEASE"; exit 1 ;; esac
+            gh release view "$RELEASE" -R "$GITHUB_REPOSITORY" > /dev/null
+            tag="$RELEASE"
+          fi
+          build=true
+          [ "$EVENT" = schedule ] && [ -z "$tag" ] && build=false
+          echo "build=$build runner=$runner tag=${tag:-none}"
+          { echo "build=$build"; echo "runner=$runner"; echo "tag=$tag"; } >> "$GITHUB_OUTPUT"
+
   ipa:
-    # A push builds on Apple silicon; by hand, the Mac picked (no inputs on a push: the default).
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    needs: pick
+    if: needs.pick.outputs.build == 'true'
+    # A push builds on Apple silicon; by hand, the Mac picked; by itself, the one whose turn it is.
+    runs-on: ${{ needs.pick.outputs.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+        with:
+          # A release's own commit when filling one in (empty: the commit of this run).
+          ref: ${{ needs.pick.outputs.tag }}
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v5
         with:
@@ -86,7 +143,9 @@ jobs:
         if: always()
         run: |
           ipa=$(ls release/*-iOS.ipa 2>/dev/null || true)
-          { echo "### iOS (not signed, not tried on an iPhone)"; [ -n "$ipa" ] && echo "- $(basename "$ipa")"; echo "- commit: ${GITHUB_SHA::7}"; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### iOS (not signed, not tried on an iPhone)"; [ -n "$ipa" ] && echo "- $(basename "$ipa")"; echo "- commit: $(git rev-parse --short HEAD 2>/dev/null || echo "${GITHUB_SHA::7}")"; if [ -n "$TAG" ]; then echo "- for the release $TAG"; fi; } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          TAG: ${{ needs.pick.outputs.tag }}
       - uses: actions/upload-artifact@v7
         with:
           name: musike-ios-${{ github.ref_name }}-${{ github.run_number }}
@@ -100,3 +159,25 @@ jobs:
           path: shots/
           if-no-files-found: ignore
           retention-days: 14
+
+  # The .ipa added to the release it was built for (only this job may write to the repository's releases).
+  attach:
+    needs: [pick, ipa]
+    if: needs.pick.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: musike-ios-${{ github.ref_name }}-${{ github.run_number }}
+          path: ipa
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.pick.outputs.tag }}
+        run: |
+          set -eu
+          ls ipa/*-iOS.ipa
+          gh release upload "$TAG" ipa/*-iOS.ipa --clobber -R "$GITHUB_REPOSITORY"
+          echo "- .ipa added to the release $TAG" >> "$GITHUB_STEP_SUMMARY"
