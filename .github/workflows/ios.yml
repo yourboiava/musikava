@@ -1,6 +1,7 @@
 # The iPhone app, not signed, for this fork: on every push to the "local" or "community" branch that touches the app,
-# or by hand (Actions > iOS IPA > Run workflow; there the Mac can be the Intel one, when GitHub's Apple-silicon Macs
-# are all busy and the run stays queued). The .ipa is in the run's artifacts, and musike-ship release puts it
+# or by hand (Actions > iOS IPA > Run workflow, where the Mac can be picked). On the Intel Mac by default: since the
+# end of November 2026 GitHub's Apple-silicon Macs hardly ever take the job ("not acquired by Runner of type hosted
+# even after multiple attempts", "capacity constraints"), and the run fails after 15 minutes of waiting. The .ipa is in the run's artifacts, and musike-ship release puts it
 # in the release when the build passes.
 #
 # A release left without its .ipa (GitHub's Macs busy: "not acquired by Runner", "capacity constraints"):
@@ -23,10 +24,10 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "Mac to build on: macos-15 (Apple silicon), or macos-15-intel when the first stays queued"
+        description: "Mac to build on: macos-15-intel, or macos-15 (Apple silicon, often not available)"
         type: choice
-        options: [macos-15, macos-15-intel]
-        default: macos-15
+        options: [macos-15-intel, macos-15]
+        default: macos-15-intel
       release:
         description: "A release's tag (fork-YYYYMMDD-HHMM): build that tag and add the .ipa to the release. Empty: this branch, artifact only"
         required: false
@@ -59,7 +60,7 @@ jobs:
         run: |
           set -eu
           tag=""
-          runner="${RUNNER:-macos-15}"
+          runner="${RUNNER:-macos-15-intel}"
           if [ "$EVENT" = schedule ]; then
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" > releases.json
             # The newest fork-* release (not a draft): left alone if it has its .ipa or is 3 days old or more.
@@ -83,7 +84,7 @@ jobs:
   ipa:
     needs: pick
     if: needs.pick.outputs.build == 'true'
-    # A push builds on Apple silicon; by hand, the Mac picked; by itself, the one whose turn it is.
+    # A push builds on the Intel Mac; by hand, the Mac picked; by itself, the one whose turn it is.
     runs-on: ${{ needs.pick.outputs.runner }}
     timeout-minutes: 60
     steps:
