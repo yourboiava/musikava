@@ -1,4 +1,5 @@
 import { ClockCounterClockwiseIcon, HeartIcon, MagnifyingGlassIcon, PlayIcon } from "@phosphor-icons/react";
+import { ReplayCards } from "../components/ReplayCards";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { Artwork } from "../components/Artwork";
@@ -12,7 +13,7 @@ import { useRemote } from "../hooks/useRemote";
 import { useI18n, useT } from "../i18n";
 import { api } from "../lib/api";
 import { paths } from "../lib/routes";
-import type { HomeFeed, HomeSection, Track } from "../lib/types";
+import type { HomeFeed, HomeSection, Track, DailyMixSection } from "../lib/types";
 import { usePlayer } from "../player/player";
 import { useAppearance } from "../stores/appearance";
 import { useAuth } from "../stores/auth";
@@ -77,7 +78,7 @@ function useStartOnNewFirst(first: string | undefined) {
  * Discover's tiles: the Weekly Mix and each shelf. A component of its own, mounted with its row: the row's arrows and
  * mouse drag hook onto the row when it's there (it isn't while the feed loads).
  */
-function DiscoverRow({ weekly, tiles }: { weekly: TileSection | null; tiles: TileSection[] }) {
+function DiscoverRow({ weekly, daily, tiles }: { weekly: TileSection | null; daily: DailyMixSection[]; tiles: TileSection[] }) {
   const t = useT();
   const row = useRowScroll<HTMLUListElement>();
   return (
@@ -96,6 +97,11 @@ function DiscoverRow({ weekly, tiles }: { weekly: TileSection | null; tiles: Til
             <SectionTile section={weekly} mix />
           </li>
         )}
+        {daily.map((d) => (
+          <li key={d.title} className="w-36 shrink-0 snap-start md:w-44">
+            <SectionTile section={d} daily={d.subtitle} />
+          </li>
+        ))}
         {tiles.map((section, i) => (
           <li key={`${section.kind}:${i}`} className="w-36 shrink-0 snap-start md:w-44">
             <SectionTile section={section} />
@@ -112,8 +118,11 @@ function DiscoverSections() {
   const feed = useRemote<HomeFeed>(`home:${lang}`, (signal) => api.home(signal));
   const mix = useRemote<HomeSection | null>(`weekly-mix:${lang}`, (signal) => api.weeklyMix(signal));
   const weekly = mix.status === "ok" && mix.data?.kind === "tracks" && mix.data.items.length ? (mix.data as TileSection) : null;
+  // The Daily Mixes, next to it: one per kind of music played lately.
+  const dailyMixes = useRemote<DailyMixSection[]>(`daily-mixes:${lang}`, (signal) => api.dailyMixes(signal));
+  const daily = dailyMixes.status === "ok" ? dailyMixes.data : [];
 
-  if (feed.status === "loading" && !weekly) {
+  if (feed.status === "loading" && !weekly && !daily.length) {
     return (
       <div className="flex flex-col gap-3">
         <h2 className="px-4 text-xl font-semibold tracking-tight md:px-6">{t.home.discover}</h2>
@@ -132,7 +141,7 @@ function DiscoverSections() {
 
   return (
     <>
-      {(weekly || tiles.length > 0) && <DiscoverRow weekly={weekly} tiles={tiles} />}
+      {(weekly || daily.length > 0 || tiles.length > 0) && <DiscoverRow weekly={weekly} daily={daily} tiles={tiles} />}
       {feed.status === "error" && (
         <p className="flex items-center gap-3 px-4 text-sm text-fg-2 md:px-6">
           {feed.message}
@@ -231,6 +240,8 @@ export default function Home() {
               />
             ))}
           </div>}
+
+          <ReplayCards />
 
           {show.homeRecent && history.length > 0 && (
             <Section

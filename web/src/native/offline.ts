@@ -1,4 +1,5 @@
 import { weekOf } from "../../../server/src/browse";
+import { dayOf } from "../../../server/src/dailymix";
 import type { LibraryStore } from "../../../server/src/library";
 import * as library from "../../../server/src/library";
 import { getT } from "../i18n";
@@ -58,6 +59,8 @@ export interface EngineKeys {
   settings: string;
   image: string;
   mix: string;
+  /** The Daily Mixes of the day. */
+  daily: string;
   /** Whose mix it is, for the mix's own cache: the phone's own and a server account's are different mixes. */
   who: string;
 }
@@ -70,6 +73,7 @@ export const COPY_KEYS: EngineKeys = {
   settings: "musike:offline-account-settings",
   image: "musike:offline-profile-image",
   mix: "musike:offline-weekly-mix",
+  daily: "musike:offline-daily-mixes",
   who: "copy",
 };
 
@@ -117,6 +121,7 @@ const CATALOG = [
   "home",
   "discoverMore",
   "weeklyMix",
+  "dailyMixes",
   "lastfm",
   "genresOfArtists",
   "popularTags",
@@ -327,7 +332,7 @@ export function offlineCapable({ url, server, phone }: Options) {
   /** Another account (or none) on this phone than the copy's: the copy and its queue aren't theirs. */
   /** Another account, or signed out: the last one's settings, picture and mix go (the artists' genres stay). */
   function forgetAccount() {
-    for (const key of [COPY_KEYS.settings, COPY_KEYS.image, COPY_KEYS.mix]) localStorage.removeItem(key);
+    for (const key of [COPY_KEYS.settings, COPY_KEYS.image, COPY_KEYS.mix, COPY_KEYS.daily]) localStorage.removeItem(key);
   }
 
   function owner(status: AuthStatus) {
@@ -607,6 +612,16 @@ export function offlineCapable({ url, server, phone }: Options) {
     },
     local.weeklyMix.bind(local),
     TIMEOUT_MS,
+    "wait",
+  );
+  api.dailyMixes = either(
+    async (signal?: AbortSignal) => {
+      const mixes = await server.dailyMixes(signal);
+      if (mixes.length) writeJson(COPY_KEYS.daily, { day: dayOf(), mixes });
+      return mixes;
+    },
+    local.dailyMixes.bind(local),
+    HOME_TIMEOUT_MS,
     "wait",
   );
 

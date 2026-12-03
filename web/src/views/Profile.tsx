@@ -1,4 +1,4 @@
-import { CameraIcon, CaretRightIcon, ChartBarIcon, PlayIcon, ShuffleIcon, UserIcon, XIcon } from "@phosphor-icons/react";
+import { CameraIcon, CaretRightIcon, ChartBarIcon, PlayIcon, ShuffleIcon, SparkleIcon, UserIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { AlbumRow } from "../components/AlbumTiles";
@@ -16,6 +16,7 @@ import { shuffled } from "../lib/format";
 import { saysLive } from "../lib/live";
 import { useAccountSettings } from "../lib/accountSettings";
 import { maxAmount, PERIODS, periodName, sinceOf, UNIT_MS, type PeriodId, type Unit } from "../lib/periods";
+import { latestRewind } from "../lib/rewind";
 import { paths } from "../lib/routes";
 import type { AlbumCard, Discover, PlayEntry } from "../lib/types";
 import type { TopRange } from "../lib/apiTypes";
@@ -189,6 +190,20 @@ export default function Profile() {
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-semibold">{t.stats.title}</span>
           <span className="truncate text-sm text-fg-2">{t.stats.teaser}</span>
+        </span>
+        <CaretRightIcon size={18} className="text-fg-3" />
+      </Link>
+
+      <Link
+        to={paths.rewind(latestRewind())}
+        className="mx-4 mt-2 flex items-center gap-3 rounded-[16px] bg-surface-1 p-4 ring-1 ring-line transition-colors hover:bg-surface-2 md:mx-6"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
+          <SparkleIcon size={22} weight="fill" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-semibold">{t.rewind.open(latestRewind())}</span>
+          <span className="truncate text-sm text-fg-2">{t.rewind.openBody}</span>
         </span>
         <CaretRightIcon size={18} className="text-fg-3" />
       </Link>

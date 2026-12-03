@@ -23,6 +23,7 @@ import {
   ytPlaylist as ytPlaylistPage,
   YT_PLAYLIST_ID,
 } from "../../../server/src/browse";
+import { dailyMixes, type DailyMix } from "../../../server/src/dailymix";
 import { msg, tr, type MsgKey } from "../../../server/src/i18n";
 import * as library from "../../../server/src/library";
 import {
@@ -101,6 +102,15 @@ const mixShelf = (key: string) => ({
   set: async (_who: string, week: string, tracks: Track[]) => localStorage.setItem(key, JSON.stringify({ week, tracks })),
 });
 
+/** Where the phone keeps the Daily Mixes of the day (as the server's <data>/mixes/daily-*.json). */
+const dailyShelf = (key: string) => ({
+  get: async (_who: string, day: string) => {
+    const kept = JSON.parse(readLocal(key) ?? "null") as { day?: string; mixes?: DailyMix[] } | null;
+    return kept?.day === day && Array.isArray(kept.mixes) ? kept.mixes : null;
+  },
+  set: async (_who: string, day: string, mixes: DailyMix[]) => localStorage.setItem(key, JSON.stringify({ day, mixes })),
+});
+
 /** A genre name as the server's routes take it. */
 const tagOf = (v: string) => {
   const tag = v.trim().slice(0, 60);
@@ -142,6 +152,7 @@ const PHONE_KEYS: EngineKeys = {
   settings: "musike:account-settings",
   image: "musike:profile-image",
   mix: "musike:weekly-mix",
+  daily: "musike:daily-mixes",
   who: "phone",
 };
 
@@ -154,6 +165,7 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
   const ACCOUNT_SETTINGS = keys.settings;
   const PROFILE_IMAGE = keys.image;
   const shelf = mixShelf(keys.mix);
+  const daily = dailyShelf(keys.daily);
   return {
   search: (q, type, signal) =>
     call(async () => {
@@ -199,6 +211,13 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
       const [l, top] = await Promise.all([lib.getLibraryLite(), lib.topPlays(Date.now() - 28 * 24 * 3600_000, 30)]);
       return weeklyMix(keys.who, { favorites: l.favorites, history: l.history, top: top.map((p) => p.track) }, getLang(), undefined, shelf).catch(
         () => null,
+      );
+    }, signal),
+  dailyMixes: (signal) =>
+    call(async () => {
+      const [l, top] = await Promise.all([lib.getLibraryLite(), lib.topPlays(Date.now() - 90 * 24 * 3600_000, 120)]);
+      return dailyMixes(keys.who, { top: top.map((p) => ({ track: p.track, count: p.count })), favorites: l.favorites, history: l.history }, getLang(), tagsOfArtists, daily).catch(
+        () => [],
       );
     }, signal),
   genre: (id, signal) =>

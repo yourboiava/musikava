@@ -51,6 +51,7 @@ import {
   useLastfmCache,
   youtubeFinder,
 } from "./lastfm.js";
+import { dailyMixes, type DailyShelf } from "./dailymix.js";
 import { DEFAULT_USER } from "./db.js";
 import * as library from "./library.js";
 import { discover, type Discover } from "./profile.js";
@@ -498,6 +499,37 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       await fs.promises.writeFile(path.join(dir, `${who}.json`), JSON.stringify({ week, tracks }));
     },
   };
+  // Each account's Daily Mixes of the day, kept in <data>/mixes/daily-<account>.json (see dailymix.ts).
+  const dailyShelf: DailyShelf = {
+    get: async (who, day) => {
+      const kept = JSON.parse(await fs.promises.readFile(path.join(config.dataDir, "mixes", `daily-${who}.json`), "utf8")) as { day?: string; mixes?: unknown };
+      if (kept.day !== day || !Array.isArray(kept.mixes)) return null;
+      return kept.mixes.flatMap((m: { title?: unknown; subtitle?: unknown; items?: unknown }) => {
+        if (typeof m?.title !== "string" || !Array.isArray(m.items)) return [];
+        const items = m.items.flatMap((t) => { try { return [library.sanitizeTrack(t)]; } catch { return []; } });
+        return [{ title: m.title, subtitle: typeof m.subtitle === "string" ? m.subtitle : "", kind: "tracks" as const, items }];
+      });
+    },
+    set: async (who, day, mixes) => {
+      const dir = path.join(config.dataDir, "mixes");
+      await fs.promises.mkdir(dir, { recursive: true });
+      await fs.promises.writeFile(path.join(dir, `daily-${who}.json`), JSON.stringify({ day, mixes }));
+    },
+  };
+  /** This person's Daily Mixes (none with nothing played): one per kind of music they listen to. */
+  app.get("/api/daily-mixes", async (req) => {
+    const lib = libOf(req);
+    const [l, top] = await Promise.all([lib.getLibraryLite(), lib.topPlays(Date.now() - 90 * 24 * 3600_000, 120)]);
+    const mixes = await dailyMixes(
+      String(req.user?.id ?? DEFAULT_USER),
+      { top: top.map((p) => ({ track: p.track, count: p.count })), favorites: l.favorites, history: l.history },
+      langOf(req),
+      tagsOfArtists,
+      dailyShelf,
+    ).catch(() => []);
+    return { mixes };
+  });
+
   app.get("/api/weekly-mix", async (req) => {
     const lib = libOf(req);
     const [library, top] = await Promise.all([lib.getLibraryLite(), lib.topPlays(Date.now() - 28 * 24 * 3600_000, 30)]);

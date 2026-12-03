@@ -9,7 +9,8 @@ import { useI18n, useT } from "../i18n";
 import { api, shareImage } from "../lib/api";
 import type { PlayLog } from "../lib/apiTypes";
 import { cn } from "../lib/format";
-import { maxAmount, PERIODS, periodName, sinceOf, UNIT_MS, type PeriodId, type Unit } from "../lib/periods";
+import { isPeriod, maxAmount, PERIODS, periodName, sinceOf, UNIT_MS, type PeriodId, type Unit } from "../lib/periods";
+import { useLocation } from "react-router";
 import { reportImage } from "../lib/report";
 import { paths } from "../lib/routes";
 import { computeStats, type Bucket, type Stats as Numbers } from "../lib/stats";
@@ -27,7 +28,9 @@ export default function Stats() {
   const lang = useI18n((s) => s.lang);
   const user = useAuth((s) => s.user);
   const playsVersion = useLibrary((s) => s.playsVersion);
-  const [period, setPeriod] = useState<PeriodId>("1m");
+  // Opened from Home's Replay card on "This week"; otherwise a month.
+  const asked = (useLocation().state as { period?: unknown } | null)?.period;
+  const [period, setPeriod] = useState<PeriodId>(isPeriod(asked) ? asked : "1m");
   const [amount, setAmount] = useState(14);
   const [unit, setUnit] = useState<Unit>("days");
   const [first, setFirst] = useState<number | null>(null);

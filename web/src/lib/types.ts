@@ -242,6 +242,9 @@ export type HomeSection = { title: string; more?: MoreLink; genreId?: string } &
   | { kind: "artists"; items: ArtistCard[] }
 );
 
+/** A Daily Mix: "Daily Mix 1", what it is ("Rock · A, B, C"), its songs. */
+export type DailyMixSection = { title: string; subtitle: string; kind: "tracks"; items: Track[] };
+
 export interface HomeFeed {
   sections: HomeSection[];
 }

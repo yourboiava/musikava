@@ -1,4 +1,4 @@
-import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, MoreLink, PlayEntry, Playlist, PlaylistCard, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
+import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, DailyMixSection, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, MoreLink, PlayEntry, Playlist, PlaylistCard, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
 
 /**
  * What the app needs from a backend. The web app and the desktop app talk to the Musike server over HTTP
@@ -325,6 +325,8 @@ export interface MusikeApi {
   matchGenre(given: { id?: string; tag?: string }): Promise<AnyGenre>;
   /** This person's Weekly Mix, from their library and recent plays; null with nothing to start from. */
   weeklyMix(signal?: AbortSignal): Promise<HomeSection | null>;
+  /** This person's Daily Mixes of the day: one per kind of music they play (none with nothing played yet). */
+  dailyMixes(signal?: AbortSignal): Promise<DailyMixSection[]>;
   genre(id: string, signal?: AbortSignal): Promise<GenrePage>;
   genreArtists(id: string, offset: number): Promise<{ artists: GenreArtist[]; hasMore: boolean }>;
   artist(id: string, signal?: AbortSignal): Promise<ArtistPage>;

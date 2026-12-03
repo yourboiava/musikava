@@ -27,6 +27,7 @@ export const paths = {
   playlist: (id: string) => `/playlist/${id}`,
   profile: "/profile",
   stats: "/profile/stats",
+  rewind: (year: number) => `/profile/rewind/${year}`,
   /** What's downloaded on this device (the Android app), and the audio files of your own next to it. */
   offline: "/offline",
   offlineList: (kind: OfflineKind, key = "") => `/offline/${kind}${key ? `/${encodeURIComponent(key)}` : ""}`,

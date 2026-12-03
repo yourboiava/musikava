@@ -45,6 +45,7 @@ import Library from "./views/Library";
 import LibraryAll from "./views/LibraryAll";
 import Profile from "./views/Profile";
 import Stats from "./views/Stats";
+import Rewind from "./views/Rewind";
 import Offline from "./views/Offline";
 import OfflineList from "./views/OfflineList";
 import Search from "./views/Search";
@@ -223,6 +224,7 @@ export default function App() {
               <Route path="/library/:kind" element={<LibraryAll />} />
               <Route path={paths.profile} element={<Profile />} />
               <Route path={paths.stats} element={<Stats />} />
+              <Route path="/profile/rewind/:year" element={<Rewind />} />
               <Route path={paths.favorites} element={<Collection kind="favorites" />} />
               <Route path={paths.history} element={<Collection kind="history" />} />
               <Route path="/playlist/:id" element={<Collection kind="playlist" />} />

@@ -13,7 +13,16 @@ export const isTile = (s: HomeSection): s is TileSection => s.kind !== "playlist
  * One tile for a whole shelf: opens SectionDetail with its items (carried in the link, not fetched again). Its cover:
  * the first item that has one (a chart's first entry can come without).
  */
-export function SectionTile({ section, mix = false }: { section: TileSection; mix?: boolean }) {
+export function SectionTile({
+  section,
+  mix = false,
+  daily,
+}: {
+  section: TileSection;
+  mix?: boolean;
+  /** A Daily Mix: its number on the cover, what it is ("Rock · A, B, C") under it. */
+  daily?: string;
+}) {
   const t = useT();
   const items = section.items as { art?: string; thumb?: string }[];
   const cover = items.find((i) => i.art || i.thumb);
@@ -27,14 +36,14 @@ export function SectionTile({ section, mix = false }: { section: TileSection; mi
           fallback={cover?.thumb}
           className="aspect-square w-full transition-transform duration-300 ease-out-expo group-hover:scale-[1.04]"
         />
-        {mix && (
+        {(mix || daily !== undefined) && (
           <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pt-8 pb-2.5 text-sm font-semibold text-white">
-            {t.home.forYou}
+            {daily !== undefined ? section.title : t.home.forYou}
           </span>
         )}
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold">{section.title}</span>
+        <span className="block truncate text-sm font-semibold">{daily || section.title}</span>
         <span className="block truncate text-xs text-fg-2">{count}</span>
       </span>
     </Link>
