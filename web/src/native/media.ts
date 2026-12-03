@@ -1,4 +1,4 @@
-import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import type { SystemMedia } from "../lib/apiTypes";
 
 /**
@@ -58,6 +58,12 @@ interface PlaybackPlugin {
     request: string;
     items: { id: string; title: string; subtitle?: string; browsable?: boolean }[];
   }): Promise<void>;
+}
+
+/** Android's own player (NativeAudio.java), driven like the iPhone's (lib/audio.ts). */
+interface AudioPlugin {
+  post(message: Record<string, unknown>): Promise<void>;
+  addListener(event: "audio", fn: (e: { event: string; data?: Record<string, unknown> }) => void): Promise<PluginListenerHandle>;
 }
 
 const noop = async () => {};
@@ -156,6 +162,49 @@ const iosMedia: SystemMedia = {
 };
 
 export const media: SystemMedia = iosBridge ? iosMedia : androidMedia;
+
+/** Settings > Playback can go back to the page's own player (the switch takes effect at the next start). */
+const SYSTEM_PLAYER_KEY = "musike:systemPlayer";
+
+/** Android's player for the music, or the page's: Settings > Playback (Android only). */
+export const systemPlayer =
+  Capacitor.getPlatform() === "android"
+    ? {
+        on: (() => {
+          try {
+            return localStorage.getItem(SYSTEM_PLAYER_KEY) !== "off";
+          } catch {
+            return true;
+          }
+        })(),
+        /** Saved, then the app starts again with it. */
+        set(on: boolean) {
+          try {
+            localStorage.setItem(SYSTEM_PLAYER_KEY, on ? "on" : "off");
+          } catch {
+            /* nothing to keep it in */
+          }
+          location.reload();
+        },
+      }
+    : null;
+
+if (systemPlayer?.on) {
+  const plugin = registerPlugin<AudioPlugin>("MusikeAudio");
+  const host = globalThis as {
+    __musikeAndroidAudio?: { postMessage(message: unknown): void };
+    __musikeAudioEvent?: (event: string, data: Record<string, unknown>) => void;
+  };
+  host.__musikeAndroidAudio = {
+    postMessage(message) {
+      const m = message as Record<string, unknown>;
+      // YouTube's stream is asked for as the page would (its User-Agent); the rest needs nothing.
+      const out = m.cmd === "load" && m.url ? { ...m, headers: { "User-Agent": navigator.userAgent } } : m;
+      void plugin.post(out).catch(() => {});
+    },
+  };
+  void plugin.addListener("audio", (e) => host.__musikeAudioEvent?.(e.event, e.data ?? {}));
+}
 
 // The car's screen: Android Auto (PlaybackService.java, through the MusikePlayback plugin) and CarPlay
 // (ios/App/App/MusikeCarPlay.swift, through the musikeCar message handler). native/car.ts answers both the same way.

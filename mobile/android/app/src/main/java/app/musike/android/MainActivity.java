@@ -112,6 +112,7 @@ public class MainActivity extends BridgeActivity {
         shareAsLink(getIntent());
         forgetPlayedLink(getIntent(), savedInstanceState != null);
         registerPlugin(MusikePlaybackPlugin.class);
+        registerPlugin(MusikeAudioPlugin.class);
         registerPlugin(MusikeDevicePlugin.class);
         registerPlugin(MusikeStoragePlugin.class);
         super.onCreate(savedInstanceState);

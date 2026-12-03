@@ -19,7 +19,7 @@ import { cn } from "../lib/format";
 import { useShare } from "../lib/share";
 import { saveAccountSettings, useAccountSettings } from "../lib/accountSettings";
 import { DEFAULT_PERIODS, periodName, type PeriodId } from "../lib/periods";
-import { car } from "../lib/api";
+import { car, systemPlayer } from "../lib/api";
 import { useCarLyrics } from "../lib/carLyrics";
 import { usePlayer } from "../player/player";
 import { useAuth } from "../stores/auth";
@@ -337,6 +337,16 @@ function PlaybackSection() {
           />
         </span>
       </label>
+      {systemPlayer && (
+        <div className="rounded-[14px] bg-surface-1 ring-1 ring-line">
+          <SwitchRow
+            label={t.settings.systemPlayer}
+            body={t.settings.systemPlayerBody}
+            checked={systemPlayer.on}
+            onChange={(on) => systemPlayer?.set(on)}
+          />
+        </div>
+      )}
     </section>
   );
 }

@@ -570,6 +570,9 @@ export const en = {
     playback: "Playback",
     evenVolume: "The same volume for every track",
     evenVolumeBody: "Loud tracks are turned down to YouTube's reference level, on this device. Needs the direct audio on a server (MUSIKE_DIRECT_AUDIO=first).",
+    systemPlayer: "Android's player",
+    systemPlayerBody:
+      "The music plays in Android's own player: it starts and goes on whatever the app is doing, with the phone locked or opened by the car, and pauses for calls like any music app. Off: the app's own player, as before. The app restarts.",
     title: "Settings",
     appearance: "Appearance",
     theme: "Theme",

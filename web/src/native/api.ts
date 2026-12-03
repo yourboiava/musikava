@@ -444,6 +444,7 @@ export async function saveFile(name: string, text: string) {
 
 // The desktop app's client: the system's media controls come from the page's own media session.
 export const systemMedia = desktop ? null : media;
+export { systemPlayer } from "./media";
 
 /**
  * On the phone alone there's no video (videos play as audio). Connected to a server, the server streams the video

@@ -563,6 +563,9 @@ export const pt: Messages = {
     playback: "Reprodução",
     evenVolume: "O mesmo volume em todas as músicas",
     evenVolumeBody: "Músicas altas são abaixadas ao nível de referência do YouTube, neste aparelho. Num servidor precisa do áudio direto (MUSIKE_DIRECT_AUDIO=first).",
+    systemPlayer: "Player do Android",
+    systemPlayerBody:
+      "A música toca no player do próprio Android: começa e continua seja o que for que o app esteja fazendo, com o celular bloqueado ou aberto pelo carro, e pausa nas ligações como qualquer app de música. Desligado: o player do app, como antes. O app reinicia.",
     title: "Ajustes",
     appearance: "Aparência",
     theme: "Tema",
