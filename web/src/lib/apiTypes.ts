@@ -73,10 +73,13 @@ export type TopRange = "3m" | "all" | { since: number };
 /** Settings > Android Auto (the Android app only). */
 export interface CarSettings {
   kind: "androidAuto" | "carPlay";
-  /** What happened with the car lately; on Android, whether the app may open itself from the car. */
-  info(): Promise<{ background?: boolean; xiaomi?: boolean; log: string[] }>;
-  /** The system page where Android allows that. */
-  openBackgroundSettings?(): Promise<void>;
+  /**
+   * What happened with the car lately; on Android, what lets the app open itself from the car: "display over other
+   * apps" (background), opening over the lock screen (lockScreen), no battery limits (battery).
+   */
+  info(): Promise<{ background?: boolean; lockScreen?: boolean; battery?: boolean; xiaomi?: boolean; log: string[] }>;
+  /** The system page where Android allows one of those. */
+  openSettings?(which: "background" | "lockScreen" | "battery"): Promise<void>;
   /** Sends the car's log through the share sheet. */
   shareLog(text: string): Promise<void>;
 }
@@ -265,6 +268,8 @@ export interface SystemMedia {
    * iOS does this on its own (the audio session's interruption ends), so it has none.
    */
   watchOtherAudio?(on: boolean): void;
+  /** The phone showing the app in a car (Android Auto, CarPlay) or not: now, and at each change. */
+  onCarConnection?(fn: (connected: boolean) => void): void;
 }
 
 /**

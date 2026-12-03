@@ -374,8 +374,19 @@ function lookupClip(track: Track): Promise<string | null> {
 }
 
 // Video mode only counts where video can play (a phone whose server is out of reach plays audio).
+/**
+ * In the car (Android Auto, CarPlay): music only, Video mode or not. The car shows no video, and a phone that's locked
+ * or in a pocket doesn't start one (Android holds a video back in a page that isn't on screen): its sound plays as
+ * audio. Leaving the car, the next track is a video again.
+ */
+let inCar = false;
+/** The track playing, played again as audio when the car connects (set by the player once it exists). */
+let carChanged: () => void = () => {};
+/** Video mode, and a device and moment where a video can play. */
+const videoWanted = (preferVideo: boolean) => preferVideo && capabilities.video && !inCar;
+
 const needsClipLookup = (track: Track, preferVideo: boolean) =>
-  preferVideo && capabilities.video && track.kind === "song" && !clipFor.has(track.id) && !isPersonal(track.id);
+  videoWanted(preferVideo) && track.kind === "song" && !clipFor.has(track.id) && !isPersonal(track.id);
 
 /** No progress for this long while it should play: treated like a stream error. */
 const STALL_MS = 20_000;
@@ -388,8 +399,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
   const kindFor = (track: Track): Kind =>
     !isPersonal(track.id) &&
-    capabilities.video &&
-    get().preferVideo &&
+    videoWanted(get().preferVideo) &&
     Date.now() > videoBlockedUntil &&
     (track.kind === "video" || !!clipFor.get(track.id))
       ? "video"
@@ -428,7 +438,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     return kind === "video" ? Math.max(SD, fetchedFor.get(mediaIdFor(track, kind)) ?? 0) : SD;
   };
   const noteFor = (track: Track) =>
-    get().preferVideo && capabilities.video && track.kind === "song" && clipFor.get(track.id) === null
+    videoWanted(get().preferVideo) && track.kind === "song" && clipFor.get(track.id) === null
       ? ("noClip" as const)
       : null;
   const activeMedia = (): HTMLMediaElement | null => (loaded ? mediaFor(loaded.kind) : null);
@@ -757,7 +767,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const now = Date.now();
     const burst = now - lastSkip < SKIP_BURST_MS;
     lastSkip = now;
-    if (!burst || !(s.preferVideo && capabilities.video)) return load(index);
+    if (!burst || !videoWanted(s.preferVideo)) return load(index);
     stopLoading();
     set({ index, status: "loading", statusText: null, videoNote: null, position: 0, duration: track.duration, buffered: 0 });
     setMetadata(track);
@@ -858,7 +868,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     warmWork = new AbortController();
     const s = get();
     const next = s.queue.slice(s.index + 1, s.index + 1 + AHEAD);
-    const video = s.preferVideo && capabilities.video && Date.now() > videoBlockedUntil;
+    const video = videoWanted(s.preferVideo) && Date.now() > videoBlockedUntil;
     next.forEach((track, k) => {
       if (!video) return warmAudio(track);
       void lookupClip(track).then((clip) => {
@@ -1113,6 +1123,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (loaded.kind === kind && kind === "video" && videoEl.getAttribute("src")) return changeQuality();
     load(s.index, { startAt: s.position, autoplay: wasPlaying });
   };
+  carChanged = reloadIfKindChanged;
 
   return {
     queue: saved.queue ?? [],
@@ -1623,6 +1634,14 @@ function syncPositionState() {
     /* some browsers reject transient states */
   }
 }
+
+// The car connecting: the video playing goes on as audio, from where it was. Leaving it: no reload (the phone may be in
+// a pocket), the next track is a video again.
+systemMedia?.onCarConnection?.((on) => {
+  if (on === inCar) return;
+  inCar = on;
+  if (on) carChanged();
+});
 
 if (systemMedia) {
   const p = () => usePlayer.getState();

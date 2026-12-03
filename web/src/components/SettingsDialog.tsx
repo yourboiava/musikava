@@ -371,7 +371,13 @@ function CarSection() {
   const t = useT();
   const carLyrics = useCarLyrics((s) => s.on);
   const setCarLyrics = useCarLyrics((s) => s.set);
-  const [info, setInfo] = useState<{ background?: boolean; xiaomi?: boolean; log: string[] } | null>(null);
+  const [info, setInfo] = useState<{
+    background?: boolean;
+    lockScreen?: boolean;
+    battery?: boolean;
+    xiaomi?: boolean;
+    log: string[];
+  } | null>(null);
   const carPlay = car?.kind === "carPlay";
   useEffect(() => {
     const read = () => void car?.info().then(setInfo).catch(() => {});
@@ -390,25 +396,31 @@ function CarSection() {
       {carPlay ? (
         <p className="rounded-[14px] bg-surface-1 p-3 text-xs text-fg-2 ring-1 ring-line">{t.car.carPlayBody}</p>
       ) : (
-        <div className="flex flex-col gap-2 rounded-[14px] bg-surface-1 p-3 ring-1 ring-line">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium">{t.car.background}</span>
-            <span className={cn("shrink-0 text-xs font-medium", info.background ? "text-accent" : "text-fg-3")}>
-              {info.background ? t.car.allowed : t.car.notAllowed}
-            </span>
-          </div>
-          <p className="text-xs text-fg-2">
-            {t.car.backgroundBody} {info.xiaomi && t.car.backgroundXiaomi}
-          </p>
-          <button
-            type="button"
-            onClick={() => void car?.openBackgroundSettings?.().catch(() => {})}
-            className="flex h-9 items-center self-start rounded-full bg-surface-2 px-4 text-sm font-medium ring-1 ring-line hover:bg-surface-3"
-          >
-            {t.car.allow}
-          </button>
-        </div>
+        <>
+          <CarPermission
+            label={t.car.background}
+            body={`${t.car.backgroundBody} ${info.xiaomi ? t.car.backgroundXiaomi : ""}`}
+            allowed={!!info.background}
+            open={() => car?.openSettings?.("background")}
+            always={!!info.xiaomi}
+          />
+          <CarPermission
+            label={t.car.lockScreen}
+            body={`${t.car.lockScreenBody} ${info.xiaomi ? t.car.lockScreenXiaomi : ""}`}
+            allowed={!!info.lockScreen}
+            // Xiaomi's "Show on lock screen" isn't readable: its page stays reachable once the rest is allowed.
+            open={() => car?.openSettings?.("lockScreen")}
+            always={!!info.xiaomi}
+          />
+          <CarPermission
+            label={t.car.battery}
+            body={t.car.batteryBody}
+            allowed={!!info.battery}
+            open={() => car?.openSettings?.("battery")}
+          />
+        </>
       )}
+      <p className="px-1 text-xs text-fg-3">{t.car.videoInCar}</p>
       <div className="rounded-[14px] bg-surface-1 ring-1 ring-line">
         <SwitchRow label={t.car.lyrics} body={t.car.lyricsBody} checked={carLyrics} onChange={setCarLyrics} />
       </div>
@@ -428,6 +440,44 @@ function CarSection() {
         )}
       </div>
     </section>
+  );
+}
+
+/** One thing Android has to allow for the car: whether it is, why it matters, and the system page for it. */
+function CarPermission({
+  label,
+  body,
+  allowed,
+  open,
+  always,
+}: {
+  label: string;
+  body: string;
+  allowed: boolean;
+  open: () => Promise<void> | undefined;
+  /** The page stays reachable when allowed (something there isn't readable from here). */
+  always?: boolean;
+}) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-2 rounded-[14px] bg-surface-1 p-3 ring-1 ring-line">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium">{label}</span>
+        <span className={cn("shrink-0 text-xs font-medium", allowed ? "text-accent" : "text-fg-3")}>
+          {allowed ? t.car.allowed : t.car.notAllowed}
+        </span>
+      </div>
+      <p className="text-xs text-fg-2">{body.trim()}</p>
+      {(!allowed || always) && (
+        <button
+          type="button"
+          onClick={() => void open()?.catch(() => {})}
+          className="flex h-9 items-center self-start rounded-full bg-surface-2 px-4 text-sm font-medium ring-1 ring-line hover:bg-surface-3"
+        >
+          {t.car.allow}
+        </button>
+      )}
+    </div>
   );
 }
 

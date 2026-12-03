@@ -68,6 +68,8 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
         showButtons()
         playback?.showInCar()
         askForTabs()
+        // In the car: music only, even in Video mode (see the player's inCar).
+        toWeb(["kind": "connection", "connected": true])
         // Musike opened in the car: the last track goes on, as with Android Auto.
         toWeb(["kind": "action", "action": "open"])
     }
@@ -80,6 +82,7 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
         tabs = []
         tabsAsked = false
         asked.removeAll()
+        toWeb(["kind": "connection", "connected": false])
         note("disconnected")
         playback?.showInCar()
     }

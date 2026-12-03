@@ -900,8 +900,16 @@ export const it: Messages = {
     settings: "Android Auto",
     background: "Apri Musike da solo in auto",
     backgroundBody:
-      "Aprendo Musike in Android Auto con l'app chiusa, parte in background e riprende l'ultimo brano. Android lo permette solo con \"Mostra sopra altre app\". Se Android lo trattiene lo stesso (col telefono bloccato, per esempio), riprova per qualche minuto e si apre appena sblocchi il telefono.",
+      "Aprendo Musike in Android Auto con l'app chiusa, parte in background e riprende l'ultimo brano. Col telefono sbloccato Android lo permette solo con \"Mostra sopra altre app\".",
     backgroundXiaomi: "Su Xiaomi attiva anche \"Mostra finestre pop-up durante l'esecuzione in background\".",
+    lockScreen: "Col telefono bloccato",
+    lockScreenBody:
+      "Col telefono bloccato Android non lascia aprire un'app da sola: Musike si mostra sopra la schermata di blocco finché parte la musica, poi la schermata di blocco torna. Servono le notifiche attive e, da Android 14, \"Notifiche a schermo intero\" consentite. Senza, si apre appena sblocchi il telefono.",
+    lockScreenXiaomi: "Su Xiaomi attiva anche \"Mostra sulla schermata di blocco\".",
+    battery: "Batteria senza limiti",
+    batteryBody:
+      "Con l'ottimizzazione della batteria Android può trattenere Musike in background: l'auto aspetta finché apri l'app. \"Non ottimizzare\" (o \"Senza restrizioni\") lo lascia partire e suonare col telefono in tasca.",
+    videoInCar: "In auto Musike suona solo musica, anche in modalità Video: l'audio del video continua da dov'era, e uscendo dall'auto il brano successivo torna video.",
     allowed: "Consentito",
     notAllowed: "Non consentito",
     allow: "Apri impostazioni",

@@ -14,6 +14,17 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Lets Android Auto open the app in the background (granted by the user in Settings > Android Auto). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- With the phone locked, the car opens the app over the lock screen through a full-screen notification
+         (PlaybackService.openOverLockScreen); both allowed by the user in Settings > Android Auto. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Settings > Android Auto can ask for no battery limits, so Android doesn't hold the app back for the car. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Android Auto says whether the phone is in a car (CarLink: no video there). -->
+    <queries>
+        <provider android:authorities="androidx.car.app.connection" />
+    </queries>
 
     <!-- usesCleartextTraffic: a Musike server on the home network is often plain http (the app warns about it).
          Backups leave out the session token: res/xml/backup_rules.xml and data_extraction_rules.xml. -->

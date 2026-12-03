@@ -2,6 +2,19 @@ import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import type { SystemMedia } from "../lib/apiTypes";
 
 /**
+ * What Settings > Android Auto shows: whether the app may open itself from the car (background: "display over other
+ * apps"; lockScreen: with the phone locked, notifications and full-screen launches allowed; battery: no battery
+ * limits), the phone's maker where it has its own permissions, and the car's recent events.
+ */
+export interface CarInfo {
+  background: boolean;
+  lockScreen: boolean;
+  battery: boolean;
+  xiaomi: boolean;
+  log: string[];
+}
+
+/**
  * Bridge to the app's Android side (MusikePlaybackPlugin.java): a foreground service with a media session,
  * so music keeps playing with the screen off and the notification, lock screen and headphone buttons work.
  */
@@ -31,10 +44,16 @@ interface PlaybackPlugin {
   addListener(event: "browse", fn: (e: { request: string; parent: string }) => void): Promise<PluginListenerHandle>;
   /** The car's own requests, kept until heard (the car may ask before the page starts): "open", "playItem", "search". */
   addListener(event: "car", fn: (e: { action: string; value?: string }) => void): Promise<PluginListenerHandle>;
-  carInfo(): Promise<{ background: boolean; xiaomi: boolean; log: string[] }>;
+  carInfo(): Promise<CarInfo>;
+  /** Whether the phone shows the app in a car now (Android Auto); changes come as "carConnection" events. */
+  carConnection(): Promise<{ connected: boolean }>;
+  addListener(event: "carConnection", fn: (e: { connected: boolean }) => void): Promise<PluginListenerHandle>;
+  /** A line in the car's log (Settings > Android Auto), from the page: what it did with the car's requests. */
+  carLog(options: { line: string }): Promise<void>;
+  /** The system page for one of the permissions in CarInfo: "background", "lockScreen", "battery". */
+  openCarSettings(options: { which: "background" | "lockScreen" | "battery" }): Promise<void>;
   /** Waits for another app's sound to end (see SystemMedia.watchOtherAudio); the answer is an "otherAudioEnded" action. */
   watchOtherAudio(options: { on: boolean }): Promise<void>;
-  openBackgroundSettings(): Promise<void>;
   browseResult(options: {
     request: string;
     items: { id: string; title: string; subtitle?: string; browsable?: boolean }[];
@@ -48,8 +67,10 @@ export const Playback = registerPlugin<PlaybackPlugin>("MusikePlayback", {
     update: noop,
     addListener: async () => ({ remove: noop }),
     browseResult: noop,
-    carInfo: async () => ({ background: false, xiaomi: false, log: [] }),
-    openBackgroundSettings: noop,
+    carInfo: async () => ({ background: false, lockScreen: false, battery: false, xiaomi: false, log: [] }),
+    carConnection: async () => ({ connected: false }),
+    carLog: noop,
+    openCarSettings: noop,
     watchOtherAudio: noop,
   }),
 });
@@ -99,7 +120,19 @@ const androidMedia: SystemMedia = {
   watchOtherAudio(on) {
     void Playback.watchOtherAudio({ on }).catch(() => {});
   },
+  onCarConnection(fn) {
+    void Playback.addListener("carConnection", (e) => fn(!!e.connected));
+    void Playback.carConnection().then(
+      (r) => fn(!!r.connected),
+      () => {},
+    );
+  },
 };
+
+/** A line in the car's log from the page (Android; CarPlay keeps its own). */
+export function carLog(line: string) {
+  if (!iosBridge) void Playback.carLog({ line }).catch(() => {});
+}
 
 const iosMedia: SystemMedia = {
   setTrack(track) {
@@ -116,6 +149,9 @@ const iosMedia: SystemMedia = {
       action,
       position,
     ) => handler(action as Parameters<typeof handler>[0], position);
+  },
+  onCarConnection(fn) {
+    carConnectionFns.push(fn);
   },
 };
 
@@ -176,7 +212,8 @@ const androidCar: CarBridge = {
 type CarEvent =
   | { kind: "browse"; request: string; parent: string }
   | { kind: "action"; action: string; value?: string }
-  | { kind: "info"; log: string[]; connected: boolean };
+  | { kind: "info"; log: string[]; connected: boolean }
+  | { kind: "connection"; connected: boolean };
 
 const carHandler = (
   globalThis as { webkit?: { messageHandlers?: { musikeCar?: MessageBridge } } }
@@ -185,6 +222,8 @@ const carHandler = (
 let carBrowse: Parameters<CarBridge["onBrowse"]>[0] | null = null;
 let carAction: Parameters<CarBridge["onAction"]>[0] | null = null;
 const carInfoWaiting: ((e: { log: string[]; connected: boolean }) => void)[] = [];
+/** The player's ear for CarPlay connecting and leaving (iosMedia.onCarConnection). */
+const carConnectionFns: ((connected: boolean) => void)[] = [];
 
 if (carHandler) {
   (globalThis as { __musikeCar?: (e: CarEvent) => void }).__musikeCar = (e) => {
@@ -192,6 +231,7 @@ if (carHandler) {
       carBrowse?.(e.parent, (items) => carHandler.postMessage({ type: "items", request: e.request, items }));
     } else if (e.kind === "action") carAction?.(e.action, e.value);
     else if (e.kind === "info") carInfoWaiting.splice(0).forEach((fn) => fn(e));
+    else if (e.kind === "connection") carConnectionFns.forEach((fn) => fn(e.connected));
   };
 }
 

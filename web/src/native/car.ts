@@ -7,7 +7,7 @@ import { locally, selectCurrent, usePlayer } from "../player/player";
 import { isPersonal } from "../stores/downloads";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
-import { carBridge, type CarItem } from "./media";
+import { carBridge, carLog, type CarItem } from "./media";
 
 // Android Auto (PlaybackService.java browses through here) and CarPlay (MusikeCarPlay.swift): the car's screen lists
 // what you played lately, your favorites, playlists and albums, and the queue, and plays what is picked; voice
@@ -252,6 +252,38 @@ function loadLyrics() {
     .catch(() => {});
 }
 
+/**
+ * What the page did with what the car asked, in the car's log (Settings > Android Auto > Send): the track starting
+ * and how long it took, or why it didn't, and whether the app was on screen. What to look at when the car stays silent.
+ */
+function follow(what: string) {
+  const at = Date.now();
+  const seen = () => document.visibilityState;
+  const title = () => selectCurrent(usePlayer.getState())?.title ?? "?";
+  if (usePlayer.getState().status === "playing") return carLog(`${what}: "${title()}" already playing (${seen()})`);
+  carLog(`${what} (${seen()})`);
+  let done = false;
+  let off = () => {};
+  const finish = (line: string) => {
+    if (done) return;
+    done = true;
+    off();
+    clearTimeout(timer);
+    carLog(line);
+  };
+  const timer = setTimeout(() => {
+    const s = usePlayer.getState();
+    const note = s.statusText && typeof s.statusText === "object" ? `, ${s.statusText.error}` : s.statusText ? `, ${s.statusText}` : "";
+    finish(`not playing after 30 s: ${s.status}${note}, "${title()}" (${seen()})`);
+  }, 30_000);
+  off = usePlayer.subscribe((s) => {
+    if (s.status === "playing") finish(`playing "${title()}" after ${((Date.now() - at) / 1000).toFixed(1)} s (${seen()})`);
+    else if (s.status === "error")
+      finish(`could not play "${title()}": ${s.statusText && typeof s.statusText === "object" ? s.statusText.error : "error"} (${seen()})`);
+    else if (s.blocked) finish(`"${title()}" held back: the app wants a tap (${seen()})`);
+  });
+}
+
 let started = false;
 
 /** Answers the car (it asks only while connected: Android Auto, CarPlay). */
@@ -280,9 +312,16 @@ export function startCar() {
   });
   // Also the requests made before the page started (the car opened the app).
   bridge.onAction((action, value) => {
-    if (action === "open") void resume().catch(() => {});
-    else if (action === "playItem" && value) void play(value).catch(() => {});
-    else if (action === "search") void search(value ?? "").catch(() => {});
+    if (action === "open") {
+      follow("car: open, the last track goes on");
+      void resume().catch(() => {});
+    } else if (action === "playItem" && value) {
+      follow(`car: play ${value}`);
+      void play(value).catch((e: unknown) => carLog(`car: play ${value} failed: ${String(e)}`));
+    } else if (action === "search") {
+      follow("car: voice search");
+      void search(value ?? "").catch(() => {});
+    }
     else if (action === "favorite") carFavorite();
     else if (action === "radio") void carRadio().catch(() => {});
     else if (action === "lyrics") useCarLyrics.getState().set(!useCarLyrics.getState().on);

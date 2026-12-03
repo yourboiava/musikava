@@ -374,7 +374,13 @@ In the car, Musike shows up among the media apps with your favorites, playlists,
 3. In the three-dot menu at the top right, open **Developer settings**, scroll down and turn on **Unknown sources**.
 4. Disconnect from the car and connect again.
 
-To have Musike start by itself when you open it in the car with the app closed, allow **Display over other apps** for Musike (**Settings > Apps > Musike**). With the phone unlocked, it starts with a window of one transparent pixel on screen for a few seconds, which every Android version accepts; with the phone locked Android may still hold it back, so Musike tries again for a few minutes and starts as soon as you unlock the phone. If something doesn't show in the car, **Settings > Android Auto** in Musike keeps a log of the car's requests (and of each attempt to start).
+To have Musike start by itself when you open it in the car with the app closed, **Settings > Android Auto** in Musike lists what Android has to allow, each with a button to its page:
+
+- **Display over other apps:** with the phone unlocked, Musike starts with a window of one transparent pixel on screen for a few seconds, which every Android version accepts.
+- **With the phone locked:** Android lets no app open itself, so Musike opens through a full-screen notification, as an alarm clock does: it shows over the lock screen until the music starts, then the lock screen comes back and the music goes on. It needs notifications on and, from Android 14, full-screen notifications allowed (on Xiaomi also "Show on lock screen"). Without them it starts as soon as you unlock the phone.
+- **No battery limits:** with battery optimization on, Android may hold Musike back in the background.
+
+In the car Musike plays music only, also in Video mode: a video playing goes on as audio from where it was, and once you leave the car the next track is a video again. The same log keeps the car's requests, each attempt to start, and what the app did with each one (the track starting and after how long, or why it didn't): if the car stays silent, send it from there.
 
 Next to play, pause and skip, the car shows Musike's own buttons (the first four, the rest under the car's "more" button):
 

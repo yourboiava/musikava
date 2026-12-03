@@ -1,5 +1,6 @@
 package app.musike.android;
 
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
@@ -67,7 +68,29 @@ public class MusikePlaybackPlugin extends Plugin {
             if (value != null) event.put("value", value);
             notifyListeners("car", event, true);
         };
+        // In the car or not (no video in the car): now, and at each change.
+        CarLink.listener = (connected) -> {
+            JSObject event = new JSObject();
+            event.put("connected", connected);
+            notifyListeners("carConnection", event, true);
+        };
+        CarLink.watch(getContext());
         main.post(PlaybackService::appReady);
+    }
+
+    @PluginMethod
+    public void carConnection(PluginCall call) {
+        JSObject answer = new JSObject();
+        answer.put("connected", CarLink.connected());
+        call.resolve(answer);
+    }
+
+    /** A line in the car's log from the page: what it did with what the car asked (Settings > Android Auto). */
+    @PluginMethod
+    public void carLog(PluginCall call) {
+        String line = call.getString("line", "");
+        if (line != null && !line.isEmpty()) PlaybackService.log("page: " + (line.length() > 300 ? line.substring(0, 300) : line));
+        call.resolve();
     }
 
     /** Settings > Android Auto: whether the app can open itself from the car, and what happened lately. */
@@ -75,6 +98,8 @@ public class MusikePlaybackPlugin extends Plugin {
     public void carInfo(PluginCall call) {
         JSObject info = new JSObject();
         info.put("background", PlaybackService.canStartInBackground(getContext()));
+        info.put("lockScreen", PlaybackService.lockScreenAllowed(getContext()));
+        info.put("battery", PlaybackService.unrestrictedBattery(getContext()));
         info.put("xiaomi", "xiaomi".equalsIgnoreCase(Build.MANUFACTURER));
         JSArray log = new JSArray();
         for (String line : PlaybackService.journal()) log.put(line);
@@ -82,24 +107,50 @@ public class MusikePlaybackPlugin extends Plugin {
         call.resolve(info);
     }
 
-    /** Where Android lets the app open from the background: Xiaomi's own permissions, otherwise "display over apps". */
+    /**
+     * The system page for what Settings > Android Auto asks: "background" (opening from the car), "lockScreen"
+     * (notifications, then full-screen launches; on Xiaomi its own permissions, "Show on lock screen" among them),
+     * "battery" (no battery limits).
+     */
     @PluginMethod
-    public void openBackgroundSettings(PluginCall call) {
+    public void openCarSettings(PluginCall call) {
         Context context = getContext();
         String pkg = context.getPackageName();
-        Intent overlay = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        Intent xiaomi = new Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            context.startActivity("xiaomi".equalsIgnoreCase(Build.MANUFACTURER) ? xiaomi : overlay);
-        } catch (RuntimeException e) {
+        String which = call.getString("which", "background");
+        boolean xiaomi = "xiaomi".equalsIgnoreCase(Build.MANUFACTURER);
+        List<Intent> tries = new ArrayList<>();
+        Intent appSettings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+        Intent miui = new Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", pkg);
+        if ("lockScreen".equals(which)) {
+            NotificationManager n = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            boolean notificationsOn = n != null && n.areNotificationsEnabled();
+            if (!notificationsOn && Build.VERSION.SDK_INT >= 26) {
+                tries.add(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg));
+            } else if (notificationsOn && Build.VERSION.SDK_INT >= 34 && !n.canUseFullScreenIntent()) {
+                tries.add(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + pkg)));
+            } else if (xiaomi) {
+                tries.add(miui);
+            }
+        } else if ("battery".equals(which)) {
+            if (Build.VERSION.SDK_INT >= 23 && !PlaybackService.unrestrictedBattery(context)) {
+                tries.add(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + pkg)));
+            }
+            if (Build.VERSION.SDK_INT >= 23) tries.add(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        } else {
+            if (xiaomi) tries.add(miui);
+            if (Build.VERSION.SDK_INT >= 23) tries.add(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + pkg)));
+        }
+        tries.add(appSettings);
+        for (Intent intent : tries) {
             try {
-                context.startActivity(overlay);
-            } catch (RuntimeException again) {
-                call.reject("unavailable");
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                call.resolve();
                 return;
+            } catch (RuntimeException e) {
+                // not on this phone: the next one
             }
         }
-        call.resolve();
+        call.reject("unavailable");
     }
 
     /** What a folder holds, for Android Auto (the answer to a "browse" event). */
@@ -236,6 +287,8 @@ public class MusikePlaybackPlugin extends Plugin {
         PlaybackService.listener = null;
         PlaybackService.browser = null;
         PlaybackService.car = null;
+        CarLink.listener = null;
+        CarLink.unwatch();
         PlaybackService.shutdown(getContext());
     }
 }

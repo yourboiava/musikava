@@ -513,7 +513,7 @@ export const car: CarSettings | null = onAndroid
   ? {
       kind: "androidAuto",
       info: () => Playback.carInfo(),
-      openBackgroundSettings: () => Playback.openBackgroundSettings(),
+      openSettings: (which) => Playback.openCarSettings({ which }),
       shareLog: async (text) => {
         await Share.share({ title: "Musike Android Auto", text, dialogTitle: "Musike Android Auto" }).catch(() => {});
       },
