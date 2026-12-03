@@ -161,7 +161,7 @@ export const vi: Translation = {
     cantPlay: (title, reason) => `Không phát được "${title}". ${reason}`,
     aTrack: "bài hát này",
     browserCantPlay: "Trình duyệt không phát được định dạng này.",
-    serverDown: "Không kết nối được máy chủ Musike. Nó có đang chạy không?",
+    serverDown: "Không kết nối được máy chủ Musikava. Nó có đang chạy không?",
     streamFailed: "YouTube ngừng phát bài này. Thử lại sau một lát.",
     offline: "Bạn đang ngoại tuyến. Kết nối mạng để nghe nhạc.",
     httpError: (status) => `Lỗi ${status}`,
@@ -264,7 +264,7 @@ export const vi: Translation = {
     failed: "Tìm kiếm thất bại",
     emptyTitle: "Tìm nhiều bài cùng lúc",
     emptyBody:
-      "Musike tìm từng bài và chọn kết quả khớp nhất. Kiểm tra lại, đổi bài nào sai, rồi phát, yêu thích hoặc đưa cả vào danh sách phát.",
+      "Musikava tìm từng bài và chọn kết quả khớp nhất. Kiểm tra lại, đổi bài nào sai, rồi phát, yêu thích hoặc đưa cả vào danh sách phát.",
   },
 
   selection: {
@@ -344,18 +344,19 @@ export const vi: Translation = {
     toStable: "Về Ổn định",
     updateTo: (version) => `Cập nhật lên ${version}`,
     check: "Kiểm tra và cập nhật",
-    noWinget: "Không có winget. Cài yt-dlp thủ công rồi khởi động lại Musike.",
+    noWinget: "Không có winget. Cài yt-dlp thủ công rồi khởi động lại Musikava.",
     starting: "Đang khởi động",
     denoRole: "Giải thử thách của YouTube",
     ffmpegRole: "Ghép video và âm thanh ở chế độ HD",
     depMissingBefore: "Chưa cài. Trong terminal:",
-    depMissingAfter: "rồi khởi động lại Musike.",
+    depMissingAfter: "rồi khởi động lại Musikava.",
   },
 
   customize: {
     accent: "Màu nhấn",
     customColor: "Màu tùy chọn",
     colors: {
+      red: "Đỏ",
       volt: "Volt",
       mint: "Bạc hà",
       aqua: "Xanh nước biển",
@@ -380,12 +381,12 @@ export const vi: Translation = {
 
   backup: {
     yourData: "Dữ liệu của bạn",
-    body: "Mang danh sách phát, mục yêu thích và lịch sử sang máy khác hoặc ứng dụng desktop: xuất tập tin ở đây rồi nhập vào Musike kia.",
+    body: "Mang danh sách phát, mục yêu thích và lịch sử sang máy khác hoặc ứng dụng desktop: xuất tập tin ở đây rồi nhập vào Musikava kia.",
     export: "Xuất",
     exporting: "Đang xuất",
     import: "Nhập",
     importing: "Đang nhập",
-    pickFile: "Chọn tập tin sao lưu Musike",
+    pickFile: "Chọn tập tin sao lưu Musikava",
     created: (playlists, favorites) =>
       `Đã tạo bản sao lưu: ${playlists} danh sách phát và ${favorites} bài yêu thích`,
     exportedAt: (date, time) => `Xuất lúc ${time} ngày ${date}`,
@@ -409,8 +410,8 @@ export const vi: Translation = {
     addedTracks: (n) => `${n} bài được thêm`,
     addedFavorites: (n) => `${n} bài yêu thích`,
     unreadable: "Không đọc được tập tin. Nó phải là bản sao lưu .musike.json.",
-    notBackup: "Tập tin này không phải bản sao lưu Musike.",
-    newer: "Bản sao lưu này do một phiên bản Musike mới hơn tạo. Hãy cập nhật ứng dụng để nhập.",
+    notBackup: "Tập tin này không phải bản sao lưu Musikava.",
+    newer: "Bản sao lưu này do một phiên bản Musikava mới hơn tạo. Hãy cập nhật ứng dụng để nhập.",
   },
 
   toasts: {

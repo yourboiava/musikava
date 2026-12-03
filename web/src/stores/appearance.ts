@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { accentCss, DEFAULT_ACCENT, isHex } from "../lib/accent";
+import { accentCss, DEFAULT_ACCENT, isHex, VOLT } from "../lib/accent";
 
 /** How the app looks and what it shows, per device. The Now Playing panel lives in the UI store (it has a button too). */
 export interface Appearance {
@@ -33,9 +33,10 @@ export const DEFAULT_APPEARANCE: Appearance = {
   greetName: "",
 };
 
-/** Ready-made accents. "volt" is Musike's own. */
+/** Ready-made accents. "red" is Musikava's own; "volt" was the default before (Musike's). */
 export const ACCENTS = [
-  { id: "volt", color: DEFAULT_ACCENT },
+  { id: "red", color: DEFAULT_ACCENT },
+  { id: "volt", color: VOLT },
   { id: "mint", color: "#34d399" },
   { id: "aqua", color: "#22d3ee" },
   { id: "sky", color: "#60a5fa" },
@@ -49,11 +50,18 @@ const KEY = "musike:appearance";
 // The accent CSS itself, so index.html can apply it before the app loads (no flash of the default colour).
 const CSS_KEY = "musike:accent-css";
 
+/**
+ * Saved with the preferences from Musikava on. Without it they're from before, when lime was the default and was
+ * saved like any colour: lime then means "the default", and becomes red; picked again now, it stays.
+ */
+const SAVED_SINCE_RED = 2;
+
 /** Keeps only known keys with the right types: the value may come from an old version or a backup file. */
 export function cleanAppearance(input: unknown): Appearance {
   const v = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const out: Appearance = { ...DEFAULT_APPEARANCE };
-  if (isHex(v.accent)) out.accent = v.accent.toLowerCase();
+  const oldDefault = v.v !== SAVED_SINCE_RED && typeof v.accent === "string" && v.accent.toLowerCase() === VOLT;
+  if (isHex(v.accent) && !oldDefault) out.accent = v.accent.toLowerCase();
   for (const k of Object.keys(DEFAULT_APPEARANCE) as (keyof Appearance)[]) {
     if (typeof DEFAULT_APPEARANCE[k] === "boolean" && typeof v[k] === "boolean") (out[k] as boolean) = v[k];
   }
@@ -86,7 +94,7 @@ function apply(a: Appearance) {
   if (a.texture) delete root.dataset.texture;
   else root.dataset.texture = "off";
   try {
-    localStorage.setItem(KEY, JSON.stringify(a));
+    localStorage.setItem(KEY, JSON.stringify({ ...a, v: SAVED_SINCE_RED }));
     if (custom) localStorage.setItem(CSS_KEY, accentCss(a.accent));
     else localStorage.removeItem(CSS_KEY);
   } catch {
@@ -116,8 +124,8 @@ export const useAppearance = create<AppearanceState>((set, get) => ({
   },
 }));
 
-/** The current preferences without the store's functions (for backups). */
+/** The current preferences without the store's functions (for backups: marked as saved since red, see cleanAppearance). */
 export function currentAppearance(): Appearance {
   const { set: _s, reset: _r, ...a } = useAppearance.getState();
-  return a;
+  return { ...a, v: SAVED_SINCE_RED } as Appearance;
 }

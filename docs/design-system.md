@@ -28,9 +28,9 @@ Uma única cor de acento, **Volt**, sobre grafite frio. Distante do blurple do D
 | `--text` | `#ECEEF2` | `#12141A` |
 | `--text-2` | `#9BA1AD` | `#555B67` |
 | `--text-3` | `#6B717D` | `#7D8390` |
-| `--accent` | `#C3EC52` (Volt) | `#C3EC52` |
-| `--accent-ink` | `#0B0C0F` (texto sobre Volt) | `#0B0C0F` |
-| `--accent-text` | `#C3EC52` | `#4A6300` (contraste AA em fundo claro) |
+| `--accent` | `#E11D2A` (vermelho do Musikava; o Volt `#C3EC52` do Musike segue entre as cores) | `#E11D2A` |
+| `--accent-ink` | `#FFFFFF` (texto sobre o vermelho) | `#FFFFFF` |
+| `--accent-text` | `#E74A55` | `#D81C28` (contraste AA em fundo claro) |
 
 ## Tipografia
 

@@ -1,4 +1,5 @@
 import { desktop } from "../lib/desktop";
+import { APP_WORDMARK } from "../lib/brand";
 import { cn } from "../lib/format";
 import { selectCurrent, usePlayer } from "../player/player";
 import { Equalizer, LogoMark } from "./Brand";
@@ -21,7 +22,7 @@ export function TitleBar() {
       }}
     >
       <LogoMark className="size-[18px] shrink-0 text-accent-text" />
-      <span className="shrink-0 text-[13px] font-semibold tracking-tight">musike</span>
+      <span className="shrink-0 text-[13px] font-semibold tracking-tight">{APP_WORDMARK}</span>
       {track && (
         <span className="flex min-w-0 items-center gap-2 pl-2 text-xs text-fg-3">
           <Equalizer live={live} className="h-3 shrink-0" />

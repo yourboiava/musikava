@@ -18,7 +18,7 @@ import { HttpError } from "./types.js";
 const MB = "https://musicbrainz.org/ws/2";
 const LB = "https://api.listenbrainz.org/1";
 /** Who asks, as MusicBrainz wants: the app, its version, where to find it. */
-const AGENT = "Musike/1.5 ( https://github.com/yourboiava/musike )";
+const AGENT = "Musikava/1.5 ( https://github.com/yourboiava/musike )";
 const TIMEOUT_MS = 15_000;
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));

@@ -1,4 +1,4 @@
-# Musike on any machine with Docker: docker compose up -d, then open http://<this machine>:4180
+# Musikava on any machine with Docker: docker compose up -d, then open http://<this machine>:4180
 services:
   musike:
     image: ghcr.io/yourboiava/musike:latest # this fork; ghcr.io/ernani1234/musike is the original
@@ -11,7 +11,7 @@ services:
       - musike-data:/data # library: playlists, favorites, history
       - musike-cache:/cache # HD videos already downloaded
     environment:
-      # Accounts, each with its own library: open Musike and create the admin, with the setup code from
+      # Accounts, each with its own library: open Musikava and create the admin, with the setup code from
       # "docker logs musike".
       MUSIKE_AUTH: "on"
       # Audio straight from YouTube, about half a second to start; yt-dlp when that's refused.
@@ -19,7 +19,8 @@ services:
       # Your country, for search results (the default is BR).
       MUSIKE_LOCATION: "IT"
       MUSIKE_LANG: "it"
-      # Genres from Last.fm (statistics, genre pages, radio towards a genre): a free API key, kept in .env.
+      # Genres (statistics, genre pages, radio towards a genre) come from MusicBrainz and ListenBrainz, no key needed.
+      # Optional: a Last.fm API key, kept in .env, used instead while it works (Last.fm wants a Pro account for keys).
       MUSIKE_LASTFM_KEY: ${MUSIKE_LASTFM_KEY:-}
       # yt-dlp gets YouTube's proof-of-origin tokens from the "pot" service below. Cookies, if you add them, go
       # in the same line: "--extractor-args ... --cookies /data/cookies.txt".
@@ -33,12 +34,12 @@ services:
       # MUSIKE_TRUST_PROXY: "true" # behind a reverse proxy
     depends_on: [pot]
     restart: unless-stopped
-    # Nothing in Musike needs root's powers: none are given, and none can be gained later.
+    # Nothing in Musikava needs root's powers: none are given, and none can be gained later.
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
   # Proof-of-origin tokens for yt-dlp, so YouTube asks less often to "confirm you're not a bot" (VPNs, shared
-  # networks). Optional: without it Musike works the same, only bot-checked more often. Keep the version in step with
+  # networks). Optional: without it Musikava works the same, only bot-checked more often. Keep the version in step with
   # BGUTIL_VERSION in the Dockerfile.
   pot:
     image: brainicism/bgutil-ytdlp-pot-provider:2.0.2

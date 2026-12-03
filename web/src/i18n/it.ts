@@ -260,7 +260,7 @@ export const it: Messages = {
     botRetry: (minutes) => `Riprovo tra ${minutes} min.`,
     videoBotCheck: "YouTube chiede il controllo anti-bot per i video: per un po' suona l'audio.",
     browserCantPlay: "Il browser non è riuscito a riprodurre questo formato.",
-    serverDown: "Impossibile raggiungere il server di Musike. È in esecuzione?",
+    serverDown: "Impossibile raggiungere il server di Musikava. È in esecuzione?",
     streamFailed: "YouTube ha interrotto l'invio di questo brano. Riprova tra un momento.",
     offline: "Sei offline. Connettiti a Internet per ascoltare musica.",
     httpError: (status) => `Errore ${status}`,
@@ -330,7 +330,7 @@ export const it: Messages = {
     ever: "Da sempre",
     noTop: "Ancora nessun ascolto: un brano conta dopo 30 secondi.",
     standaloneTop:
-      "Su questo telefono da solo gli ascolti non sono conservati per data: questi sono i brani ascoltati negli ultimi 3 mesi, con tutti i loro ascolti. Collegato a un server Musike contano solo gli ascolti di questi 3 mesi.",
+      "Su questo telefono da solo gli ascolti non sono conservati per data: questi sono i brani ascoltati negli ultimi 3 mesi, con tutti i loro ascolti. Collegato a un server Musikava contano solo gli ascolti di questi 3 mesi.",
     albums: "Album",
     singles: "Singoli ed EP",
     artists: "Artisti che segui",
@@ -381,7 +381,7 @@ export const it: Messages = {
     topAlbums: "Album più ascoltati",
     empty: "Nessun ascolto in questo periodo: un brano conta dopo 30 secondi.",
     standalone:
-      "Su questo dispositivo da solo gli ascolti non sono conservati con l'orario, solo i totali: i grafici nel tempo, le ore, i giorni e le serie arrivano con un server Musike, che conserva ogni ascolto.",
+      "Su questo dispositivo da solo gli ascolti non sono conservati con l'orario, solo i totali: i grafici nel tempo, le ore, i giorni e le serie arrivano con un server Musikava, che conserva ogni ascolto.",
     shareReport: "Condividi",
     reportSaved: "Report salvato",
     reportFailed: "Impossibile creare il report",
@@ -448,7 +448,7 @@ export const it: Messages = {
     youtubeLink: "Link YouTube",
     linkError: "Impossibile aprire questo link. Verifica che il video sia pubblico.",
     openPlaylist: "Apri la playlist",
-    notVideoLink: "Musike apre i link a un video, un brano o una playlist di YouTube, e questo non lo è.",
+    notVideoLink: "Musikava apre i link a un video, un brano o una playlist di YouTube, e questo non lo è.",
     failed: "Ricerca non riuscita",
     nothingFound: "Nessun risultato",
     nothingFoundBody: (query, otherTab) => `Nessun risultato per "${query}". Prova con un altro termine o nella scheda ${otherTab}.`,
@@ -487,7 +487,7 @@ export const it: Messages = {
     failed: "Ricerca non riuscita",
     emptyTitle: "Tanti brani in una volta",
     emptyBody:
-      "Musike cerca ogni brano e seleziona il risultato migliore. Controllali, sostituisci quelli sbagliati, poi riproducili, salvali nei preferiti o aggiungili tutti a una playlist.",
+      "Musikava cerca ogni brano e seleziona il risultato migliore. Controllali, sostituisci quelli sbagliati, poi riproducili, salvali nei preferiti o aggiungili tutti a una playlist.",
   },
 
   selection: {
@@ -591,18 +591,19 @@ export const it: Messages = {
     toStable: "Torna a Stabile",
     updateTo: (version) => `Aggiorna a ${version}`,
     check: "Verifica e aggiorna",
-    noWinget: "winget non è disponibile. Installa yt-dlp manualmente e riavvia Musike.",
+    noWinget: "winget non è disponibile. Installa yt-dlp manualmente e riavvia Musikava.",
     starting: "Avvio",
     denoRole: "Risolve le verifiche di YouTube",
     ffmpegRole: "Unisce video e audio in modalità HD",
     depMissingBefore: "Non trovato. Da terminale:",
-    depMissingAfter: "e riavvia Musike.",
+    depMissingAfter: "e riavvia Musikava.",
   },
 
   customize: {
     accent: "Colore principale",
     customColor: "Colore personalizzato",
     colors: {
+      red: "Rosso",
       volt: "Volt",
       mint: "Menta",
       aqua: "Acqua",
@@ -631,12 +632,12 @@ export const it: Messages = {
 
   backup: {
     yourData: "I tuoi dati",
-    body: "Porta playlist, preferiti e cronologia su un altro computer o sull'app desktop: esporta un file qui e importalo nell'altro Musike.",
+    body: "Porta playlist, preferiti e cronologia su un altro computer o sull'app desktop: esporta un file qui e importalo nell'altro Musikava.",
     export: "Esporta",
     exporting: "Esportazione",
     import: "Importa",
     importing: "Importazione",
-    pickFile: "Scegli un file di backup di Musike",
+    pickFile: "Scegli un file di backup di Musikava",
     created: (playlists, favorites) =>
       `Backup creato: ${count(playlists, "playlist", "playlist")} e ${count(favorites, "preferito", "preferiti")}`,
     exportedAt: (date, time) => `Esportato il ${date} alle ${time}`,
@@ -660,8 +661,8 @@ export const it: Messages = {
     addedTracks: (n) => count(n, "brano aggiunto", "brani aggiunti"),
     addedFavorites: (n) => count(n, "preferito", "preferiti"),
     unreadable: "Impossibile leggere il file. Deve essere un backup .musike.json.",
-    notBackup: "Questo file non è un backup di Musike.",
-    newer: "Questo backup è stato creato da una versione più recente di Musike. Aggiorna l'app per importarlo.",
+    notBackup: "Questo file non è un backup di Musikava.",
+    newer: "Questo backup è stato creato da una versione più recente di Musikava. Aggiorna l'app per importarlo.",
     addedArtists: (n) => count(n, "artista", "artisti"),
     addedAlbums: (n) => count(n, "album", "album"),
     addedYtPlaylists: (n) => count(n, "playlist salvata", "playlist salvate"),
@@ -670,7 +671,7 @@ export const it: Messages = {
 
   spotify: {
     title: "Importa da Spotify",
-    body: 'Porta qui le tue playlist di Spotify: apri Exportify, accedi con Spotify e clicca "Export All". Poi scegli lo zip che salva (o uno qualsiasi dei suoi file CSV). Musike cerca ogni brano su YouTube Music.',
+    body: 'Porta qui le tue playlist di Spotify: apri Exportify, accedi con Spotify e clicca "Export All". Poi scegli lo zip che salva (o uno qualsiasi dei suoi file CSV). Musikava cerca ogni brano su YouTube Music.',
     open: "Apri Exportify",
     pick: "Scegli file",
     pickLabel: "Scegli lo zip o i file CSV di Exportify",
@@ -699,9 +700,9 @@ export const it: Messages = {
   server: {
     connected: "Connesso",
     title: "Server",
-    body: "La libreria e la musica su questo telefono, oppure su un server Musike: allora ricerche, libreria e musica passano tutte da lì, con il tuo account.",
+    body: "La libreria e la musica su questo telefono, oppure su un server Musikava: allora ricerche, libreria e musica passano tutte da lì, con il tuo account.",
     thisPhone: "Questo telefono",
-    musikeServer: "Server Musike",
+    musikeServer: "Server Musikava",
     address: "Indirizzo del server",
     placeholder: "http://192.168.1.10:4180",
     connect: "Connetti",
@@ -709,7 +710,7 @@ export const it: Messages = {
     connectedTo: (url) => `Connesso a ${url}`,
     onThisPhone: "La libreria e la musica sono su questo telefono.",
     insecure: "Non cifrato (http): password e ciò che ascolti viaggiano in chiaro. Fuori dalla rete di casa usa https://.",
-    unreachable: "Nessun server Musike risponde a questo indirizzo.",
+    unreachable: "Nessun server Musikava risponde a questo indirizzo.",
     invalidAddress: "Scrivi un indirizzo come http://192.168.1.10:4180.",
     useThisPhone: "Usa invece questo telefono",
     switchBack: "Torna a questo telefono",
@@ -718,7 +719,7 @@ export const it: Messages = {
     copying: "Copia in corso",
     nothingToCopy: "Su questo computer non c'è ancora una libreria.",
     computer: {
-      body: "La libreria e la musica su questo computer, oppure su un server Musike: allora l'app mostra il server, con il tuo account, e riproduce da lì.",
+      body: "La libreria e la musica su questo computer, oppure su un server Musikava: allora l'app mostra il server, con il tuo account, e riproduce da lì.",
       thisDevice: "Questo computer",
       onThisDevice: "La libreria e la musica sono su questo computer.",
       deviceKept: "La libreria del computer resta com'è, pronta per quando torni indietro.",
@@ -730,8 +731,8 @@ export const it: Messages = {
   account: {
     title: "Account",
     signInTitle: "Accedi",
-    signInBody: "Accedi alla tua libreria Musike.",
-    setupTitle: "Configura Musike",
+    signInBody: "Accedi alla tua libreria Musikava.",
+    setupTitle: "Configura Musikava",
     setupBody: "Scegli l'account amministratore. L'amministratore crea gli account di tutti gli altri nelle Impostazioni.",
     username: "Nome utente",
     password: "Password",
@@ -779,7 +780,7 @@ export const it: Messages = {
   },
 
   offline: {
-    gone: "Il server non è raggiungibile: Musike continua da questo dispositivo e invia le tue modifiche quando torna.",
+    gone: "Il server non è raggiungibile: Musikava continua da questo dispositivo e invia le tue modifiche quando torna.",
     back: "Di nuovo sul server.",
     backSent: (n) => (n === 1 ? "Di nuovo sul server: 1 modifica inviata." : `Di nuovo sul server: ${n} modifiche inviate.`),
     needsServer: "Serve il server, che ora non è raggiungibile.",
@@ -787,7 +788,7 @@ export const it: Messages = {
     genresNeedServer:
       "Per i generi serve il server, che ora non è raggiungibile. Tornano appena risponde.",
     status: (since) =>
-      `Il server non risponde dalle ${since}. Musike riproduce e cerca da questo dispositivo, con la libreria com'era in quel momento.`,
+      `Il server non risponde dalle ${since}. Musikava riproduce e cerca da questo dispositivo, con la libreria com'era in quel momento.`,
     pending: (n) => (n === 1 ? "1 modifica in attesa del server." : `${n} modifiche in attesa del server.`),
     retry: "Riprova ora",
     trying: "Provo…",
@@ -804,12 +805,12 @@ export const it: Messages = {
   downloads: {
     settings: "Download",
     settingsBody:
-      "I brani scaricati si ascoltano senza connessione, solo su questo dispositivo. Vanno in una cartella che scegli tu (sul telefono anche la scheda SD), ordinati per artista e album, e restano lì anche se disinstalli Musike.",
+      "I brani scaricati si ascoltano senza connessione, solo su questo dispositivo. Vanno in una cartella che scegli tu (sul telefono anche la scheda SD), ordinati per artista e album, e restano lì anche se disinstalli Musikava.",
     settingsBodyApp:
-      "I brani scaricati si ascoltano senza connessione, solo su questo iPhone. Vanno nella cartella di Musike, ordinati per artista e album; se elimini l'app spariscono anche loro. Vanno avanti anche con Musike in secondo piano o chiusa, e compaiono in Offline quando la riapri.",
-    appFolder: "La cartella di Musike nell'app File",
+      "I brani scaricati si ascoltano senza connessione, solo su questo iPhone. Vanno nella cartella di Musikava, ordinati per artista e album; se elimini l'app spariscono anche loro. Vanno avanti anche con Musikava in secondo piano o chiusa, e compaiono in Offline quando la riapri.",
+    appFolder: "La cartella di Musikava nell'app File",
     appFolderHint:
-      "File > Sul mio iPhone > Musike: i download sono in Downloads. Metti i tuoi file audio in qualsiasi altro punto della cartella (o copiali lì dal computer, con il Finder o iTunes) e li ascolti da Offline > I tuoi file.",
+      "File > Sul mio iPhone > Musikava: i download sono in Downloads. Metti i tuoi file audio in qualsiasi altro punto della cartella (o copiali lì dal computer, con il Finder o iTunes) e li ascolti da Offline > I tuoi file.",
     folder: "Cartella",
     noFolder: "Nessuna cartella scelta",
     pick: "Scegli una cartella",
@@ -870,7 +871,7 @@ export const it: Messages = {
     allBody: "Tutto quello che hai scaricato",
     yourFiles: "I tuoi file",
     yourFilesBody:
-      "File audio nella cartella della tua musica (Impostazioni > Download) che Musike non ha scaricato. Si ascoltano qui, solo su questo dispositivo, e non entrano nelle statistiche.",
+      "File audio nella cartella della tua musica (Impostazioni > Download) che Musikava non ha scaricato. Si ascoltano qui, solo su questo dispositivo, e non entrano nelle statistiche.",
     noFiles: "Nessuno: metti dei file audio nella cartella della tua musica e compaiono qui.",
     empty: "Ancora niente di scaricato",
     emptyBody: "Scarica un brano dal suo menu, o un album o una playlist intera dalla sua pagina: qui si ascolta senza connessione.",
@@ -884,7 +885,7 @@ export const it: Messages = {
     musicPick: "Scegli una cartella",
     musicSame: "Usa quella dei download",
     musicHint:
-      "Musike legge i file audio di questa cartella (anche nelle sottocartelle) e li fa ascoltare da Offline > I tuoi file, solo su questo dispositivo. Non li modifica mai.",
+      "Musikava legge i file audio di questa cartella (anche nelle sottocartelle) e li fa ascoltare da Offline > I tuoi file, solo su questo dispositivo. Non li modifica mai.",
     musicGone: "La cartella della tua musica non è raggiungibile (una scheda SD o un disco scollegati?). Sceglila di nuovo.",
   },
 
@@ -896,20 +897,20 @@ export const it: Messages = {
     recentlyPlayed: "Ascoltati di recente",
     carPlay: "CarPlay",
     carPlayBody:
-      "Musike ha CarPlay: le stesse liste e gli stessi pulsanti di Android Auto, e Siri riproduce quello che chiedi. iOS lo mostra in auto solo in un'app firmata con il permesso CarPlay di Apple, che un account sviluppatore deve chiedere ad Apple: l'IPA delle release non è firmata, quindi installata con Sideloadly o AltStore Musike non compare in CarPlay.",
+      "Musikava ha CarPlay: le stesse liste e gli stessi pulsanti di Android Auto, e Siri riproduce quello che chiedi. iOS lo mostra in auto solo in un'app firmata con il permesso CarPlay di Apple, che un account sviluppatore deve chiedere ad Apple: l'IPA delle release non è firmata, quindi installata con Sideloadly o AltStore Musikava non compare in CarPlay.",
     settings: "Android Auto",
-    background: "Apri Musike da solo in auto",
+    background: "Apri Musikava da solo in auto",
     backgroundBody:
-      "Aprendo Musike in Android Auto con l'app chiusa, parte in background e riprende l'ultimo brano. Col telefono sbloccato Android lo permette solo con \"Mostra sopra altre app\".",
+      "Aprendo Musikava in Android Auto con l'app chiusa, parte in background e riprende l'ultimo brano. Col telefono sbloccato Android lo permette solo con \"Mostra sopra altre app\".",
     backgroundXiaomi: "Su Xiaomi attiva anche \"Mostra finestre pop-up durante l'esecuzione in background\".",
     lockScreen: "Col telefono bloccato",
     lockScreenBody:
-      "Col telefono bloccato Android non lascia aprire un'app da sola: Musike si mostra sopra la schermata di blocco finché parte la musica, poi la schermata di blocco torna. Servono le notifiche attive e, da Android 14, \"Notifiche a schermo intero\" consentite. Senza, si apre appena sblocchi il telefono.",
+      "Col telefono bloccato Android non lascia aprire un'app da sola: Musikava si mostra sopra la schermata di blocco finché parte la musica, poi la schermata di blocco torna. Servono le notifiche attive e, da Android 14, \"Notifiche a schermo intero\" consentite. Senza, si apre appena sblocchi il telefono.",
     lockScreenXiaomi: "Su Xiaomi attiva anche \"Mostra sulla schermata di blocco\".",
     battery: "Batteria senza limiti",
     batteryBody:
-      "Con l'ottimizzazione della batteria Android può trattenere Musike in background: l'auto aspetta finché apri l'app. \"Non ottimizzare\" (o \"Senza restrizioni\") lo lascia partire e suonare col telefono in tasca.",
-    videoInCar: "In auto Musike suona solo musica, anche in modalità Video: l'audio del video continua da dov'era, e uscendo dall'auto il brano successivo torna video.",
+      "Con l'ottimizzazione della batteria Android può trattenere Musikava in background: l'auto aspetta finché apri l'app. \"Non ottimizzare\" (o \"Senza restrizioni\") lo lascia partire e suonare col telefono in tasca.",
+    videoInCar: "In auto Musikava suona solo musica, anche in modalità Video: l'audio del video continua da dov'era, e uscendo dall'auto il brano successivo torna video.",
     allowed: "Consentito",
     notAllowed: "Non consentito",
     allow: "Apri impostazioni",
@@ -936,7 +937,7 @@ export const it: Messages = {
     paused: "In pausa",
     idle: "Nessuna riproduzione",
     connecting: "Connessione...",
-    note: "Musike aperto con il tuo account su un altro dispositivo compare qui. Riproduce un dispositivo alla volta e gli altri lo controllano. Tocca un dispositivo per riprodurre lì.",
+    note: "Musikava aperto con il tuo account su un altro dispositivo compare qui. Riproduce un dispositivo alla volta e gli altri lo controllano. Tocca un dispositivo per riprodurre lì.",
   },
 
   radio: {

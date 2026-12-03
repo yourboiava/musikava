@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name" translatable="false">Musike</string>
-    <string name="title_activity_main" translatable="false">Musike</string>
+    <string name="app_name" translatable="false">Musikava</string>
+    <string name="title_activity_main" translatable="false">Musikava</string>
     <string name="package_name" translatable="false">app.musike.android</string>
     <string name="custom_url_scheme" translatable="false">app.musike.android</string>
     <string name="playback_channel">Playback</string>
@@ -9,7 +9,7 @@
     <string name="playback_pause">Pause</string>
     <string name="playback_next">Next</string>
     <string name="playback_previous">Previous</string>
-    <string name="car_open_app">Open Musike on your phone</string>
+    <string name="car_open_app">Open Musikava on your phone</string>
     <string name="car_open_app_hint">It opens by itself if allowed in Settings, Android Auto, or once the phone is unlocked</string>
     <string name="car_start_channel">Car</string>
     <string name="car_opening">Opening for the car</string>

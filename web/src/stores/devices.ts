@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { APP_NAME } from "../lib/brand";
 import { capabilities, syncAddress } from "../lib/api";
 import { deviceId } from "../lib/device";
 import type { Track } from "../lib/types";
@@ -120,7 +121,7 @@ export function deviceName(ua = navigator.userAgent, app = isApp()): { name: str
   // The desktop app (Electron, showing a Musike server's pages): "Musike (Windows)".
   const browser =
     "musikeDesktop" in window
-      ? "Musike"
+      ? APP_NAME
       : /Edg\//.test(ua)
         ? "Edge"
         : /OPR\//.test(ua)

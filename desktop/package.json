@@ -1,6 +1,6 @@
 {
   "name": "musike-desktop",
-  "productName": "Musike",
+  "productName": "Musikava",
   "version": "1.5.1",
   "description": "Your music, uninterrupted.",
   "author": "Musike",
@@ -18,8 +18,8 @@
   },
   "build": {
     "appId": "app.musike.desktop",
-    "productName": "Musike",
-    "copyright": "Musike",
+    "productName": "Musikava",
+    "copyright": "Musikava, a fork of Musike by Ernani Neto",
     "directories": {
       "output": "out",
       "buildResources": "build"
@@ -100,7 +100,7 @@
       "packageName": "musike"
     },
     "dmg": {
-      "title": "Musike ${version}"
+      "title": "Musikava ${version}"
     },
     "nsis": {
       "oneClick": false,
@@ -108,7 +108,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "Musike",
+      "shortcutName": "Musikava",
       "runAfterFinish": true,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",

@@ -60,7 +60,7 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
     func connect(_ interface: CPInterfaceController) {
         self.interface = interface
         note("connected")
-        let first = CPListTemplate(title: "Musike", sections: [])
+        let first = CPListTemplate(title: "Musikava", sections: [])
         first.emptyViewTitleVariants = [Words.loading]
         placeholder = first
         interface.setRootTemplate(first, animated: false, completion: nil)
@@ -322,7 +322,7 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
         static var loading: String { pick("Loading...", it: "Caricamento...", pt: "Carregando...") }
         static var empty: String { pick("Nothing here", it: "Qui non c'è niente", pt: "Nada aqui") }
         static var openApp: String {
-            pick("Open Musike on the iPhone", it: "Apri Musike sull'iPhone", pt: "Abra o Musike no iPhone")
+            pick("Open Musikava on the iPhone", it: "Apri Musikava sull'iPhone", pt: "Abra o Musikava no iPhone")
         }
     }
 }

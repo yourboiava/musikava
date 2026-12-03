@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { getT, useT } from "../i18n";
 import { api, capabilities, explainStreamError, link, streamSource, systemMedia, type ApiError, type ErrorCode } from "../lib/api";
 import { createAudio } from "../lib/audio";
+import { APP_NAME } from "../lib/brand";
 import { desktop } from "../lib/desktop";
 import { shuffled } from "../lib/format";
 import type { Track } from "../lib/types";
@@ -1697,7 +1698,7 @@ if (typeof document !== "undefined") {
   let lastTitle = "";
   const syncTitle = () => {
     const track = selectShown(usePlayer.getState());
-    const title = track ? [track.title, track.artist].filter(Boolean).join(" · ") : "Musike";
+    const title = track ? [track.title, track.artist].filter(Boolean).join(" · ") : APP_NAME;
     if (title === lastTitle) return;
     lastTitle = title;
     document.title = title;

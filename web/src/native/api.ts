@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { APP_NAME } from "../lib/brand";
 import { App } from "@capacitor/app";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
@@ -515,7 +516,7 @@ export const car: CarSettings | null = onAndroid
       info: () => Playback.carInfo(),
       openSettings: (which) => Playback.openCarSettings({ which }),
       shareLog: async (text) => {
-        await Share.share({ title: "Musike Android Auto", text, dialogTitle: "Musike Android Auto" }).catch(() => {});
+        await Share.share({ title: `${APP_NAME} Android Auto`, text, dialogTitle: `${APP_NAME} Android Auto` }).catch(() => {});
       },
     }
   : onIos && carBridge
@@ -523,7 +524,7 @@ export const car: CarSettings | null = onAndroid
         kind: "carPlay",
         info: () => carPlayInfo(),
         shareLog: async (text) => {
-          await Share.share({ title: "Musike CarPlay", text, dialogTitle: "Musike CarPlay" }).catch(() => {});
+          await Share.share({ title: `${APP_NAME} CarPlay`, text, dialogTitle: `${APP_NAME} CarPlay` }).catch(() => {});
         },
       }
     : null;

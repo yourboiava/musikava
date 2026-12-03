@@ -1,4 +1,5 @@
 import { getLang, getT, isLang, useI18n } from "../i18n";
+import { APP_NAME } from "./brand";
 import { toQuality, usePlayer } from "../player/player";
 import { cleanAppearance, currentAppearance, useAppearance, type Appearance } from "../stores/appearance";
 import { useLibrary } from "../stores/library";
@@ -42,7 +43,7 @@ export async function createBackup(): Promise<Backup> {
     format: "musike-backup",
     version: 1,
     exportedAt: new Date().toISOString(),
-    app: `Musike ${__APP_VERSION__}`,
+    app: `${APP_NAME} ${__APP_VERSION__}`,
     library: {
       favorites: library.favorites,
       playlists: library.playlists,

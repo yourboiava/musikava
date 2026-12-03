@@ -1,4 +1,5 @@
 import { CapacitorHttp } from "@capacitor/core";
+import { APP_NAME } from "../lib/brand";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import type { DeviceFile, DownloadsBackend, SavedFile } from "../lib/apiTypes";
 import { base64Head, base64Length, coded, extensionOf, isAudioName, MIME, rangeLoop } from "../lib/rangeLoop";
@@ -128,7 +129,7 @@ export function iosDownloads(source: DownloadsBackend["source"]): DownloadsBacke
 
     async pickFolder() {
       await documentsUrl();
-      return { tree: IOS_TREE, name: "Musike", base: "Downloads" };
+      return { tree: IOS_TREE, name: APP_NAME, base: "Downloads" };
     },
 
     async canWrite(tree) {

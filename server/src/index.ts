@@ -34,16 +34,16 @@ const lan = Object.values(networkInterfaces())
   .flat()
   .filter((i) => i && i.family === "IPv4" && !i.internal)
   .map((i) => `http://${i!.address}:${port}`);
-console.log(`\n  Musike is running`);
+console.log(`\n  Musikava is running`);
 console.log(`  Local:   http://localhost:${port}`);
 for (const url of lan) console.log(`  Network: ${url}`);
 if (!existsSync(config.webDist)) console.log(`  (web app not built: run "pnpm build" or use "pnpm dev")`);
-console.log(`  yt-dlp:  ${tools.ytdlp ?? "NOT FOUND (install it from Musike's Settings)"}${config.ytdlpChannel ? ` (kept on ${config.ytdlpChannel})` : ""}`);
+console.log(`  yt-dlp:  ${tools.ytdlp ?? "NOT FOUND (install it from Musikava's Settings)"}${config.ytdlpChannel ? ` (kept on ${config.ytdlpChannel})` : ""}`);
 if (!tools.deno) console.log(`  Deno:    not found (YouTube may fail without it)`);
 if (!tools.ffmpeg) console.log(`  FFmpeg:  not found (HD video unavailable)`);
 console.log(`  Data:    ${path.relative(process.cwd(), config.dataDir) || config.dataDir}`);
 console.log(`  Library: ${library === "sqlite" ? "musike.db (SQLite)" : "library.json"}`);
 console.log(
-  `  Accounts: ${accounts === "off" ? "off" : accounts === "setup" ? "on, waiting for the admin: open Musike in a browser to choose the password" : "on"}${setupCode ? "" : "\n"}`,
+  `  Accounts: ${accounts === "off" ? "off" : accounts === "setup" ? "on, waiting for the admin: open Musikava in a browser to choose the password" : "on"}${setupCode ? "" : "\n"}`,
 );
 if (setupCode) console.log(`  Setup code: ${setupCode} (asked when you create the admin)\n`);

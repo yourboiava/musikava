@@ -71,7 +71,7 @@ export async function checkLastfmKey(k: string): Promise<void> {
   if (!/^[0-9a-z]{16,64}$/i.test(given)) throw new HttpError(400, msg("lastfmBadKey"));
   const url = new URL(BASE);
   for (const [n, v] of Object.entries({ method: "chart.gettoptags", limit: 1, api_key: given, format: "json" })) url.searchParams.set(n, String(v));
-  const res = await (config.fetch ?? fetch)(url, { headers: { "user-agent": "Musike (self-hosted music player)" } }).catch(() => null);
+  const res = await (config.fetch ?? fetch)(url, { headers: { "user-agent": "Musikava (self-hosted music player)" } }).catch(() => null);
   const body = (await res?.json().catch(() => null)) as { error?: number; message?: string } | null;
   if (wantsPro(body)) throw new HttpError(402, msg("lastfmPro"));
   // 10: not a key; 26: suspended.
@@ -195,7 +195,7 @@ async function call<T>(method: string, params: Record<string, string | number>):
   const url = new URL(BASE);
   for (const [k, v] of Object.entries({ method, ...params, api_key: key, format: "json" })) url.searchParams.set(k, String(v));
   return slot(async () => {
-    const res = await (config.fetch ?? fetch)(url, { headers: { "user-agent": "Musike (self-hosted music player)" } }).catch(() => null);
+    const res = await (config.fetch ?? fetch)(url, { headers: { "user-agent": "Musikava (self-hosted music player)" } }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { error?: number; message?: string } | null;
     // 6: no such artist or tag. Anything else (a wrong key, 29 too many requests) is Last.fm's trouble.
     if (body?.error === 6) return {} as T;

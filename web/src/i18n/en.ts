@@ -1,5 +1,5 @@
 /**
- * English: Musike's own language and the source of truth for every other one.
+ * English: Musikava's own language and the source of truth for every other one.
  * Other languages are typed as `Messages`, so a missing or extra key fails the build.
  */
 
@@ -267,7 +267,7 @@ export const en = {
     botRetry: (minutes: number) => `Trying again in ${minutes} min.`,
     videoBotCheck: "YouTube is asking for a bot check on video: playing the audio for a while.",
     browserCantPlay: "The browser couldn't play this format.",
-    serverDown: "Can't reach the Musike server. Is it running?",
+    serverDown: "Can't reach the Musikava server. Is it running?",
     streamFailed: "YouTube stopped serving this track. Try it again in a moment.",
     offline: "You're offline. Connect to the internet to play music.",
     httpError: (status: number) => `Error ${status}`,
@@ -337,7 +337,7 @@ export const en = {
     ever: "All time",
     noTop: "Nothing played yet: a track counts after 30 seconds.",
     standaloneTop:
-      "On this phone on its own, plays aren't kept by date: these are the tracks played in the last 3 months, by all their plays. Connected to a Musike server, only the plays of these 3 months count.",
+      "On this phone on its own, plays aren't kept by date: these are the tracks played in the last 3 months, by all their plays. Connected to a Musikava server, only the plays of these 3 months count.",
     albums: "Albums",
     singles: "Singles & EPs",
     artists: "Artists you follow",
@@ -388,7 +388,7 @@ export const en = {
     topAlbums: "Top albums",
     empty: "No plays in this period: a track counts after 30 seconds.",
     standalone:
-      "On this device on its own, plays aren't kept with their time, only totals: the charts over time, the hours, days and streaks come with a Musike server, which keeps every play.",
+      "On this device on its own, plays aren't kept with their time, only totals: the charts over time, the hours, days and streaks come with a Musikava server, which keeps every play.",
     shareReport: "Share",
     reportSaved: "Report saved",
     reportFailed: "Couldn't make the report",
@@ -455,7 +455,7 @@ export const en = {
     youtubeLink: "YouTube link",
     linkError: "Couldn't open this link. Check that the video is public.",
     openPlaylist: "Open the playlist",
-    notVideoLink: "Musike opens links to a YouTube video, song or playlist, and this one isn't one.",
+    notVideoLink: "Musikava opens links to a YouTube video, song or playlist, and this one isn't one.",
     failed: "Search failed",
     nothingFound: "Nothing found",
     nothingFoundBody: (query: string, otherTab: string) => `No results for "${query}". Try another term or the ${otherTab} tab.`,
@@ -494,7 +494,7 @@ export const en = {
     failed: "Search failed",
     emptyTitle: "Many songs at once",
     emptyBody:
-      "Musike searches for each one and picks the best match. Check them, swap any that came out wrong, then play, favorite or send them all to a playlist.",
+      "Musikava searches for each one and picks the best match. Check them, swap any that came out wrong, then play, favorite or send them all to a playlist.",
   },
 
   selection: {
@@ -598,18 +598,19 @@ export const en = {
     toStable: "Back to Stable",
     updateTo: (version: string) => `Update to ${version}`,
     check: "Check and update",
-    noWinget: "winget isn't available. Install yt-dlp manually and restart Musike.",
+    noWinget: "winget isn't available. Install yt-dlp manually and restart Musikava.",
     starting: "Starting",
     denoRole: "Solves YouTube's challenges",
     ffmpegRole: "Merges video and audio in HD mode",
     depMissingBefore: "Not found. In a terminal:",
-    depMissingAfter: "and restart Musike.",
+    depMissingAfter: "and restart Musikava.",
   },
 
   customize: {
     accent: "Accent color",
     customColor: "Custom color",
     colors: {
+      red: "Red",
       volt: "Volt",
       mint: "Mint",
       aqua: "Aqua",
@@ -638,12 +639,12 @@ export const en = {
 
   backup: {
     yourData: "Your data",
-    body: "Take your playlists, favorites and history to another computer or to the desktop app: export a file here and import it into the other Musike.",
+    body: "Take your playlists, favorites and history to another computer or to the desktop app: export a file here and import it into the other Musikava.",
     export: "Export",
     exporting: "Exporting",
     import: "Import",
     importing: "Importing",
-    pickFile: "Choose a Musike backup file",
+    pickFile: "Choose a Musikava backup file",
     created: (playlists: number, favorites: number) =>
       `Backup created: ${count(playlists, "playlist", "playlists")} and ${count(favorites, "favorite", "favorites")}`,
     exportedAt: (date: string, time: string) => `Exported on ${date} at ${time}`,
@@ -671,13 +672,13 @@ export const en = {
     addedYtPlaylists: (n: number) => count(n, "saved playlist", "saved playlists"),
     addedPlays: (n: number) => count(n, "played track", "played tracks"),
     unreadable: "Couldn't read the file. It needs to be a .musike.json backup.",
-    notBackup: "This file isn't a Musike backup.",
-    newer: "This backup was made by a newer Musike. Update the app to import it.",
+    notBackup: "This file isn't a Musikava backup.",
+    newer: "This backup was made by a newer Musikava. Update the app to import it.",
   },
 
   spotify: {
     title: "Import from Spotify",
-    body: 'Bring your Spotify playlists: open Exportify, sign in with Spotify and click "Export All". Then pick the zip it saves (or any of its CSV files). Musike finds every song on YouTube Music.',
+    body: 'Bring your Spotify playlists: open Exportify, sign in with Spotify and click "Export All". Then pick the zip it saves (or any of its CSV files). Musikava finds every song on YouTube Music.',
     open: "Open Exportify",
     pick: "Choose file",
     pickLabel: "Choose the Exportify zip or CSV files",
@@ -706,9 +707,9 @@ export const en = {
   server: {
     connected: "Connected",
     title: "Server",
-    body: "Your library and music on this phone, or on a Musike server: then searches, your library and the music all go through it, with your account.",
+    body: "Your library and music on this phone, or on a Musikava server: then searches, your library and the music all go through it, with your account.",
     thisPhone: "This phone",
-    musikeServer: "Musike server",
+    musikeServer: "Musikava server",
     address: "Server address",
     placeholder: "http://192.168.1.10:4180",
     connect: "Connect",
@@ -716,7 +717,7 @@ export const en = {
     connectedTo: (url: string) => `Connected to ${url}`,
     onThisPhone: "The library and the music are on this phone.",
     insecure: "Not encrypted (http): your password and what you play travel in the clear. Outside your home network, use https://.",
-    unreachable: "No Musike server answers at this address.",
+    unreachable: "No Musikava server answers at this address.",
     invalidAddress: "Write an address like http://192.168.1.10:4180.",
     useThisPhone: "Use this phone instead",
     switchBack: "Back to this phone",
@@ -726,7 +727,7 @@ export const en = {
     nothingToCopy: "There is no library on this computer yet.",
     // The desktop app: the same choice, for this computer.
     computer: {
-      body: "Your library and music on this computer, or on a Musike server: then the app shows the server, with your account, and plays from it.",
+      body: "Your library and music on this computer, or on a Musikava server: then the app shows the server, with your account, and plays from it.",
       thisDevice: "This computer",
       onThisDevice: "The library and the music are on this computer.",
       deviceKept: "The computer's own library stays as it is, ready for when you switch back.",
@@ -738,8 +739,8 @@ export const en = {
   account: {
     title: "Account",
     signInTitle: "Sign in",
-    signInBody: "Sign in to your Musike library.",
-    setupTitle: "Set up Musike",
+    signInBody: "Sign in to your Musikava library.",
+    setupTitle: "Set up Musikava",
     setupBody: "Choose the admin account. The admin creates everyone else's account in Settings.",
     username: "Username",
     password: "Password",
@@ -788,14 +789,14 @@ export const en = {
 
   // The Android app connected to a server that can't be reached.
   offline: {
-    gone: "The server can't be reached: Musike goes on from this device and sends your changes when it's back.",
+    gone: "The server can't be reached: Musikava goes on from this device and sends your changes when it's back.",
     back: "Back on the server.",
     backSent: (n: number) => (n === 1 ? "Back on the server: 1 change sent." : `Back on the server: ${n} changes sent.`),
     needsServer: "This needs the server, which can't be reached right now.",
     slow: "The server is taking too long to answer: try again in a moment.",
     genresNeedServer:
       "Genres need the server, and it can't be reached right now. They come back as soon as it answers.",
-    status: (since: string) => `The server hasn't answered since ${since}. Musike plays and searches from this device, with your library as it was then.`,
+    status: (since: string) => `The server hasn't answered since ${since}. Musikava plays and searches from this device, with your library as it was then.`,
     pending: (n: number) => (n === 1 ? "1 change waiting for the server." : `${n} changes waiting for the server.`),
     retry: "Try now",
     trying: "Trying…",
@@ -814,12 +815,12 @@ export const en = {
   downloads: {
     settings: "Downloads",
     settingsBody:
-      "Downloaded tracks play without a connection, on this device only. They go to a folder you pick (on a phone, its SD card too), sorted by artist and album, and they stay there if you uninstall Musike.",
+      "Downloaded tracks play without a connection, on this device only. They go to a folder you pick (on a phone, its SD card too), sorted by artist and album, and they stay there if you uninstall Musikava.",
     settingsBodyApp:
-      "Downloaded tracks play without a connection, on this iPhone only. They go to Musike's own folder, sorted by artist and album; deleting the app deletes them too. They go on with Musike in the background or closed, and show up in Offline when you open it again.",
-    appFolder: "Musike's folder in the Files app",
+      "Downloaded tracks play without a connection, on this iPhone only. They go to Musikava's own folder, sorted by artist and album; deleting the app deletes them too. They go on with Musikava in the background or closed, and show up in Offline when you open it again.",
+    appFolder: "Musikava's folder in the Files app",
     appFolderHint:
-      "Files > On My iPhone > Musike: the downloads are in Downloads. Put your own audio files anywhere else in the folder (or copy them there from a computer, with Finder or iTunes) and they play from Offline > Your files.",
+      "Files > On My iPhone > Musikava: the downloads are in Downloads. Put your own audio files anywhere else in the folder (or copy them there from a computer, with Finder or iTunes) and they play from Offline > Your files.",
     folder: "Folder",
     noFolder: "No folder picked yet",
     pick: "Pick a folder",
@@ -880,7 +881,7 @@ export const en = {
     allBody: "Everything downloaded",
     yourFiles: "Your files",
     yourFilesBody:
-      "Audio files in the folder of your music (Settings > Downloads) that Musike didn't download. They play here, on this device only, and don't count in your stats.",
+      "Audio files in the folder of your music (Settings > Downloads) that Musikava didn't download. They play here, on this device only, and don't count in your stats.",
     noFiles: "None: put audio files in the folder of your music and they show up here.",
     empty: "Nothing downloaded yet",
     emptyBody: "Download a track from its menu, or a whole album or playlist from its page: it plays here without a connection.",
@@ -894,7 +895,7 @@ export const en = {
     musicPick: "Pick a folder",
     musicSame: "Use the downloads folder",
     musicHint:
-      "Musike reads the audio files in this folder (and its subfolders) and plays them from Offline > Your files, on this device only. It never changes them.",
+      "Musikava reads the audio files in this folder (and its subfolders) and plays them from Offline > Your files, on this device only. It never changes them.",
     musicGone: "The folder of your music can't be reached (an SD card or a drive taken out?). Pick it again.",
   },
 
@@ -907,20 +908,20 @@ export const en = {
     recentlyPlayed: "Recently played",
     carPlay: "CarPlay",
     carPlayBody:
-      "Musike has CarPlay: the same lists and buttons as Android Auto, and Siri plays what you ask for. iOS shows it in the car only in an app signed with Apple's CarPlay permission, which a developer account has to ask Apple for: the IPA of the releases is not signed, so installed with Sideloadly or AltStore Musike doesn't appear in CarPlay.",
+      "Musikava has CarPlay: the same lists and buttons as Android Auto, and Siri plays what you ask for. iOS shows it in the car only in an app signed with Apple's CarPlay permission, which a developer account has to ask Apple for: the IPA of the releases is not signed, so installed with Sideloadly or AltStore Musikava doesn't appear in CarPlay.",
     settings: "Android Auto",
-    background: "Open Musike by itself in the car",
+    background: "Open Musikava by itself in the car",
     backgroundBody:
-      "Opening Musike in Android Auto with the app closed starts it in the background and resumes your last track. With the phone unlocked Android allows it only with \"Display over other apps\".",
+      "Opening Musikava in Android Auto with the app closed starts it in the background and resumes your last track. With the phone unlocked Android allows it only with \"Display over other apps\".",
     backgroundXiaomi: "On Xiaomi, also turn on \"Display pop-up windows while running in the background\".",
     lockScreen: "With the phone locked",
     lockScreenBody:
-      "With the phone locked Android doesn't let an app open itself: Musike shows over the lock screen until the music starts, then the lock screen comes back. It needs notifications on and, from Android 14, \"Full-screen notifications\" allowed. Without them it opens as soon as you unlock the phone.",
+      "With the phone locked Android doesn't let an app open itself: Musikava shows over the lock screen until the music starts, then the lock screen comes back. It needs notifications on and, from Android 14, \"Full-screen notifications\" allowed. Without them it opens as soon as you unlock the phone.",
     lockScreenXiaomi: "On Xiaomi, also turn on \"Show on lock screen\".",
     battery: "No battery limits",
     batteryBody:
-      "With battery optimization on, Android may hold Musike back in the background: the car then waits until you open the app. \"Don't optimize\" (or \"Unrestricted\") lets it start and play with the phone in your pocket.",
-    videoInCar: "In the car Musike plays music only, also in Video mode: the video's sound goes on as audio from where it was, and leaving the car the next track is a video again.",
+      "With battery optimization on, Android may hold Musikava back in the background: the car then waits until you open the app. \"Don't optimize\" (or \"Unrestricted\") lets it start and play with the phone in your pocket.",
+    videoInCar: "In the car Musikava plays music only, also in Video mode: the video's sound goes on as audio from where it was, and leaving the car the next track is a video again.",
     allowed: "Allowed",
     notAllowed: "Not allowed",
     allow: "Open settings",
@@ -946,7 +947,7 @@ export const en = {
     paused: "Paused",
     idle: "Not playing",
     connecting: "Connecting...",
-    note: "Musike open with your account on another device shows up here. One device plays at a time, and the others control it. Tap a device to play there.",
+    note: "Musikava open with your account on another device shows up here. One device plays at a time, and the others control it. Tap a device to play there.",
   },
 
   radio: {

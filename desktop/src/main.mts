@@ -22,7 +22,9 @@ if (!app.requestSingleInstanceLock()) {
 // Downloads play from musike-media: (files.ts); a scheme's privileges are set before the app is ready.
 registerMediaScheme();
 
-// Everything the user owns lives in their profile, so updates and reinstalls keep it.
+// Everything the user owns lives in their profile, so updates and reinstalls keep it. The folder keeps Musike's name
+// (%APPDATA%\Musike), from before the app was called Musikava: the library, settings and downloads' list stay there.
+app.setPath("userData", path.join(app.getPath("appData"), "Musike"));
 const userData = app.getPath("userData");
 process.env.MUSIKE_DATA_DIR = path.join(userData, "data");
 process.env.MUSIKE_CACHE_DIR = path.join(userData, "cache");
@@ -153,18 +155,18 @@ async function reachable(url: string): Promise<boolean> {
 let lang: Lang = readSettings().lang ?? "en";
 
 const SERVER_DOWN: Record<Lang, (url: string) => string> = {
-  en: (url) => `no Musike server answers at ${url}.`,
-  "pt-BR": (url) => `nenhum servidor Musike responde em ${url}.`,
-  it: (url) => `nessun server Musike risponde a ${url}.`,
-  vi: (url) => `không có máy chủ Musike nào trả lời tại ${url}.`,
+  en: (url) => `no Musikava server answers at ${url}.`,
+  "pt-BR": (url) => `nenhum servidor Musikava responde em ${url}.`,
+  it: (url) => `nessun server Musikava risponde a ${url}.`,
+  vi: (url) => `không có máy chủ Musikava nào trả lời tại ${url}.`,
 };
 
 // Asked before a server's own page connects the app to a server.
 const CONNECT: Record<Lang, { buttons: string[]; message: (url: string) => string }> = {
-  en: { buttons: ["Connect", "Cancel"], message: (url) => `Connect Musike to ${url}?` },
-  "pt-BR": { buttons: ["Conectar", "Cancelar"], message: (url) => `Conectar o Musike a ${url}?` },
-  it: { buttons: ["Connetti", "Annulla"], message: (url) => `Connettere Musike a ${url}?` },
-  vi: { buttons: ["Kết nối", "Hủy"], message: (url) => `Kết nối Musike với ${url}?` },
+  en: { buttons: ["Connect", "Cancel"], message: (url) => `Connect Musikava to ${url}?` },
+  "pt-BR": { buttons: ["Conectar", "Cancelar"], message: (url) => `Conectar o Musikava a ${url}?` },
+  it: { buttons: ["Connetti", "Annulla"], message: (url) => `Connettere Musikava a ${url}?` },
+  vi: { buttons: ["Kết nối", "Hủy"], message: (url) => `Kết nối Musikava với ${url}?` },
 };
 
 function readWindowState(): WindowState {
@@ -258,7 +260,7 @@ function createMainWindow(url: string): BrowserWindow {
     minWidth: 380,
     minHeight: 560,
     show: false,
-    title: "Musike",
+    title: "Musikava",
     icon: path.join(here, "icon.png"),
     backgroundColor: THEME.dark.color,
     // Our own title bar (drawn by the web app) with the native window buttons on top of it:

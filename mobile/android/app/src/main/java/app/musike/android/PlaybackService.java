@@ -872,7 +872,7 @@ public class PlaybackService extends MediaBrowserService {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setShowWhen(false)
             .setOngoing(state.playing)
-            .setColor(0xFFC3EC52)
+            .setColor(0xFFE11D2A)
             .addAction(action(R.drawable.ic_media_previous, R.string.playback_previous, "previous"))
             .addAction(
                 state.playing
