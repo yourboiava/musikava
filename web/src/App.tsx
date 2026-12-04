@@ -104,6 +104,14 @@ export default function App() {
   // Android Auto's lists (the Android app only).
   useEffect(() => startCar?.(), []);
 
+  // The iPhone app's check in the iOS Simulator (.github/workflows/ios.yml) waits for this line in the app's output
+  // (Capacitor passes the console on in a Debug build): the page is up, whatever the Simulator manages to draw.
+  useEffect(() => {
+    if ((globalThis as { webkit?: { messageHandlers?: { bridge?: unknown } } }).webkit?.messageHandlers?.bridge) {
+      requestAnimationFrame(() => console.info("[musikava] page shown"));
+    }
+  }, []);
+
   // A YouTube link opened with the Android app, or shared to it, plays right away.
   useEffect(() => openedLinks?.((url) => void playLink(url, (path) => navigate(path))), [navigate]);
 

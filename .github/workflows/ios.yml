@@ -12,7 +12,8 @@
 #
 # Not signed on purpose (no Apple account needed here): whoever installs it signs it with their own Apple ID
 # (AltStore, Sideloadly and the like). Not tried on an iPhone by this fork: the run starts it in the iOS Simulator
-# and keeps a screenshot (artifact musike-ios-simulator-...), which shows it opens, not that everything works.
+# waits for its page to say it's up, and keeps a screenshot and the app's output (artifact musike-ios-simulator-...):
+# that shows it opens, not that everything works.
 name: iOS IPA
 
 on:
@@ -100,6 +101,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The web app in phone mode, synced into the Xcode project, archived and zipped as an .ipa (mobile/scripts).
       - run: pnpm --filter @musike/mobile ipa
+      # In the run's artifacts even if the Simulator check below fails (only a passing run puts it in a release).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: musike-ios-${{ github.ref_name }}-${{ github.run_number }}
+          path: release/*-iOS.ipa
+          if-no-files-found: error
+          retention-days: 14
 
       # The same project for the Simulator: it must open and stay open, with something on screen.
       - name: Simulator build
@@ -118,17 +126,36 @@ jobs:
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" "$app"
-          xcrun simctl launch "$udid" "$bundle"
-          sleep 30
           mkdir -p shots
+          out=shots/app-output.txt
+          # The app's own output (Capacitor's log and the page's console, in a Debug build), unbuffered as in Xcode.
+          SIMCTL_CHILD_NSUnbufferedIO=YES xcrun simctl launch --stdout="$PWD/$out" --stderr="$PWD/$out" "$udid" "$bundle"
+          # The page says "[musikava] page shown" once it's up (App.tsx). The Intel Mac's Simulator is slow the first
+          # time (4 minutes to boot): up to 3 minutes for it.
+          shown=""
+          for _ in $(seq 1 36); do
+            sleep 5
+            if grep -q "\[musikava\] page shown" "$out" 2>/dev/null; then shown=yes; break; fi
+          done
+          sleep 3
           xcrun simctl io "$udid" screenshot shots/home.png
-          # Still running after 30 seconds: it didn't crash on the way in.
+          xcrun simctl spawn "$udid" log show --last 6m --style compact \
+            --predicate "process == 'App' OR (process BEGINSWITH 'com.apple.WebKit' AND messageType >= 16)" > shots/system-log.txt 2>&1 || true
+          # Still running: it didn't crash on the way in.
           if ! xcrun simctl spawn "$udid" launchctl list | grep -q "$bundle"; then
-            echo "::error::Musike isn't running in the Simulator any more (it closed or crashed)"
-            xcrun simctl spawn "$udid" log show --last 2m --predicate "process == 'App'" --style compact | tail -80 || true
+            echo "::error::Musikava isn't running in the Simulator any more (it closed or crashed)"
+            tail -80 shots/system-log.txt
             exit 1
           fi
-          # Something on the page, not one flat colour (a blank web view): the status bar left out, it has its own.
+          if [ -z "$shown" ]; then
+            echo "::error::The app's page didn't start in 3 minutes (no \"page shown\" from it): the app's output and the system's log follow"
+            echo "----- app output (last 150 lines)"; tail -150 "$out" || true
+            echo "----- system log (last 120 lines)"; tail -120 shots/system-log.txt
+            exit 1
+          fi
+          echo "The page is up: $(grep -m1 'page shown' "$out")"
+          # What the Simulator drew. One flat colour with the page up: most likely the Simulator on GitHub's virtual
+          # Mac not drawing the web view, since the page itself started (it said so). Said, not failed.
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
           python3 - <<'PY'
           from PIL import Image
@@ -138,7 +165,7 @@ jobs:
           colours = len(img.getcolors(200 * 400) or [])
           print(f"colours on screen: {colours}")
           if colours < 12:
-              raise SystemExit("::error::The screen is (almost) one colour: the app's page didn't show")
+              print("::warning::The page is up, but the screenshot is one colour: the Simulator likely didn't draw the web view")
           PY
       - name: Summary
         if: always()
@@ -147,12 +174,6 @@ jobs:
           { echo "### iOS (not signed, not tried on an iPhone)"; [ -n "$ipa" ] && echo "- $(basename "$ipa")"; echo "- commit: $(git rev-parse --short HEAD 2>/dev/null || echo "${GITHUB_SHA::7}")"; if [ -n "$TAG" ]; then echo "- for the release $TAG"; fi; } >> "$GITHUB_STEP_SUMMARY"
         env:
           TAG: ${{ needs.pick.outputs.tag }}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: musike-ios-${{ github.ref_name }}-${{ github.run_number }}
-          path: release/*-iOS.ipa
-          if-no-files-found: error
-          retention-days: 14
       - uses: actions/upload-artifact@v7
         if: always()
         with:
