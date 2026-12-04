@@ -88,6 +88,7 @@ export function RecentList({ onSearch }: { onSearch: (q: string) => void }) {
               ) : (
                 <button
                   type="button"
+                  data-warm={item.kind === "track" ? item.track.id : undefined}
                   onClick={() => {
                     if (item.kind === "query") {
                       onSearch(item.q);

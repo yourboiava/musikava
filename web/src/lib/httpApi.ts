@@ -151,6 +151,7 @@ export function httpBackend(opts: HttpBackendOptions) {
         (r) => r.height || height, // an older server doesn't say: the one asked for
       ),
     prefetchAudio: (id: string) => request<{ queued: boolean }>(`/api/prefetch/${id}/audio`, { method: "POST" }).then(() => undefined),
+    warmAudio: (id: string) => request<{ queued: boolean }>(`/api/warm/${id}/audio`, { method: "POST" }).then(() => undefined),
 
     library: () => request<Library>("/api/library"),
     addFavorite: (t: Track) => request<{ favorites: Track[] }>(`/api/favorites/${t.id}`, { method: "PUT", json: t }),

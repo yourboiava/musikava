@@ -104,6 +104,7 @@ const TrackRow = memo(function TrackRow({
       <button
         type="button"
         onClick={selecting && onToggle ? onToggle : onPlay}
+        data-warm={selecting ? undefined : track.id}
         aria-label={t.common.playX(track.title)}
         className="absolute inset-0 rounded-xl focus-visible:outline-offset-[-2px]"
       />

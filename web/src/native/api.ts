@@ -262,6 +262,10 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
     call(async () => {
       if (VIDEO_ID.test(id)) await resolveAudio(id);
     }),
+  warmAudio: (id) =>
+    call(async () => {
+      if (VIDEO_ID.test(id)) await resolveAudio(id);
+    }),
 
   library: () => call(() => lib.getLibraryLite()),
   addFavorite: (t) => call(async () => ({ favorites: await lib.addFavorite(library.sanitizeTrack(t)) })),

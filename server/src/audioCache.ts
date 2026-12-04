@@ -129,3 +129,85 @@ async function fetchInto(id: string, fmt: StreamFormat): Promise<void> {
     throw err;
   }
 }
+
+/**
+ * The first bytes of a track someone is about to play (a finger on its row, the mouse resting on it): resolved and
+ * asked from YouTube right then, so the tap's stream starts from what has already come (YouTube's first answer takes
+ * 0.2 to 1.5 s, more when it holds the stream back). Kept a minute, the latest few.
+ */
+const HEAD_BYTES = 512 * 1024;
+const HEAD_MS = 60_000;
+const HEADS_MAX = 8;
+
+export interface Head {
+  fmt: StreamFormat;
+  /** The whole file's length. */
+  total: number;
+  /** How many bytes the head holds once complete. */
+  size: number;
+  /** What has come so far, in order. */
+  chunks: Buffer[];
+  received: number;
+  /** Set when the head is complete, or failed. */
+  end: { error?: Error } | null;
+  /** Called when more has come (or the end). */
+  waiting: Set<() => void>;
+}
+
+const heads = new Map<string, Promise<Head | null>>();
+
+export function warmAudio(id: string): void {
+  if (heads.has(id) || cachedAudio(id)) return;
+  const job = fetchHead(id).catch(() => null);
+  heads.set(id, job);
+  setTimeout(() => heads.get(id) === job && heads.delete(id), HEAD_MS).unref();
+  // The oldest go first (a Map keeps the order they came in).
+  for (const old of heads.keys()) {
+    if (heads.size <= HEADS_MAX) break;
+    heads.delete(old);
+  }
+}
+
+/** The track's head when it was warmed (waits for YouTube's answer while it's on the way), or null. */
+export async function headOf(id: string): Promise<Head | null> {
+  const head = await heads.get(id);
+  return head && !head.end?.error ? head : null;
+}
+
+/** Resolves with the head as soon as YouTube answers; its bytes keep coming in after. */
+async function fetchHead(id: string): Promise<Head | null> {
+  const fmt = await resolveAudio(id);
+  const deadline = Date.now() + HOLD_MS;
+  for (;;) {
+    const res = await fetch(fmt.url, { headers: { ...fmt.headers, Range: `bytes=0-${HEAD_BYTES - 1}` }, signal: AbortSignal.timeout(30_000) });
+    if (res.status === 403 && Date.now() < deadline) {
+      await res.body?.cancel();
+      await sleep(500);
+      continue;
+    }
+    const total = Number(/\/(\d+)\s*$/.exec(res.headers.get("content-range") ?? "")?.[1]);
+    if (res.status !== 206 || !(total > 0) || !res.body) {
+      await res.body?.cancel();
+      return null;
+    }
+    const head: Head = { fmt, total, size: Math.min(HEAD_BYTES, total), chunks: [], received: 0, end: null, waiting: new Set() };
+    const tell = () => {
+      for (const go of head.waiting) go();
+      head.waiting.clear();
+    };
+    void (async () => {
+      try {
+        for await (const chunk of res.body!) {
+          head.chunks.push(Buffer.from(chunk));
+          head.received += chunk.length;
+          tell();
+        }
+        head.end = head.received >= head.size ? {} : { error: new Error("cut short") };
+      } catch (e) {
+        head.end = { error: e as Error };
+      }
+      tell();
+    })();
+    return head;
+  }
+}

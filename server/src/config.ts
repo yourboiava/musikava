@@ -20,10 +20,10 @@ export const config = {
     | "nightly"
     | null,
   /**
-   * MUSIKE_DIRECT_AUDIO=first: start audio from YouTube's API directly (in-process, about half a second, the way
-   * the Android app plays), and use yt-dlp only when that fails. By default yt-dlp comes first (a few seconds).
+   * Audio starts from YouTube's API directly (in-process, about a tenth of a second, the way the phones play), and
+   * yt-dlp only when that fails. MUSIKE_DIRECT_AUDIO=off puts yt-dlp first (a few seconds per track).
    */
-  directAudioFirst: process.env.MUSIKE_DIRECT_AUDIO === "first",
+  directAudioFirst: process.env.MUSIKE_DIRECT_AUDIO !== "off",
   dataDir: process.env.MUSIKE_DATA_DIR ?? path.join(root, "data"),
   /** MUSIKE_AUTH=on: accounts. Everyone signs in and has their own library; an admin manages the accounts. */
   auth: ["on", "true", "1"].includes((process.env.MUSIKE_AUTH ?? "").toLowerCase()),

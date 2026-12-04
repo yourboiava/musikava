@@ -24,6 +24,7 @@ import { playLink } from "./lib/youtubeLink";
 import { cn } from "./lib/format";
 import { legacyRedirect, NOW_PLAYING_HASH, paths } from "./lib/routes";
 import { selectHasShown, usePlayer } from "./player/player";
+import { warmOnIntent } from "./player/warm";
 import { useAuth } from "./stores/auth";
 import { useDevices } from "./stores/devices";
 import { useDownloads } from "./stores/downloads";
@@ -71,6 +72,9 @@ export default function App() {
     void loadLibrary();
     void useRecent.getState().load();
   }, [loadLibrary]);
+
+  // A finger on a track gets it ready before the tap lands (player/warm.ts).
+  useEffect(() => warmOnIntent(), []);
 
   // What's downloaded on this device (the Android app): the folder checked, its list read.
   useEffect(() => void useDownloads.getState().init(), []);

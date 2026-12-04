@@ -144,6 +144,7 @@ const CATALOG = [
   "prepare",
   "loudness",
   "prefetchAudio",
+  "warmAudio",
   "system",
   "topPlays",
   "discover",

@@ -93,7 +93,7 @@ Musikava started from the idea behind the old Discord music bots: a server that 
 
 **Player**
 - **Video quality:** Auto, or any quality YouTube has for the video up to the server's limit (`MUSIKE_VIDEO_MAX_HEIGHT`, 1080 unless you raise it, up to 4K). Auto starts in SD, which plays at once, and when the video shows bigger (cinema view, full screen, a wide window) downloads the quality that fits the screen and switches to it. The quality you choose stays the one every video plays in (a video that doesn't go that high plays in the nearest under it, and the button says which); SD plays while it downloads (in pieces, several at once), unless it's already in the cache. A new quality takes over without a gap: it gets ready in a second, hidden player and the two trade places on the same frame. Skipping through tracks quickly in Video mode only loads the one you stop on, and the server stops the downloads nobody waits for anymore
-- **The same volume for every track:** loud tracks are turned down to YouTube's reference level (Settings > Playback). Needs the loudness YouTube gives with the direct audio: on the phone always, on a server with `MUSIKE_DIRECT_AUDIO=first`
+- **The same volume for every track:** loud tracks are turned down to YouTube's reference level (Settings > Playback). Needs the loudness YouTube gives with the direct audio: on the phone always, on a server unless `MUSIKE_DIRECT_AUDIO=off`
 - **Sleep timer:** the moon button stops the music in 15 to 90 minutes or at the end of the track, fading out
 - **What comes next is ready before its turn:** while a track plays, the next two tracks' audio is fetched into the server's cache, and in Video mode the next video is checked (a clip that can't play gives way to its song's audio) and downloaded in the quality it will play in
 - When YouTube asks to confirm you're not a bot, the track stops and is tried again after 1 and 3 minutes, instead of skipping through the queue; video falls back to audio for a while
@@ -124,7 +124,8 @@ Musikava started from the idea behind the old Discord music bots: a server that 
 
 **Server**
 - A track YouTube holds back for a few seconds (it answers 403 until then) starts as soon as YouTube serves it, instead of failing
-- `MUSIKE_DIRECT_AUDIO=first`: audio straight from YouTube's API, about half a second to start. Without it, audio still comes from there when YouTube refuses yt-dlp's URL
+- Audio straight from YouTube's API, a fraction of a second to resolve, with yt-dlp as the fallback (`MUSIKE_DIRECT_AUDIO=off` puts yt-dlp first)
+- **A finger on a track starts it:** touching a row (or resting the mouse on it) resolves the track and fetches its first half megabyte into memory, so the tap plays it from there
 - Can run behind a VPN, see [Docker behind a VPN](#docker-behind-a-vpn), with the `pot` service for YouTube's proof-of-origin tokens
 - **A copy of the library every day** in `<data>/backups`, the newest 7 kept (`MUSIKE_BACKUPS`, 0 for none): see [Backups](#backups)
 - **Setup code:** with accounts on, creating the admin asks for a code the server prints in its log, so whoever reaches Musikava first can't take the account
@@ -730,7 +731,7 @@ Server environment variables (all optional):
 | `YTDLP_PATH` | automatic | Forces a specific yt-dlp executable |
 | `YTDLP_EXTRA_ARGS` | | Extra flags, e.g. `--cookies-from-browser firefox` |
 | `YTDLP_CHANNEL` | | `nightly` or `stable`: keeps yt-dlp on that channel and up to date (at start and once a day). Unset: only Settings changes it |
-| `MUSIKE_DIRECT_AUDIO` | | `first`: start audio straight from YouTube's API (about half a second, as on Android), with yt-dlp as the fallback. By default yt-dlp comes first |
+| `MUSIKE_DIRECT_AUDIO` | `first` | Audio straight from YouTube's API (as on the phones), with yt-dlp as the fallback. `off`: yt-dlp first (a few seconds per track) |
 | `MUSIKE_DATA_DIR` | `server/data` (`/data` in Docker) | Where the library lives (`musike.db`) |
 | `MUSIKE_AUTH` | | `on`: [accounts](#accounts), each with its own library |
 | `MUSIKE_TRUST_PROXY` | | Behind a reverse proxy: `true`, or the proxy's addresses or ranges (`172.16.0.0/12`). Client addresses and HTTPS are then read from `X-Forwarded-*` |
@@ -892,7 +893,7 @@ Through a server, a track is resolved and fetched from YouTube by the server, fr
 docker compose logs --since 1h musike | grep "slow stream start"
 ```
 
-`resolveMs` is resolving the track (yt-dlp, or the direct audio), `heldMs` is YouTube holding the stream back before serving it (common behind VPNs: up to 15 seconds and more), `youtubeMs` YouTube's answer in all. Mostly `heldMs` means the VPN's address: try another server or location of the VPN. Mostly `resolveMs` means yt-dlp is slow there: `MUSIKE_DIRECT_AUDIO=first` starts audio without it.
+`resolveMs` is resolving the track (yt-dlp, or the direct audio), `heldMs` is YouTube holding the stream back before serving it (common behind VPNs: up to 15 seconds and more), `youtubeMs` YouTube's answer in all. Mostly `heldMs` means the VPN's address: try another server or location of the VPN. Mostly `resolveMs` means yt-dlp is slow there: leave `MUSIKE_DIRECT_AUDIO` unset (not `off`) so audio starts without it.
 
 **Plays made in the car or offline are missing**
 Connected to a server, a play the server can't take right now (out of reach, restarting, the session expired, an error of its own) is kept on the phone and sent when it can be, with the time it was made; sent twice, it still counts once. Only a track the server refuses outright is let go.

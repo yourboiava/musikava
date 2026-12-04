@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { msg } from "./i18n.js";
+import type { Head } from "./audioCache.js";
 import { HttpError } from "./types.js";
 import { directAudioStream, invalidate, resolveAudio, resolveStreams, type StreamFormat } from "./ytdlp.js";
 
@@ -140,6 +141,86 @@ export async function proxyStream(req: FastifyRequest, reply: FastifyReply, id: 
   const body = Readable.fromWeb(upstream.body as any);
   body.on("error", () => body.destroy());
   return reply.send(body);
+}
+
+/**
+ * A track whose first bytes were asked for ahead (audioCache.ts): those go out as they come, the rest follows from
+ * YouTube, asked for at the same moment. A range that ends inside them never reaches YouTube (Safari asks bytes=0-1
+ * first).
+ */
+export async function serveHead(req: FastifyRequest, reply: FastifyReply, id: string, head: Head) {
+  const { total, size } = head;
+  const asked = typeof req.headers.range === "string" ? /bytes=(\d*)-(\d*)/.exec(req.headers.range) : null;
+  let start = asked?.[1] ? Number(asked[1]) : 0;
+  let end = asked?.[2] ? Number(asked[2]) : total - 1;
+  if (asked && !asked[1] && asked[2]) {
+    start = Math.max(0, total - Number(asked[2]));
+    end = total - 1;
+  }
+  end = Math.min(end, total - 1);
+  // Past the head, or nonsense: the usual way.
+  if (start >= size || start > end) return proxyStream(req, reply, id, "audio");
+
+  const controller = new AbortController();
+  reply.raw.on("close", () => {
+    if (!reply.raw.writableFinished) controller.abort();
+  });
+  const rest = end >= size ? restOf(id, head, end, controller.signal) : null;
+  rest?.catch(() => {});
+  async function* body() {
+    yield* headBytes(head, start, Math.min(end, size - 1));
+    if (!rest) return;
+    const res = await rest;
+    for await (const chunk of Readable.fromWeb(res.body as any)) yield chunk as Buffer;
+  }
+
+  reply.code(asked ? 206 : 200);
+  reply.header("content-type", head.fmt.mime);
+  reply.header("cache-control", "no-store");
+  reply.header("accept-ranges", "bytes");
+  reply.header("content-length", end - start + 1);
+  if (asked) reply.header("content-range", `bytes ${start}-${end}/${total}`);
+  const stream = Readable.from(body());
+  stream.on("error", () => stream.destroy());
+  return reply.send(stream);
+}
+
+/** The head's bytes from `from` to `to` (inclusive), as they come in. */
+async function* headBytes(head: Head, from: number, to: number) {
+  let chunk = 0;
+  let at = 0; // where head.chunks[chunk] starts
+  while (at <= to) {
+    if (chunk >= head.chunks.length) {
+      if (head.end) {
+        if (head.end.error) throw head.end.error;
+        return;
+      }
+      await new Promise<void>((go) => head.waiting.add(go));
+      continue;
+    }
+    const piece = head.chunks[chunk];
+    const lo = Math.max(from - at, 0);
+    const hi = Math.min(to - at + 1, piece.length);
+    if (lo < hi) yield piece.subarray(lo, hi);
+    at += piece.length;
+    chunk++;
+  }
+}
+
+/** The bytes after the head, up to `end`: once more with a fresh URL when YouTube refuses the first. */
+async function restOf(id: string, head: Head, end: number, signal: AbortSignal): Promise<Response> {
+  const ask = (fmt: StreamFormat) => fetch(fmt.url, { headers: { ...fmt.headers, Range: `bytes=${head.size}-${end}` }, signal });
+  let res = await ask(head.fmt);
+  if (res.status === 403 || res.status === 410) {
+    await res.body?.cancel();
+    invalidate(id);
+    res = await ask(await resolveAudio(id));
+  }
+  if (res.status !== 206 || !res.body) {
+    await res.body?.cancel();
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return res;
 }
 
 /** Serves a local file with byte-range support (used for cached HD video). */

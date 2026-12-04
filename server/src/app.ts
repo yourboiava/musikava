@@ -59,14 +59,14 @@ import { findVideoFor, radio, search, suggestions } from "./search.js";
 import { passwordGate, sameOriginWrites, securityHeaders } from "./security.js";
 import { keepBackups } from "./backups.js";
 import { openServerLibrary } from "./storage.js";
-import { proxyStream, serveFile } from "./stream.js";
+import { proxyStream, serveFile, serveHead } from "./stream.js";
 import { syncHub, type LibraryPart } from "./sync.js";
 import { langOf, msg, tr } from "./i18n.js";
 import { lyricsFor } from "./lyrics.js";
 import { keepChannel, presentJob, startJob, systemInfo, type Channel } from "./system.js";
 import { refreshTools, type Tools } from "./tools.js";
 import { HttpError, VIDEO_ID } from "./types.js";
-import { cacheAudio, cachedAudio } from "./audioCache.js";
+import { cacheAudio, cachedAudio, headOf, warmAudio } from "./audioCache.js";
 import { downloadVideo, heightOfFile, loudnessOf, pruneCache, resolveStreams, videoQualities } from "./ytdlp.js";
 
 declare module "fastify" {
@@ -766,11 +766,22 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     return reply.code(202).send({ queued: true });
   });
 
-  /** From the cache when it was fetched ahead, else from YouTube through this server. */
-  app.get("/api/stream/:id/audio", (req, reply) => {
+  /**
+   * A track about to be played (a finger on its row): resolved, and its first bytes fetched into memory, so the tap
+   * starts at once. The answer doesn't wait for it.
+   */
+  app.post("/api/warm/:id/audio", async (req, reply) => {
+    warmAudio(videoId(req.params));
+    return reply.code(202).send({ queued: true });
+  });
+
+  /** From the cache when it was fetched ahead, its first bytes from memory when warmed, else from YouTube. */
+  app.get("/api/stream/:id/audio", async (req, reply) => {
     const id = videoId(req.params);
     const cached = cachedAudio(id);
-    return cached ? serveFile(req, reply, cached.file, cached.mime) : proxyStream(req, reply, id, "audio");
+    if (cached) return serveFile(req, reply, cached.file, cached.mime);
+    const head = await headOf(id);
+    return head ? serveHead(req, reply, id, head) : proxyStream(req, reply, id, "audio");
   });
 
   /** ?h= a quality (e.g. 1080), downloaded first; none (or 360) the ready-made SD stream, when YouTube has one. */

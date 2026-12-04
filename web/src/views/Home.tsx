@@ -43,7 +43,7 @@ function Shortcut({ to, label, tracks, cover }: { to: string; label: string; tra
 
 function RecentCard({ track, onPlay }: { track: Track; onPlay: () => void }) {
   return (
-    <button type="button" onClick={onPlay} className="group flex w-36 shrink-0 snap-start flex-col gap-2 text-left md:w-44">
+    <button type="button" onClick={onPlay} data-warm={track.id} className="group flex w-36 shrink-0 snap-start flex-col gap-2 text-left md:w-44">
       <span className="relative block">
         <Artwork src={track.art} fallback={track.thumb} className="aspect-square w-full rounded-[14px]" />
         <span className="absolute right-2 bottom-2 grid size-11 translate-y-1 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-[0_8px_20px_rgb(0_0_0/0.4)] transition-[opacity,transform] duration-200 ease-out-expo group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:opacity-100">

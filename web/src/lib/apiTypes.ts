@@ -351,6 +351,11 @@ export interface MusikeApi {
   prepareVideo(id: string, height: number, signal?: AbortSignal): Promise<number>;
   /** Fetches a track's audio ahead (into the server's cache; on the phone alone, its stream resolved): returns at once. */
   prefetchAudio(id: string): Promise<void>;
+  /**
+   * A track about to be played (a finger on its row): resolved ahead, and on a server its first bytes fetched into
+   * memory, so the tap starts it at once. Returns at once.
+   */
+  warmAudio(id: string): Promise<void>;
 
   library(): Promise<Library>;
   addFavorite(t: Track): Promise<{ favorites: Track[] }>;
