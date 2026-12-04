@@ -24,7 +24,7 @@ import { useCarLyrics } from "../lib/carLyrics";
 import { usePlayer } from "../player/player";
 import { useAuth } from "../stores/auth";
 import { useSystem } from "../stores/system";
-import { useUi } from "../stores/ui";
+import { useUi, type SettingsTab } from "../stores/ui";
 import { AccountSection } from "./AccountSection";
 import { ServerSection } from "./ServerSection";
 import { BackupSection } from "./BackupSection";
@@ -116,6 +116,10 @@ export function SettingsDialog() {
   const { info, status, load, update } = useSystem();
   const [channel, setChannel] = useState<Channel>("stable");
   const logBox = useRef<HTMLPreElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const tab = useUi((s) => s.settingsTab);
+  // yt-dlp only where this app runs it (a server, or the desktop app on its own).
+  const tabs: SettingsTab[] = ["general", "appearance", "listening", "library", ...(capabilities.engineSettings ? ["advanced" as const] : [])];
   const t = useT();
   const lang = useI18n((s) => s.lang);
   const setLang = useI18n((s) => s.setLang);
@@ -159,59 +163,85 @@ export function SettingsDialog() {
 
   return (
     <Modal open={open} onClose={() => setOpen(false)} title={t.settings.title}>
+      <div role="tablist" aria-label={t.settings.title} className="scroll-area -mx-2 mb-3 flex gap-1.5 overflow-x-auto px-2 pb-1">
+        {tabs.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => {
+              setOpen(true, id);
+              body.current?.scrollTo({ top: 0 });
+            }}
+            className={cn(
+              "h-9 shrink-0 rounded-full px-4 text-[13px] font-medium ring-1 transition-colors duration-200",
+              tab === id ? "bg-accent text-accent-ink ring-accent" : "bg-surface-1 text-fg-2 ring-line hover:text-fg",
+            )}
+          >
+            {t.settings.tabs[id]}
+          </button>
+        ))}
+      </div>
       {/* Side padding keeps outset rings and the scrollbar from clipping the cards' edges. */}
-      <div className="scroll-area -mx-2 flex max-h-[70dvh] flex-col gap-5 overflow-y-auto px-2 pb-1">
+      <div ref={body} role="tabpanel" className="scroll-area -mx-2 flex max-h-[64dvh] flex-col gap-5 overflow-y-auto px-2 pb-1">
+        {tab === "general" && (
+          <>
+            <ServerSection />
+            <AccountSection />
+            <section className="flex flex-col gap-2">
+              <h3 className="flex items-center gap-1.5 text-xs font-medium text-fg-3">
+                <TranslateIcon size={14} /> {t.settings.language}
+              </h3>
+              <Segmented
+                label={t.settings.language}
+                value={lang}
+                onChange={setLang}
+                grid={LANGUAGES.length > 3}
+                options={LANGUAGES.map(({ id, name }): [Lang, ReactNode] => [id, <span lang={id}>{name}</span>])}
+              />
+            </section>
+            <ShareSection />
+            <ProfileSection />
+          </>
+        )}
 
-        <ServerSection />
+        {tab === "appearance" && (
+          <>
+            <section className="flex flex-col gap-2">
+              <h3 className="text-xs font-medium text-fg-3">{t.settings.theme}</h3>
+              <Segmented
+                label={t.settings.theme}
+                value={theme}
+                onChange={setTheme}
+                options={[
+                  ["dark", <><MoonIcon size={15} /> {t.settings.dark}</>],
+                  ["light", <><SunIcon size={15} /> {t.settings.light}</>],
+                ]}
+              />
+              <AccentPicker />
+            </section>
+            <LayoutSection />
+          </>
+        )}
 
-        <AccountSection />
+        {tab === "listening" && (
+          <>
+            <PlaybackSection />
+            {car && <CarSection />}
+            <LastfmSection />
+          </>
+        )}
 
-        <section className="flex flex-col gap-2">
-          <h3 className="text-xs font-medium text-fg-3">{t.settings.appearance}</h3>
-          <Segmented
-            label={t.settings.theme}
-            value={theme}
-            onChange={setTheme}
-            options={[
-              ["dark", <><MoonIcon size={15} /> {t.settings.dark}</>],
-              ["light", <><SunIcon size={15} /> {t.settings.light}</>],
-            ]}
-          />
-          <AccentPicker />
-        </section>
+        {tab === "library" && (
+          <>
+            <DownloadsSection />
+            <BackupSection />
+            <SpotifyImport />
+          </>
+        )}
 
-        <section className="flex flex-col gap-2">
-          <h3 className="flex items-center gap-1.5 text-xs font-medium text-fg-3">
-            <TranslateIcon size={14} /> {t.settings.language}
-          </h3>
-          <Segmented
-            label={t.settings.language}
-            value={lang}
-            onChange={setLang}
-            grid={LANGUAGES.length > 3}
-            options={LANGUAGES.map(({ id, name }): [Lang, ReactNode] => [id, <span lang={id}>{name}</span>])}
-          />
-        </section>
-
-        <PlaybackSection />
-
-        <DownloadsSection />
-
-        <ShareSection />
-
-        <ProfileSection />
-
-        <LastfmSection />
-
-        {car && <CarSection />}
-
-        <LayoutSection />
-
-        <BackupSection />
-
-        <SpotifyImport />
-
-        {capabilities.engineSettings && (
+        {tab === "advanced" && (
         <section className="flex flex-col gap-3">
           <h3 className="text-xs font-medium text-fg-3">{t.settings.engine}</h3>
 
@@ -305,7 +335,6 @@ export function SettingsDialog() {
   );
 }
 
-/** Where shared links open: YouTube (the default) or YouTube Music. */
 /** How this device plays: the same volume for every track. */
 function PlaybackSection() {
   const t = useT();

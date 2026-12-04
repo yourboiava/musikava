@@ -604,6 +604,7 @@ export const pt: Messages = {
   },
 
   settings: {
+    tabs: { general: "Geral", appearance: "Aparência", listening: "Reprodução", library: "Biblioteca", advanced: "Avançado" },
     playback: "Reprodução",
     evenVolume: "O mesmo volume em todas as músicas",
     evenVolumeBody: "Músicas altas são abaixadas ao nível de referência do YouTube, neste aparelho. Num servidor precisa do áudio direto (MUSIKE_DIRECT_AUDIO=first).",

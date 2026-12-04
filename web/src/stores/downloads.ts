@@ -3,7 +3,9 @@ import { getT } from "../i18n";
 import { api, downloads as backend } from "../lib/api";
 import type { DeviceFile, SavedFile } from "../lib/apiTypes";
 import type { AlbumPage, Track } from "../lib/types";
-import { openSettings } from "./system";
+import { useUi } from "./ui";
+
+const openDownloadSettings = () => useUi.getState().setSettingsOpen(true, "library");
 import { toast } from "./ui";
 
 /**
@@ -413,11 +415,11 @@ function stopFor(reason: "quota" | "disk" | "folder") {
   const s = useDownloads.getState();
   useDownloads.setState({ queue: [] });
   if (reason === "quota") {
-    toast(t.quotaFull(toMb(usedBytes(s.entries)), s.settings.quotaMb), "error", { label: getT().nav.settings, run: openSettings });
+    toast(t.quotaFull(toMb(usedBytes(s.entries)), s.settings.quotaMb), "error", { label: getT().nav.settings, run: openDownloadSettings });
   } else if (reason === "disk") {
     toast(t.diskFull, "error");
   } else {
-    toast(t.folderGone, "error", { label: getT().nav.settings, run: openSettings });
+    toast(t.folderGone, "error", { label: getT().nav.settings, run: openDownloadSettings });
   }
 }
 

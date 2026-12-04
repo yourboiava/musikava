@@ -76,8 +76,7 @@ export const en = {
     findListed: "Find a genre or a mood",
     openTyped: (name: string) => `Open the genre "${name}"`,
     settingsTitle: "Genres",
-    settingsBody:
-      "The genres of your statistics, the genre pages and the radios towards a genre come from MusicBrainz and ListenBrainz, free and without a key, ordered by YouTube Music's plays. A Last.fm API key is optional: with one, Last.fm answers instead, but since December 2026 a key works only on a Last.fm Pro account. It stays on this device.",
+    settingsBody: "From MusicBrainz and ListenBrainz, free. Last.fm is optional and now needs a Pro account.",
     sourceLabel: "Genres from",
     keyRefused: "Last.fm key set, but Last.fm refuses it (it wants Last.fm Pro): genres come from MusicBrainz.",
     getKey: "Get a Last.fm API key",
@@ -611,12 +610,13 @@ export const en = {
   },
 
   settings: {
+    /** The groups Settings is split in. */
+    tabs: { general: "General", appearance: "Look", listening: "Listening", library: "Library", advanced: "Advanced" },
     playback: "Playback",
     evenVolume: "The same volume for every track",
-    evenVolumeBody: "Loud tracks are turned down to YouTube's reference level, on this device. Needs the direct audio on a server (MUSIKE_DIRECT_AUDIO=first).",
+    evenVolumeBody: "Turns loud tracks down to YouTube's level.",
     systemPlayer: "Android's player",
-    systemPlayerBody:
-      "Off (the usual): the music plays in the app's own player. On: in Android's player, which pauses for calls like any music app but starts new songs later (it waits for 5 seconds of music) and may stutter. The app restarts.",
+    systemPlayerBody: "Pauses for calls, but new songs start later and may stutter. The app restarts.",
     title: "Settings",
     appearance: "Appearance",
     theme: "Theme",
@@ -631,7 +631,7 @@ export const en = {
     chipMissing: "Not found",
     chipUpdate: "Update available",
     chipOk: "Up to date",
-    engineBody: "It's what fetches audio and video from YouTube. YouTube changes often: if songs stop playing, update it here.",
+    engineBody: "Fetches audio and video from YouTube. If songs stop playing, update it.",
     channel: "Update channel",
     stableOption: "Stable",
     nightlyOption: "Nightly",
@@ -687,13 +687,13 @@ export const en = {
     greetName: "Name in the greeting",
     greetNamePlaceholder: "Your name (optional)",
     greetNameAccount: (account: string) => `Your name (empty: ${account})`,
-    greetNameHint: "Home says hello with it: \"Good evening, Ava\". With a server it goes to all your devices. Empty: no name, or the account's with a server.",
+    greetNameHint: "Empty: no name (or the account's).",
     reset: "Reset to defaults",
   },
 
   backup: {
     yourData: "Your data",
-    body: "Take your playlists, favorites and history to another computer or to the desktop app: export a file here and import it into the other Musikava.",
+    body: "Playlists, favorites and history in a file, to import into another Musikava.",
     export: "Export",
     exporting: "Exporting",
     import: "Import",
@@ -732,7 +732,7 @@ export const en = {
 
   spotify: {
     title: "Import from Spotify",
-    body: 'Bring your Spotify playlists: open Exportify, sign in with Spotify and click "Export All". Then pick the zip it saves (or any of its CSV files). Musikava finds every song on YouTube Music.',
+    body: "Open Exportify, sign in with Spotify, click \"Export All\" and pick the saved zip here.",
     open: "Open Exportify",
     pick: "Choose file",
     pickLabel: "Choose the Exportify zip or CSV files",
@@ -743,7 +743,7 @@ export const en = {
     files: (n: number) => `${n} files`,
     summary: (playlists: number, songs: number) => `${count(playlists, "playlist", "playlists")} · ${count(songs, "song", "songs")}`,
     matching: (done: number, total: number, found: number) => `Searching ${done}/${total} · ${found} found`,
-    keepOpen: "Big libraries take a few minutes. You can close Settings; the search keeps going. If the app closes, pick the same file again: it goes on from where it was.",
+    keepOpen: "It may take a few minutes, with Settings closed too. If the app closes, pick the file again: it resumes.",
     found: "found",
     notFound: "not found",
     failed: "search failed",
@@ -761,7 +761,7 @@ export const en = {
   server: {
     connected: "Connected",
     title: "Server",
-    body: "Your library and music on this phone, or on a Musikava server: then searches, your library and the music all go through it, with your account.",
+    body: "Library and music on this phone, or on a Musikava server with your account.",
     thisPhone: "This phone",
     musikeServer: "Musikava server",
     address: "Server address",
@@ -781,7 +781,7 @@ export const en = {
     nothingToCopy: "There is no library on this computer yet.",
     // The desktop app: the same choice, for this computer.
     computer: {
-      body: "Your library and music on this computer, or on a Musikava server: then the app shows the server, with your account, and plays from it.",
+      body: "Library and music on this computer, or on a Musikava server with your account.",
       thisDevice: "This computer",
       onThisDevice: "The library and the music are on this computer.",
       deviceKept: "The computer's own library stays as it is, ready for when you switch back.",
@@ -820,7 +820,7 @@ export const en = {
     owner: "Owner",
     user: "User",
     users: "Users",
-    usersBody: "Each account has its own library. New accounts and resets get a temporary password, to change at the first sign-in.",
+    usersBody: "Each account has its own library. New accounts and resets get a temporary password.",
     you: "you",
     neverSignedIn: "Never signed in",
     lastSeen: (date: string) => `Last seen ${date}`,
@@ -868,13 +868,10 @@ export const en = {
   // Downloads for offline listening (the phone apps, the desktop app): Settings, the track menu, albums and playlists, Offline.
   downloads: {
     settings: "Downloads",
-    settingsBody:
-      "Downloaded tracks play without a connection, on this device only. They go to a folder you pick (on a phone, its SD card too), sorted by artist and album, and they stay there if you uninstall Musikava.",
-    settingsBodyApp:
-      "Downloaded tracks play without a connection, on this iPhone only. They go to Musikava's own folder, sorted by artist and album; deleting the app deletes them too. They go on with Musikava in the background or closed, and show up in Offline when you open it again.",
+    settingsBody: "They play without a connection, on this device only. In a folder you pick (SD card too), by artist and album.",
+    settingsBodyApp: "They play without a connection, on this iPhone only. They stay in the app's folder, even with the app closed.",
     appFolder: "Musikava's folder in the Files app",
-    appFolderHint:
-      "Files > On My iPhone > Musikava: the downloads are in Downloads. Put your own audio files anywhere else in the folder (or copy them there from a computer, with Finder or iTunes) and they play from Offline > Your files.",
+    appFolderHint: "Files > On My iPhone > Musikava. Your own audio files put there show in Offline > Your files.",
     folder: "Folder",
     noFolder: "No folder picked yet",
     pick: "Pick a folder",
@@ -948,8 +945,7 @@ export const en = {
     musicNone: "No folder picked yet",
     musicPick: "Pick a folder",
     musicSame: "Use the downloads folder",
-    musicHint:
-      "Musikava reads the audio files in this folder (and its subfolders) and plays them from Offline > Your files, on this device only. It never changes them.",
+    musicHint: "Audio files in this folder show in Offline > Your files. Musikava never changes them.",
     musicGone: "The folder of your music can't be reached (an SD card or a drive taken out?). Pick it again.",
   },
 
@@ -961,17 +957,14 @@ export const en = {
     recent: "Recent",
     recentlyPlayed: "Recently played",
     carPlay: "CarPlay",
-    carPlayBody:
-      "Musikava has CarPlay: the same lists and buttons as Android Auto, and Siri plays what you ask for. iOS shows it in the car only in an app signed with Apple's CarPlay permission, which a developer account has to ask Apple for: the IPA of the releases is not signed, so installed with Sideloadly or AltStore Musikava doesn't appear in CarPlay.",
+    carPlayBody: "CarPlay is there, but iOS shows it only in apps signed with Apple's permission: the release IPA isn't.",
     settings: "Android Auto",
     background: "Open Musikava by itself in the car",
-    backgroundBody:
-      "Opening Musikava in Android Auto with the app closed starts it in the background and resumes your last track. With the phone unlocked Android allows it only with \"Display over other apps\".",
+    backgroundBody: "With the app closed, the car starts it and resumes your last track. Needs \"Display over other apps\".",
     backgroundXiaomi: "On Xiaomi, also turn on \"Display pop-up windows while running in the background\".",
     battery: "No battery limits",
-    batteryBody:
-      "With battery optimization on, Android may hold Musikava back in the background: the car then waits until you open the app. \"Don't optimize\" (or \"Unrestricted\") lets it start and play with the phone in your pocket.",
-    videoInCar: "In the car Musikava plays music only, also in Video mode: the video's sound goes on as audio from where it was, and leaving the car the next track is a video again.",
+    batteryBody: "Otherwise Android may hold the app back in the car until you open it.",
+    videoInCar: "In the car, audio only, also in Video mode.",
     allowed: "Allowed",
     notAllowed: "Not allowed",
     allow: "Open settings",
@@ -979,8 +972,7 @@ export const en = {
     logBody: (n: number) => (n ? `${n} recent events. If something doesn't work in the car, send it along.` : "Nothing yet: it fills in once the car connects."),
     sendLog: "Send",
     lyrics: "Lyrics in the car",
-    lyricsBody:
-      "The line being sung shows under the title, in place of the artist (synced lyrics only). Also from the car's Lyrics button. Reading it while driving is a distraction: it's meant for passengers, or when parked.",
+    lyricsBody: "The line being sung in place of the artist (synced lyrics). For passengers.",
     songs: (n: number) => (n === 1 ? "1 song" : `${n} songs`),
   },
 

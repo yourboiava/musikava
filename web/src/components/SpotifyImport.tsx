@@ -148,7 +148,7 @@ const useSpotify = create<SpotifyState>((set, get) => ({
         label: t.review,
         run: () => {
           reveal = true;
-          useUi.getState().setSettingsOpen(true);
+          useUi.getState().setSettingsOpen(true, "library");
         },
       });
     }

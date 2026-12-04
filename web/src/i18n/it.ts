@@ -71,8 +71,7 @@ export const it: Messages = {
     findListed: "Cerca un genere o un mood",
     openTyped: (name) => `Apri il genere "${name}"`,
     settingsTitle: "Generi",
-    settingsBody:
-      "I generi delle statistiche, le pagine dei generi e le radio verso un genere vengono da MusicBrainz e ListenBrainz, gratis e senza chiave, ordinati per ascolti di YouTube Music. Una chiave API di Last.fm è facoltativa: con una risponde Last.fm, ma dal dicembre 2026 una chiave funziona solo su un account Last.fm Pro. Resta su questo dispositivo.",
+    settingsBody: "Da MusicBrainz e ListenBrainz, gratis. Last.fm è facoltativo e ora richiede un account Pro.",
     sourceLabel: "Generi da",
     keyRefused: "Chiave Last.fm impostata, ma Last.fm la rifiuta (vuole Last.fm Pro): i generi vengono da MusicBrainz.",
     getKey: "Crea una chiave API di Last.fm",
@@ -604,12 +603,12 @@ export const it: Messages = {
   },
 
   settings: {
+    tabs: { general: "Generali", appearance: "Aspetto", listening: "Ascolto", library: "Libreria", advanced: "Avanzate" },
     playback: "Riproduzione",
     evenVolume: "Stesso volume per ogni brano",
-    evenVolumeBody: "I brani più forti vengono abbassati al livello di riferimento di YouTube, su questo dispositivo. Su un server serve l'audio diretto (MUSIKE_DIRECT_AUDIO=first).",
+    evenVolumeBody: "Abbassa i brani più forti al livello di YouTube.",
     systemPlayer: "Player di Android",
-    systemPlayerBody:
-      "Spento (normale): la musica suona nel player dell'app. Acceso: nel player di Android, che si ferma per le chiamate come ogni app di musica ma fa partire più tardi i brani nuovi (aspetta 5 secondi di musica) e può scattare. L'app si riavvia.",
+    systemPlayerBody: "Si ferma per le chiamate, ma i brani nuovi partono dopo e possono scattare. L'app si riavvia.",
     title: "Impostazioni",
     appearance: "Aspetto",
     theme: "Tema",
@@ -624,7 +623,7 @@ export const it: Messages = {
     chipMissing: "Non trovato",
     chipUpdate: "Aggiornamento disponibile",
     chipOk: "Aggiornato",
-    engineBody: "È il componente che recupera audio e video da YouTube. YouTube cambia spesso: se i brani smettono di funzionare, aggiornalo qui.",
+    engineBody: "Recupera audio e video da YouTube. Se i brani non partono più, aggiornalo.",
     channel: "Canale di aggiornamento",
     stableOption: "Stabile",
     nightlyOption: "Nightly",
@@ -680,13 +679,13 @@ export const it: Messages = {
     greetName: "Nome nel saluto",
     greetNamePlaceholder: "Il tuo nome (facoltativo)",
     greetNameAccount: (account) => `Il tuo nome (vuoto: ${account})`,
-    greetNameHint: "La pagina iniziale ti saluta con questo: \"Buonasera, Ava\". Col server vale su tutti i tuoi dispositivi. Vuoto: niente nome, o quello dell'account col server.",
+    greetNameHint: "Vuoto: nessun nome (o quello dell'account).",
     reset: "Ripristina predefiniti",
   },
 
   backup: {
     yourData: "I tuoi dati",
-    body: "Porta playlist, preferiti e cronologia su un altro computer o sull'app desktop: esporta un file qui e importalo nell'altro Musikava.",
+    body: "Playlist, preferiti e cronologia in un file, da importare in un altro Musikava.",
     export: "Esporta",
     exporting: "Esportazione",
     import: "Importa",
@@ -725,7 +724,7 @@ export const it: Messages = {
 
   spotify: {
     title: "Importa da Spotify",
-    body: 'Porta qui le tue playlist di Spotify: apri Exportify, accedi con Spotify e clicca "Export All". Poi scegli lo zip che salva (o uno qualsiasi dei suoi file CSV). Musikava cerca ogni brano su YouTube Music.',
+    body: "Apri Exportify, accedi con Spotify, premi \"Export All\" e scegli qui lo zip salvato.",
     open: "Apri Exportify",
     pick: "Scegli file",
     pickLabel: "Scegli lo zip o i file CSV di Exportify",
@@ -736,7 +735,7 @@ export const it: Messages = {
     files: (n: number) => `${n} file`,
     summary: (playlists: number, songs: number) => `${count(playlists, "playlist", "playlist")} · ${count(songs, "brano", "brani")}`,
     matching: (done: number, total: number, found: number) => `Ricerca ${done}/${total} · ${found} trovati`,
-    keepOpen: "Le librerie grandi richiedono qualche minuto. Puoi chiudere le Impostazioni: la ricerca continua. Se l'app si chiude, scegli di nuovo lo stesso file: riprende da dove era.",
+    keepOpen: "Può volerci qualche minuto, anche a Impostazioni chiuse. Se l'app si chiude, scegli di nuovo il file: riprende.",
     found: "trovati",
     notFound: "non trovati",
     failed: "ricerca fallita",
@@ -754,7 +753,7 @@ export const it: Messages = {
   server: {
     connected: "Connesso",
     title: "Server",
-    body: "La libreria e la musica su questo telefono, oppure su un server Musikava: allora ricerche, libreria e musica passano tutte da lì, con il tuo account.",
+    body: "Libreria e musica su questo telefono, o su un server Musikava col tuo account.",
     thisPhone: "Questo telefono",
     musikeServer: "Server Musikava",
     address: "Indirizzo del server",
@@ -773,7 +772,7 @@ export const it: Messages = {
     copying: "Copia in corso",
     nothingToCopy: "Su questo computer non c'è ancora una libreria.",
     computer: {
-      body: "La libreria e la musica su questo computer, oppure su un server Musikava: allora l'app mostra il server, con il tuo account, e riproduce da lì.",
+      body: "Libreria e musica su questo computer, o su un server Musikava col tuo account.",
       thisDevice: "Questo computer",
       onThisDevice: "La libreria e la musica sono su questo computer.",
       deviceKept: "La libreria del computer resta com'è, pronta per quando torni indietro.",
@@ -812,7 +811,7 @@ export const it: Messages = {
     owner: "Proprietario",
     user: "Utente",
     users: "Utenti",
-    usersBody: "Ogni account ha la sua libreria. I nuovi account e i reset ricevono una password temporanea, da cambiare al primo accesso.",
+    usersBody: "Ogni account ha la sua libreria. Nuovi account e reset ricevono una password temporanea.",
     you: "tu",
     neverSignedIn: "Mai effettuato l'accesso",
     lastSeen: (date) => `Ultimo accesso ${date}`,
@@ -858,13 +857,10 @@ export const it: Messages = {
 
   downloads: {
     settings: "Download",
-    settingsBody:
-      "I brani scaricati si ascoltano senza connessione, solo su questo dispositivo. Vanno in una cartella che scegli tu (sul telefono anche la scheda SD), ordinati per artista e album, e restano lì anche se disinstalli Musikava.",
-    settingsBodyApp:
-      "I brani scaricati si ascoltano senza connessione, solo su questo iPhone. Vanno nella cartella di Musikava, ordinati per artista e album; se elimini l'app spariscono anche loro. Vanno avanti anche con Musikava in secondo piano o chiusa, e compaiono in Offline quando la riapri.",
+    settingsBody: "Si ascoltano senza connessione, solo qui. Cartella a scelta (anche scheda SD), divisa per artista e album.",
+    settingsBodyApp: "Si ascoltano senza connessione, solo su questo iPhone. Restano nella cartella dell'app, anche a app chiusa.",
     appFolder: "La cartella di Musikava nell'app File",
-    appFolderHint:
-      "File > Sul mio iPhone > Musikava: i download sono in Downloads. Metti i tuoi file audio in qualsiasi altro punto della cartella (o copiali lì dal computer, con il Finder o iTunes) e li ascolti da Offline > I tuoi file.",
+    appFolderHint: "File > Sul mio iPhone > Musikava. I tuoi file audio messi lì compaiono in Offline > I tuoi file.",
     folder: "Cartella",
     noFolder: "Nessuna cartella scelta",
     pick: "Scegli una cartella",
@@ -938,8 +934,7 @@ export const it: Messages = {
     musicNone: "Nessuna cartella scelta",
     musicPick: "Scegli una cartella",
     musicSame: "Usa quella dei download",
-    musicHint:
-      "Musikava legge i file audio di questa cartella (anche nelle sottocartelle) e li fa ascoltare da Offline > I tuoi file, solo su questo dispositivo. Non li modifica mai.",
+    musicHint: "I file audio di questa cartella compaiono in Offline > I tuoi file. Musikava non li modifica.",
     musicGone: "La cartella della tua musica non è raggiungibile (una scheda SD o un disco scollegati?). Sceglila di nuovo.",
   },
 
@@ -950,17 +945,14 @@ export const it: Messages = {
     recent: "Recenti",
     recentlyPlayed: "Ascoltati di recente",
     carPlay: "CarPlay",
-    carPlayBody:
-      "Musikava ha CarPlay: le stesse liste e gli stessi pulsanti di Android Auto, e Siri riproduce quello che chiedi. iOS lo mostra in auto solo in un'app firmata con il permesso CarPlay di Apple, che un account sviluppatore deve chiedere ad Apple: l'IPA delle release non è firmata, quindi installata con Sideloadly o AltStore Musikava non compare in CarPlay.",
+    carPlayBody: "CarPlay c'è, ma iOS lo mostra solo in app firmate con il permesso di Apple: l'IPA delle release non lo è.",
     settings: "Android Auto",
     background: "Apri Musikava da solo in auto",
-    backgroundBody:
-      "Aprendo Musikava in Android Auto con l'app chiusa, parte in background e riprende l'ultimo brano. Col telefono sbloccato Android lo permette solo con \"Mostra sopra altre app\".",
+    backgroundBody: "Con l'app chiusa, l'auto la avvia e riprende l'ultimo brano. Serve \"Mostra sopra altre app\".",
     backgroundXiaomi: "Su Xiaomi attiva anche \"Mostra finestre pop-up durante l'esecuzione in background\".",
     battery: "Batteria senza limiti",
-    batteryBody:
-      "Con l'ottimizzazione della batteria Android può trattenere Musikava in background: l'auto aspetta finché apri l'app. \"Non ottimizzare\" (o \"Senza restrizioni\") lo lascia partire e suonare col telefono in tasca.",
-    videoInCar: "In auto Musikava suona solo musica, anche in modalità Video: l'audio del video continua da dov'era, e uscendo dall'auto il brano successivo torna video.",
+    batteryBody: "Altrimenti Android può bloccare l'avvio in auto finché non apri l'app.",
+    videoInCar: "In auto solo audio, anche in modalità Video.",
     allowed: "Consentito",
     notAllowed: "Non consentito",
     allow: "Apri impostazioni",
@@ -969,8 +961,7 @@ export const it: Messages = {
       n ? `${n} eventi recenti. Se qualcosa non funziona in auto, invialo.` : "Ancora vuoto: si riempie quando l'auto si collega.",
     sendLog: "Invia",
     lyrics: "Testo nell'auto",
-    lyricsBody:
-      "La riga cantata compare sotto il titolo, al posto dell'artista (solo testi sincronizzati). Si accende anche dal tasto Testo nell'auto. Leggerla guidando distrae: è pensata per chi è seduto accanto, o a macchina ferma.",
+    lyricsBody: "La riga cantata al posto dell'artista (testi sincronizzati). Per chi siede accanto.",
     songs: (n) => (n === 1 ? "1 brano" : `${n} brani`),
   },
 

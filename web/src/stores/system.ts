@@ -11,7 +11,7 @@ interface SystemState {
 
 let polling: ReturnType<typeof setTimeout> | null = null;
 
-export const openSettings = () => useUi.getState().setSettingsOpen(true);
+export const openSettings = () => useUi.getState().setSettingsOpen(true, "advanced");
 
 export const useSystem = create<SystemState>((set, get) => {
   /** Polls while an update runs, then announces the result once. */

@@ -3,6 +3,9 @@ import { desktop } from "../lib/desktop";
 import type { Track } from "../lib/types";
 import { isTvMode } from "../tv/tvMode";
 
+/** The groups Settings is split in (SettingsDialog). */
+export type SettingsTab = "general" | "appearance" | "listening" | "library" | "advanced";
+
 export interface ToastAction {
   label: string;
   run: () => void;
@@ -43,6 +46,8 @@ interface UiState {
   forgetting: Track | null;
   shortcutsOpen: boolean;
   settingsOpen: boolean;
+  /** The group of Settings on show. */
+  settingsTab: SettingsTab;
   /** Cinema view: the video maximized over everything. */
   theater: boolean;
   setTheme: (t: Theme) => void;
@@ -59,7 +64,8 @@ interface UiState {
   openAddToPlaylist: (tracks: Track[] | null) => void;
   openForget: (track: Track | null) => void;
   setShortcutsOpen: (open: boolean) => void;
-  setSettingsOpen: (open: boolean) => void;
+  /** Opens (on `tab`, or the first group) or closes Settings; open already, it moves to `tab`. */
+  setSettingsOpen: (open: boolean, tab?: SettingsTab) => void;
   setTheater: (open: boolean) => void;
 }
 
@@ -88,6 +94,7 @@ export const useUi = create<UiState>((set, get) => ({
   forgetting: null,
   shortcutsOpen: false,
   settingsOpen: false,
+  settingsTab: "general",
   theater: false,
 
   setTheme: (theme) => {
@@ -146,7 +153,7 @@ export const useUi = create<UiState>((set, get) => ({
   openAddToPlaylist: (addToPlaylist) => set({ addToPlaylist, menu: null }),
   openForget: (forgetting) => set({ forgetting, menu: null }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
-  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setSettingsOpen: (settingsOpen, settingsTab = "general") => set({ settingsOpen, settingsTab }),
   setTheater: (theater) => set({ theater }),
 }));
 

@@ -54,7 +54,7 @@ export default function Library() {
         title={t.nav.library}
         actions={
           <>
-          <IconButton label={t.library.backup} onClick={() => setSettingsOpen(true)}>
+          <IconButton label={t.library.backup} onClick={() => setSettingsOpen(true, "library")}>
             <DatabaseIcon size={20} />
           </IconButton>
           <button
