@@ -930,7 +930,9 @@ export async function weeklyMix(who: string, source: MixSource, lang: Lang, radi
       const taken = new Set(fromTop.map((t) => t.id));
       const pool = [...source.favorites, ...source.history].filter((t) => !taken.has(t.id));
       const seeds = [...fromTop, ...sample(pool, MIX_SEEDS - fromTop.length, `${key}|pool`)];
-      const lists = await Promise.all(seeds.map((t) => radioOf(t.id).catch(() => [] as Track[])));
+      const radios = await Promise.all(seeds.map((t) => radioOf(t.id).catch(() => [] as Track[])));
+      // A seed's radio is the same list each time: drawn in this week's order, not always its first songs.
+      const lists = radios.map((l, i) => sample(l, l.length, `${key}|radio${i}`));
       const tracks = uniqueTracks(roundRobin(lists).filter((t) => !known.has(t.id))).slice(0, MAX_MIX);
       if (!tracks.length) throw new Error("no mix tracks"); // not kept: tried again next time
       await shelf?.set(who, week, tracks).catch(() => {});

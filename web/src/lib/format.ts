@@ -19,3 +19,12 @@ export function shuffled<T>(items: T[]): T[] {
   }
   return a;
 }
+
+/**
+ * A radio's tracks, not the same every time: the closest `keep` stay first, the rest come shuffled, and those in
+ * `heard` (played lately) go to the back, shuffled too.
+ */
+export function varied<T extends { id: string }>(tracks: T[], heard: Set<string>, keep = 3): T[] {
+  const fresh = tracks.filter((t) => !heard.has(t.id));
+  return [...fresh.slice(0, keep), ...shuffled(fresh.slice(keep)), ...shuffled(tracks.filter((t) => heard.has(t.id)))];
+}

@@ -223,7 +223,9 @@ export async function dailyMixes(
         groups.map(async (g, i): Promise<DailyMix | null> => {
           const seed = `${key}|${i}`;
           const familiar = sample(g.tracks, FAMILIAR, `${seed}|theirs`);
-          const lists = await Promise.all(sample(g.tracks, SEEDS, `${seed}|seeds`).map((t) => turn(() => radioOf(t.id).catch(() => [] as Track[]))));
+          const radios = await Promise.all(sample(g.tracks, SEEDS, `${seed}|seeds`).map((t) => turn(() => radioOf(t.id).catch(() => [] as Track[]))));
+          // A seed's radio is the same list every day: drawn in today's order, not always its first songs.
+          const lists = radios.map((l, j) => sample(l, l.length, `${seed}|radio${j}`));
           const fresh: Track[] = [];
           for (let r = 0; lists.some((l) => r < l.length); r++) {
             for (const l of lists) {

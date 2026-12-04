@@ -4,7 +4,7 @@ import { api, capabilities, explainStreamError, link, streamSource, systemMedia,
 import { createAudio } from "../lib/audio";
 import { APP_NAME } from "../lib/brand";
 import { desktop } from "../lib/desktop";
-import { shuffled } from "../lib/format";
+import { shuffled, varied } from "../lib/format";
 import type { Track } from "../lib/types";
 import { isPersonal, localSource, useDownloads } from "../stores/downloads";
 import { useLibrary } from "../stores/library";
@@ -837,18 +837,22 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const s = get();
     const last = s.queue[s.index];
     if (!last) return;
+    // The radio of one of the last few tracks, not always the last: the same chain of radios came back every time.
+    const recent = s.queue.slice(Math.max(0, s.index - 4), s.index + 1);
+    const seed = recent[Math.floor(Math.random() * recent.length)] ?? last;
     set({ status: "loading", statusText: "fetchingRadio" });
     const mine = token;
     try {
       const known = new Set(get().queue.map((t) => t.id));
-      const more = (await api.radio(last.id)).filter((t) => !known.has(t.id)).slice(0, 25);
+      const heard = new Set(useLibrary.getState().history.map((t) => t.id));
+      const more = varied((await api.radio(seed.id)).filter((t) => !known.has(t.id)), heard, 1).slice(0, 25);
       if (mine !== token) return; // paused (or another track started) meanwhile
       if (!more.length) throw new Error("empty");
       set((st) => ({
         queue: [...st.queue, ...more],
         original: st.original ? [...st.original, ...more] : null,
       }));
-      toast(getT().player.radioContinuing(last.title));
+      toast(getT().player.radioContinuing(seed.title));
       load(get().index + 1);
     } catch {
       if (mine !== token) return;
@@ -1300,7 +1304,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
       const r = elsewhere();
       if (r) return r.startRadio(track);
       try {
-        const related = (await api.radio(track.id)).filter((t) => t.id !== track.id);
+        const heard = new Set(useLibrary.getState().history.map((t) => t.id));
+        const related = varied((await api.radio(track.id)).filter((t) => t.id !== track.id), heard);
         const s = get();
         const current = s.queue[s.index];
         // The radio playlist: the tracks as queued, in the radio's order (made here, by the device that plays the
