@@ -163,18 +163,22 @@ const iosMedia: SystemMedia = {
 
 export const media: SystemMedia = iosBridge ? iosMedia : androidMedia;
 
-/** Settings > Playback can go back to the page's own player (the switch takes effect at the next start). */
+/** Settings > Playback can switch to Android's own player (the switch takes effect at the next start). */
 const SYSTEM_PLAYER_KEY = "musike:systemPlayer";
 
-/** Android's player for the music, or the page's: Settings > Playback (Android only). */
+/**
+ * Android's player for the music, or the page's: Settings > Playback (Android only). Off unless switched on: Android's
+ * MediaPlayer waits for 5 seconds of music before it starts (15 after running out), so a new song through the server
+ * started late and stuttered, where the page's player starts at once and plays smoothly.
+ */
 export const systemPlayer =
   Capacitor.getPlatform() === "android"
     ? {
         on: (() => {
           try {
-            return localStorage.getItem(SYSTEM_PLAYER_KEY) !== "off";
+            return localStorage.getItem(SYSTEM_PLAYER_KEY) === "on";
           } catch {
-            return true;
+            return false;
           }
         })(),
         /** Saved, then the app starts again with it. */

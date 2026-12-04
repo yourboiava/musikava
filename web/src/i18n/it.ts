@@ -609,7 +609,7 @@ export const it: Messages = {
     evenVolumeBody: "I brani più forti vengono abbassati al livello di riferimento di YouTube, su questo dispositivo. Su un server serve l'audio diretto (MUSIKE_DIRECT_AUDIO=first).",
     systemPlayer: "Player di Android",
     systemPlayerBody:
-      "La musica suona nel player di Android: parte e continua qualunque cosa faccia l'app, col telefono bloccato o aperta dall'auto, e si ferma per le chiamate come ogni app di musica. Spento: il player dell'app, come prima. L'app si riavvia.",
+      "Spento (normale): la musica suona nel player dell'app. Acceso: nel player di Android, che si ferma per le chiamate come ogni app di musica ma fa partire più tardi i brani nuovi (aspetta 5 secondi di musica) e può scattare. L'app si riavvia.",
     title: "Impostazioni",
     appearance: "Aspetto",
     theme: "Tema",
