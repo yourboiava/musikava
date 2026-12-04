@@ -3,17 +3,26 @@ package app.musike.android;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.UriPermission;
-import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
-import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.util.Base64;
 import android.util.Log;
+import androidx.annotation.OptIn;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -31,7 +40,12 @@ import org.json.JSONObject;
  * What it plays: YouTube's stream (with the page's User-Agent), a Musike server's stream (straight, also when the page
  * reaches it through Capacitor's interceptor), or a file of the downloads' folder (/_musike_media/..., the same
  * address the page uses, only under a folder the app was given). Everything here runs on the main thread.
+ *
+ * Played by Media3's ExoPlayer: it starts as soon as it has under a second of music. Android's MediaPlayer, used
+ * before, waited for five seconds of it (fifteen after a pause for data), which a stream arriving at its own pace
+ * (YouTube's, through the server) made a long wait for every new song.
  */
+@OptIn(markerClass = UnstableApi.class)
 final class NativeAudio {
 
     interface Events {
@@ -44,6 +58,12 @@ final class NativeAudio {
     private static final long TICK_MS = 500;
     /** Another app's short sound (a navigation prompt) over the music: this much of the volume. */
     private static final float DUCKED = 0.2f;
+    /** Music it starts with, and starts again with after running out (ms): short, as a browser does. */
+    private static final int START_MS = 700;
+    private static final int RESTART_MS = 2000;
+    /** How much it keeps ahead (ms). */
+    private static final int AHEAD_MIN_MS = 15_000;
+    private static final int AHEAD_MAX_MS = 60_000;
 
     static Events events;
     private static NativeAudio instance;
@@ -51,18 +71,24 @@ final class NativeAudio {
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final AudioManager audio;
-    private final AudioAttributes attributes = new AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_MEDIA)
-        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+    private final android.media.AudioAttributes attributes = new android.media.AudioAttributes.Builder()
+        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
         .build();
-    private MediaPlayer player;
-    /** Counts the players made: a late callback of one already let go is ignored. */
+    /** The page's User-Agent and any other header a stream needs, set for each load. */
+    private final DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+        .setAllowCrossProtocolRedirects(true)
+        .setConnectTimeoutMs(15_000)
+        .setReadTimeoutMs(20_000);
+    /** Made once, used for every track. */
+    private ExoPlayer player;
+    /** Counts the loads: a late event of a track already let go (its media id is an older count) is ignored. */
     private int generation;
+    /** The track loaded has something to play (it said "ready" to the page). */
     private boolean prepared;
     /** The page wants it playing (play() since the last pause() or load). */
     private boolean wanted;
     private double pendingSeek = -1;
-    private int bufferedPercent;
     private boolean local;
     private float volume = 1f;
     private boolean muted;
@@ -77,7 +103,7 @@ final class NativeAudio {
         public void run() {
             if (player == null || !prepared) return;
             emitTime();
-            if (player.isPlaying()) main.postDelayed(this, TICK_MS);
+            if (player.getPlayWhenReady()) main.postDelayed(this, TICK_MS);
         }
     };
 
@@ -98,6 +124,10 @@ final class NativeAudio {
         a.main.post(() -> {
             a.letGo();
             a.dropFocus();
+            if (a.player != null) {
+                a.player.release();
+                a.player = null;
+            }
         });
     }
 
@@ -132,11 +162,65 @@ final class NativeAudio {
         });
     }
 
+    private ExoPlayer player() {
+        if (player != null) return player;
+        DefaultLoadControl buffering = new DefaultLoadControl.Builder()
+            .setBufferDurationsMs(AHEAD_MIN_MS, AHEAD_MAX_MS, START_MS, RESTART_MS)
+            .build();
+        player = new ExoPlayer.Builder(app)
+            .setLoadControl(buffering)
+            .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(app, http)))
+            // Audio focus stays ours (focusChanged): the page has to hear about every pause.
+            .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build();
+        player.addListener(new Player.Listener() {
+            @Override
+            public void onPlaybackStateChanged(int state) {
+                if (!current()) return;
+                if (state == Player.STATE_READY && !prepared) ready();
+                else if (state == Player.STATE_ENDED) ended();
+            }
+
+            @Override
+            public void onPlayerError(PlaybackException error) {
+                if (!current()) return;
+                Log.w(TAG, "playback failed: " + error.getErrorCodeName(), error);
+                letGo();
+                emit("error", data("message", "Android couldn't play it (" + error.getErrorCodeName() + ")"));
+            }
+        });
+        return player;
+    }
+
+    /** The events are about the track loaded last. */
+    private boolean current() {
+        MediaItem item = player == null ? null : player.getCurrentMediaItem();
+        return item != null && String.valueOf(generation).equals(item.mediaId);
+    }
+
+    private void ready() {
+        prepared = true;
+        applyVolume();
+        if (pendingSeek >= 0) seekNow(pendingSeek, false);
+        // A length only when it's known (a live or odd stream: none, and the page goes by the track's).
+        double length = durationOf(player);
+        emit("ready", length > 0 ? data("duration", length) : new JSONObject());
+        if (wanted) start();
+    }
+
+    private void ended() {
+        wanted = false;
+        player.setPlayWhenReady(false);
+        main.removeCallbacks(tick);
+        emitTime();
+        emit("ended", new JSONObject());
+    }
+
     private void load(String url, JSONObject headers) {
         letGo();
         wanted = false;
         pendingSeek = -1;
-        bufferedPercent = 0;
         if (url.isEmpty()) return;
         Uri uri = resolve(url);
         if (uri == null) {
@@ -144,48 +228,17 @@ final class NativeAudio {
             return;
         }
         local = !"http".equals(uri.getScheme()) && !"https".equals(uri.getScheme());
+        Map<String, String> asked = headersOf(headers);
+        String agent = asked.remove("User-Agent");
+        http.setUserAgent(agent);
+        http.setDefaultRequestProperties(asked);
         int mine = ++generation;
-        MediaPlayer p = new MediaPlayer();
-        player = p;
-        p.setAudioAttributes(attributes);
-        p.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK);
-        p.setOnPreparedListener((mp) -> {
-            if (mine != generation) return;
-            prepared = true;
-            applyVolume();
-            if (pendingSeek >= 0) seekNow(pendingSeek);
-            // A length only when Android knows it (a live or odd stream: none, and the page goes by the track's).
-            double length = durationOf(mp);
-            emit("ready", length > 0 ? data("duration", length) : new JSONObject());
-            if (wanted) start();
-        });
-        p.setOnCompletionListener((mp) -> {
-            if (mine != generation) return;
-            wanted = false;
-            main.removeCallbacks(tick);
-            emitTime();
-            emit("ended", new JSONObject());
-        });
-        p.setOnErrorListener((mp, what, extra) -> {
-            if (mine != generation) return true;
-            Log.w(TAG, "playback failed: " + what + "/" + extra);
-            letGo();
-            emit("error", data("message", "Android couldn't play it (" + what + "/" + extra + ")"));
-            return true;
-        });
-        p.setOnBufferingUpdateListener((mp, percent) -> {
-            if (mine == generation) bufferedPercent = percent;
-        });
-        p.setOnSeekCompleteListener((mp) -> {
-            if (mine != generation) return;
-            JSONObject d = data("position", mp.getCurrentPosition() / 1000.0);
-            emit("seeked", d);
-        });
         try {
-            if (local) p.setDataSource(app, uri);
-            else p.setDataSource(app, uri, headersOf(headers));
-            p.prepareAsync();
-        } catch (Exception e) {
+            ExoPlayer p = player();
+            p.setPlayWhenReady(false);
+            p.setMediaItem(new MediaItem.Builder().setUri(uri).setMediaId(String.valueOf(mine)).build());
+            p.prepare();
+        } catch (RuntimeException e) {
             Log.w(TAG, "could not open " + uri.getScheme(), e);
             letGo();
             emit("error", data("message", "Couldn't open the stream: " + e.getMessage()));
@@ -206,7 +259,7 @@ final class NativeAudio {
             emit("pause", new JSONObject());
             return;
         }
-        player.start();
+        player.setPlayWhenReady(true);
         emit("playing", new JSONObject());
         main.removeCallbacks(tick);
         main.post(tick);
@@ -215,45 +268,41 @@ final class NativeAudio {
     private void pause() {
         wanted = false;
         resumeOnFocus = false;
-        if (player != null && prepared && player.isPlaying()) player.pause();
+        if (player != null && player.getPlayWhenReady()) player.setPlayWhenReady(false);
         main.removeCallbacks(tick);
         if (prepared) emitTime();
     }
 
+    /** Before it's ready too: it then starts fetching from there (a track picked up where it was left). */
     private void seek(double to) {
-        if (player != null && prepared) seekNow(to);
+        if (player != null && current()) seekNow(to, prepared);
         else pendingSeek = to;
     }
 
-    private void seekNow(double to) {
+    /** ExoPlayer is at the new place at once (it fetches from there meanwhile): the page hears so right away. */
+    private void seekNow(double to, boolean say) {
         pendingSeek = -1;
-        long ms = Math.max(0, (long) (to * 1000));
-        if (Build.VERSION.SDK_INT >= 26) player.seekTo(ms, MediaPlayer.SEEK_CLOSEST);
-        else player.seekTo((int) ms);
+        player.seekTo(Math.max(0, (long) (to * 1000)));
+        if (say) emit("seeked", data("position", player.getCurrentPosition() / 1000.0));
     }
 
+    /** Stops the track loaded (the player itself is kept for the next one). */
     private void letGo() {
         main.removeCallbacks(tick);
         generation++;
         prepared = false;
         if (player == null) return;
         try {
-            player.reset();
-            player.release();
+            player.stop();
+            player.clearMediaItems();
         } catch (RuntimeException ignored) {
-            // already gone
+            // already stopped
         }
-        player = null;
     }
 
     private void applyVolume() {
         if (player == null) return;
-        float v = muted ? 0f : volume * (ducked ? DUCKED : 1f);
-        try {
-            player.setVolume(v, v);
-        } catch (RuntimeException ignored) {
-            // not ready yet: set again once prepared
-        }
+        player.setVolume(muted ? 0f : volume * (ducked ? DUCKED : 1f));
     }
 
     // Android's audio focus: one music app at a time.
@@ -291,7 +340,7 @@ final class NativeAudio {
                     ducked = false;
                     applyVolume();
                 }
-                if (resumeOnFocus && player != null && prepared && !player.isPlaying()) {
+                if (resumeOnFocus && player != null && prepared && !player.getPlayWhenReady()) {
                     resumeOnFocus = false;
                     wanted = true;
                     start();
@@ -303,13 +352,13 @@ final class NativeAudio {
                 break;
             case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
             case AudioManager.AUDIOFOCUS_LOSS:
-                boolean playing = player != null && prepared && player.isPlaying();
+                boolean playing = player != null && prepared && player.getPlayWhenReady();
                 // For a moment (a call): back when it's over. For good (another music app): the page's watch for
                 // that app going quiet takes it from here (MusikePlaybackPlugin.watchOtherAudio).
                 resumeOnFocus = playing && change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT;
                 if (change == AudioManager.AUDIOFOCUS_LOSS) hasFocus = false;
                 if (playing) {
-                    player.pause();
+                    player.setPlayWhenReady(false);
                     wanted = false;
                     main.removeCallbacks(tick);
                     emit("pause", new JSONObject());
@@ -371,7 +420,7 @@ final class NativeAudio {
         if (player == null || !prepared) return;
         double duration = durationOf(player);
         double position = player.getCurrentPosition() / 1000.0;
-        double buffered = local ? duration : duration * bufferedPercent / 100.0;
+        double buffered = local ? duration : player.getBufferedPosition() / 1000.0;
         JSONObject d = new JSONObject();
         try {
             d.put("position", position);
@@ -383,9 +432,9 @@ final class NativeAudio {
         emit("time", d);
     }
 
-    private static double durationOf(MediaPlayer mp) {
-        int ms = mp.getDuration();
-        return ms > 0 ? ms / 1000.0 : 0;
+    private static double durationOf(ExoPlayer p) {
+        long ms = p.getDuration();
+        return ms != C.TIME_UNSET && ms > 0 ? ms / 1000.0 : 0;
     }
 
     private static JSONObject data(String key, Object value) {
