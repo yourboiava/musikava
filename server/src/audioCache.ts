@@ -19,6 +19,8 @@ const PIECE = 4 * 1024 * 1024;
 const HOLD_MS = 30_000;
 /** Downloads at once: a few tracks ahead is all a queue needs, and the playing track's stream comes first. */
 const AT_ONCE = 2;
+/** Downloads waiting their turn: a queue needs a few; more are refused rather than piling up. */
+const MAX_WAITING = 20;
 
 const fileOf = (id: string, ext: string) => path.join(config.cacheDir, `${id}.audio.${ext}`);
 const extFor = (mime: string) => (mime.includes("webm") ? "webm" : "m4a");
@@ -54,6 +56,7 @@ export function cacheAudio(id: string): Promise<void> {
   if (cachedAudio(id)) return Promise.resolve();
   const inflight = jobs.get(id);
   if (inflight) return inflight;
+  if (waiting.length >= MAX_WAITING) return Promise.reject(new Error("too many tracks waiting to be fetched ahead"));
   const job = (async () => {
     const done = await turn();
     try {

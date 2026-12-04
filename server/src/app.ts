@@ -322,7 +322,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const accounts = enabled();
     const body = (req.body ?? {}) as { username?: unknown; password?: unknown; client?: unknown };
     const name = typeof body.username === "string" ? body.username.trim().slice(0, 64) : "";
-    const keys = [`user:${name.toLowerCase()}`, `ip:${req.ip}`];
+    // shortcut: by address only, so nobody can lock an account out by failing on its name; a guesser with many
+    // addresses isn't held back. Exposed to the internet, add `user:${name.toLowerCase()}` back.
+    const keys = [`ip:${req.ip}`];
     const wait = throttle.wait(keys);
     if (wait) throw new HttpError(429, msg("tooManyAttempts", { seconds: wait }));
     const password = body.password;
@@ -611,7 +613,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const next = cleanSettings({ ...(await readSettings(req)), ...body });
     const file = settingsOf(req);
     await fs.promises.mkdir(path.dirname(file), { recursive: true });
-    await fs.promises.writeFile(file, JSON.stringify(next));
+    // Written whole, then renamed over: a stop halfway never leaves a cut file (read back as no settings at all).
+    await fs.promises.writeFile(`${file}.tmp`, JSON.stringify(next));
+    await fs.promises.rename(`${file}.tmp`, file);
     return next;
   });
 
