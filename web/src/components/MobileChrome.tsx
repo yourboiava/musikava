@@ -1,5 +1,5 @@
 import { BooksIcon, CloudArrowDownIcon, HouseIcon, MagnifyingGlassIcon, UserCircleIcon } from "@phosphor-icons/react";
-import { NavLink, useNavigate } from "react-router";
+import { NavLink, useLocation, useNavigate } from "react-router";
 import { cn } from "../lib/format";
 import { useT } from "../i18n";
 import { NOW_PLAYING_HASH, paths } from "../lib/routes";
@@ -70,6 +70,7 @@ export function MiniPlayer() {
   const toggle = usePlayer((s) => s.toggle);
   const t = useT();
   const navigate = useNavigate();
+  const location = useLocation();
   if (!track) return null;
   const pct = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
 
@@ -79,7 +80,9 @@ export function MiniPlayer() {
         <div className="island-core relative flex h-14 items-center gap-3 overflow-hidden pr-1 pl-1.5">
           <button
             type="button"
-            onClick={() => navigate({ hash: NOW_PLAYING_HASH })}
+            // The page stays as it is behind the sheet: its address (a search's query) and what it was opened with (a
+            // Discover shelf has its songs only there; without them it went back to Home, closing the sheet).
+            onClick={() => navigate({ pathname: location.pathname, search: location.search, hash: NOW_PLAYING_HASH }, { state: location.state })}
             className="flex min-w-0 flex-1 items-center gap-3 text-left"
             aria-label={t.player.openNowPlaying(track.title)}
           >

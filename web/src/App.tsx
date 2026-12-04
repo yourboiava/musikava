@@ -197,7 +197,7 @@ export default function App() {
     // Pop the history entry the sheet pushed, so Back and the close button behave the same.
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     if (idx > 0) navigate(-1);
-    else navigate({ hash: "" }, { replace: true });
+    else navigate({ pathname: location.pathname, search: location.search, hash: "" }, { replace: true, state: location.state });
   };
 
   return (

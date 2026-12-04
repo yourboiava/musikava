@@ -1,5 +1,5 @@
 import { PauseIcon, PlayIcon, PlusIcon, ShuffleIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { AlbumGrid } from "../components/AlbumTiles";
 import { ArtistGrid } from "../components/ArtistTiles";
@@ -19,14 +19,38 @@ import { useLibrary } from "../stores/library";
 /**
  * A Discover shelf from Home in full (a chart, the Weekly Mix, a mood, new releases). From Ernani1234/musike#54: the
  * items come with the link (route state), shown at once; a shelf with a page on YouTube Music (`more`) is then read
- * there in full, past the first ones. Reloaded, it goes back to Home.
+ * there in full, past the first ones. The last shelf opened is kept for the tab: reloaded, or come back to without
+ * its state, it shows that one (Home only when there's none).
  */
+const KEPT = "musike:discover-section";
+
+function keptSection(): HomeSection | undefined {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(KEPT) ?? "null") as HomeSection | null;
+    return s && typeof s.title === "string" && Array.isArray(s.items) ? s : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function keepSection(section: HomeSection) {
+  try {
+    sessionStorage.setItem(KEPT, JSON.stringify(section));
+  } catch {
+    /* too large, or no storage: reloaded, it goes back to Home */
+  }
+}
+
 export default function SectionDetail() {
   const location = useLocation();
   const navigate = useNavigate();
   const t = useT();
   const lang = useI18n((s) => s.lang);
-  const given = (location.state as { section?: HomeSection } | null)?.section;
+  const passed = (location.state as { section?: HomeSection } | null)?.section;
+  const given = passed ?? keptSection();
+  useEffect(() => {
+    if (passed) keepSection(passed);
+  }, [passed]);
   const more = given?.more;
   const full = useRemote<HomeSection | null>(more ? `discover-more:${lang}:${more.browseId}~${more.params ?? ""}` : "discover-more:none", (signal) =>
     more ? api.discoverMore(more, signal) : Promise.resolve(null),
