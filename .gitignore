@@ -21,3 +21,6 @@ server/cache/
 .env
 .DS_Store
 Thumbs.db
+musikava-guida.md
+graphify-out/
+CLAUDE.local.md
