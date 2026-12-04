@@ -15,7 +15,12 @@ export interface Appearance {
   homeDiscover: boolean;
   /** The name in Home's greeting ("Good morning, Ava"): empty is the account's, or none on the phone on its own. */
   greetName: string;
+  /** Colours of one's own kept next to the ready-made ones (Settings > Appearance, set by their RGB values). */
+  savedColors: string[];
 }
+
+/** How many colours of one's own are kept. */
+export const SAVED_COLORS_MAX = 12;
 
 /** The longest name the greeting takes. */
 export const GREET_NAME_MAX = 40;
@@ -31,6 +36,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   homeFavorites: true,
   homeDiscover: true,
   greetName: "",
+  savedColors: [],
 };
 
 /** Ready-made accents. "red" is Musikava's own; "volt" was the default before (Musike's). */
@@ -66,6 +72,9 @@ export function cleanAppearance(input: unknown): Appearance {
     if (typeof DEFAULT_APPEARANCE[k] === "boolean" && typeof v[k] === "boolean") (out[k] as boolean) = v[k];
   }
   if (typeof v.greetName === "string") out.greetName = v.greetName.replace(/\s+/g, " ").trim().slice(0, GREET_NAME_MAX);
+  if (Array.isArray(v.savedColors)) {
+    out.savedColors = [...new Set(v.savedColors.filter(isHex).map((c) => c.toLowerCase()))].slice(0, SAVED_COLORS_MAX);
+  }
   return out;
 }
 
@@ -118,9 +127,11 @@ export const useAppearance = create<AppearanceState>((set, get) => ({
     apply(next);
     set(next);
   },
+  // Back to how it all was, keeping the colours one saved (they're one's own, not a setting).
   reset: () => {
-    apply(DEFAULT_APPEARANCE);
-    set({ ...DEFAULT_APPEARANCE });
+    const next = { ...DEFAULT_APPEARANCE, savedColors: get().savedColors };
+    apply(next);
+    set(next);
   },
 }));
 

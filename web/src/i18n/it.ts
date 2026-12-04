@@ -649,6 +649,13 @@ export const it: Messages = {
   customize: {
     accent: "Colore principale",
     customColor: "Colore personalizzato",
+    rgbRed: "Rosso, da 0 a 255",
+    rgbGreen: "Verde, da 0 a 255",
+    rgbBlue: "Blu, da 0 a 255",
+    hex: "Codice esadecimale",
+    savedColor: (color) => `Il tuo colore ${color}`,
+    saveColor: "Salva colore",
+    unsaveColor: "Togli dai salvati",
     colors: {
       red: "Rosso",
       volt: "Volt",

@@ -656,6 +656,13 @@ export const en = {
   customize: {
     accent: "Accent color",
     customColor: "Custom color",
+    rgbRed: "Red, 0 to 255",
+    rgbGreen: "Green, 0 to 255",
+    rgbBlue: "Blue, 0 to 255",
+    hex: "Hex code",
+    savedColor: (color: string) => `Your color ${color}`,
+    saveColor: "Save color",
+    unsaveColor: "Remove from saved",
     colors: {
       red: "Red",
       volt: "Volt",
