@@ -956,10 +956,6 @@ export const pt: Messages = {
     backgroundBody:
       "Abrir o Musikava no Android Auto com o app fechado o inicia em segundo plano e retoma a última faixa. Com o celular desbloqueado o Android só permite com \"Sobrepor a outros apps\".",
     backgroundXiaomi: "Na Xiaomi, ative também \"Exibir janelas pop-up durante a execução em segundo plano\".",
-    lockScreen: "Com o celular bloqueado",
-    lockScreenBody:
-      "Com o celular bloqueado o Android não deixa um app abrir sozinho: o Musikava aparece sobre a tela de bloqueio até a música começar, depois a tela de bloqueio volta. Precisa das notificações ativas e, a partir do Android 14, \"Notificações em tela cheia\" permitidas. Sem elas, abre assim que você desbloquear o celular.",
-    lockScreenXiaomi: "Na Xiaomi, ative também \"Mostrar na tela de bloqueio\".",
     battery: "Bateria sem limites",
     batteryBody:
       "Com a otimização de bateria o Android pode segurar o Musikava em segundo plano: o carro espera até você abrir o app. \"Não otimizar\" (ou \"Sem restrições\") deixa ele começar e tocar com o celular no bolso.",

@@ -380,7 +380,7 @@ In the car, Musikava shows up among the media apps with your favorites, playlist
 To have Musikava start by itself when you open it in the car with the app closed, **Settings > Android Auto** in Musikava lists what Android has to allow, each with a button to its page:
 
 - **Display over other apps:** with the phone unlocked, Musikava starts with a window of one transparent pixel on screen for a few seconds, which every Android version accepts.
-- **With the phone locked:** Android lets no app open itself, so Musikava opens through a full-screen notification, as an alarm clock does: it shows over the lock screen until the music starts, then the lock screen comes back and the music goes on. It needs notifications on and, from Android 14, full-screen notifications allowed (on Xiaomi also "Show on lock screen"). Without them it starts as soon as you unlock the phone.
+- **With the phone locked:** Android lets no app open itself, so Musikava starts as soon as you unlock the phone. No notification is used for it: Android Auto would show it on the car's screen, where it can't be opened while driving.
 - **No battery limits:** with battery optimization on, Android may hold Musikava back in the background.
 
 The music plays in the app's own player. **Settings > Playback > Android's player** switches to Android's own player instead (the app restarts): it takes Android's audio focus like any music app, pausing for a call and lowering for a navigation prompt, but Android's MediaPlayer waits for 5 seconds of music before it starts, so new songs through a server start later and may stutter. Off unless switched on.

@@ -383,7 +383,6 @@ function CarSection() {
   const setCarLyrics = useCarLyrics((s) => s.set);
   const [info, setInfo] = useState<{
     background?: boolean;
-    lockScreen?: boolean;
     battery?: boolean;
     xiaomi?: boolean;
     log: string[];
@@ -412,14 +411,6 @@ function CarSection() {
             body={`${t.car.backgroundBody} ${info.xiaomi ? t.car.backgroundXiaomi : ""}`}
             allowed={!!info.background}
             open={() => car?.openSettings?.("background")}
-            always={!!info.xiaomi}
-          />
-          <CarPermission
-            label={t.car.lockScreen}
-            body={`${t.car.lockScreenBody} ${info.xiaomi ? t.car.lockScreenXiaomi : ""}`}
-            allowed={!!info.lockScreen}
-            // Xiaomi's "Show on lock screen" isn't readable: its page stays reachable once the rest is allowed.
-            open={() => car?.openSettings?.("lockScreen")}
             always={!!info.xiaomi}
           />
           <CarPermission

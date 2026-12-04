@@ -1,6 +1,5 @@
 package app.musike.android;
 
-import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
@@ -98,7 +97,6 @@ public class MusikePlaybackPlugin extends Plugin {
     public void carInfo(PluginCall call) {
         JSObject info = new JSObject();
         info.put("background", PlaybackService.canStartInBackground(getContext()));
-        info.put("lockScreen", PlaybackService.lockScreenAllowed(getContext()));
         info.put("battery", PlaybackService.unrestrictedBattery(getContext()));
         info.put("xiaomi", "xiaomi".equalsIgnoreCase(Build.MANUFACTURER));
         JSArray log = new JSArray();
@@ -108,9 +106,8 @@ public class MusikePlaybackPlugin extends Plugin {
     }
 
     /**
-     * The system page for what Settings > Android Auto asks: "background" (opening from the car), "lockScreen"
-     * (notifications, then full-screen launches; on Xiaomi its own permissions, "Show on lock screen" among them),
-     * "battery" (no battery limits).
+     * The system page for what Settings > Android Auto asks: "background" (opening from the car; on Xiaomi its
+     * own permissions), "battery" (no battery limits).
      */
     @PluginMethod
     public void openCarSettings(PluginCall call) {
@@ -121,17 +118,7 @@ public class MusikePlaybackPlugin extends Plugin {
         List<Intent> tries = new ArrayList<>();
         Intent appSettings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
         Intent miui = new Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", pkg);
-        if ("lockScreen".equals(which)) {
-            NotificationManager n = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            boolean notificationsOn = n != null && n.areNotificationsEnabled();
-            if (!notificationsOn && Build.VERSION.SDK_INT >= 26) {
-                tries.add(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg));
-            } else if (notificationsOn && Build.VERSION.SDK_INT >= 34 && !n.canUseFullScreenIntent()) {
-                tries.add(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + pkg)));
-            } else if (xiaomi) {
-                tries.add(miui);
-            }
-        } else if ("battery".equals(which)) {
+        if ("battery".equals(which)) {
             if (Build.VERSION.SDK_INT >= 23 && !PlaybackService.unrestrictedBattery(context)) {
                 tries.add(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + pkg)));
             }

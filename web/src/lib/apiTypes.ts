@@ -75,11 +75,11 @@ export interface CarSettings {
   kind: "androidAuto" | "carPlay";
   /**
    * What happened with the car lately; on Android, what lets the app open itself from the car: "display over other
-   * apps" (background), opening over the lock screen (lockScreen), no battery limits (battery).
+   * apps" (background), no battery limits (battery).
    */
-  info(): Promise<{ background?: boolean; lockScreen?: boolean; battery?: boolean; xiaomi?: boolean; log: string[] }>;
+  info(): Promise<{ background?: boolean; battery?: boolean; xiaomi?: boolean; log: string[] }>;
   /** The system page where Android allows one of those. */
-  openSettings?(which: "background" | "lockScreen" | "battery"): Promise<void>;
+  openSettings?(which: "background" | "battery"): Promise<void>;
   /** Sends the car's log through the share sheet. */
   shareLog(text: string): Promise<void>;
 }

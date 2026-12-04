@@ -3,12 +3,10 @@ import type { SystemMedia } from "../lib/apiTypes";
 
 /**
  * What Settings > Android Auto shows: whether the app may open itself from the car (background: "display over other
- * apps"; lockScreen: with the phone locked, notifications and full-screen launches allowed; battery: no battery
- * limits), the phone's maker where it has its own permissions, and the car's recent events.
+ * apps"; battery: no battery limits), the phone's maker where it has its own permissions, and the car's recent events.
  */
 export interface CarInfo {
   background: boolean;
-  lockScreen: boolean;
   battery: boolean;
   xiaomi: boolean;
   log: string[];
@@ -50,8 +48,8 @@ interface PlaybackPlugin {
   addListener(event: "carConnection", fn: (e: { connected: boolean }) => void): Promise<PluginListenerHandle>;
   /** A line in the car's log (Settings > Android Auto), from the page: what it did with the car's requests. */
   carLog(options: { line: string }): Promise<void>;
-  /** The system page for one of the permissions in CarInfo: "background", "lockScreen", "battery". */
-  openCarSettings(options: { which: "background" | "lockScreen" | "battery" }): Promise<void>;
+  /** The system page for one of the permissions in CarInfo: "background", "battery". */
+  openCarSettings(options: { which: "background" | "battery" }): Promise<void>;
   /** Waits for another app's sound to end (see SystemMedia.watchOtherAudio); the answer is an "otherAudioEnded" action. */
   watchOtherAudio(options: { on: boolean }): Promise<void>;
   browseResult(options: {
@@ -73,7 +71,7 @@ export const Playback = registerPlugin<PlaybackPlugin>("MusikePlayback", {
     update: noop,
     addListener: async () => ({ remove: noop }),
     browseResult: noop,
-    carInfo: async () => ({ background: false, lockScreen: false, battery: false, xiaomi: false, log: [] }),
+    carInfo: async () => ({ background: false, battery: false, xiaomi: false, log: [] }),
     carConnection: async () => ({ connected: false }),
     carLog: noop,
     openCarSettings: noop,

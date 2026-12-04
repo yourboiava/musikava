@@ -71,9 +71,11 @@ public class PlaybackService extends MediaBrowserService {
     private static final String TAG = "MusikePlayback";
     private static final String CHANNEL = "playback";
     private static final int NOTIFICATION_ID = 1;
-    /** The notification that opens the app over the lock screen for the car (see openOverLockScreen). */
-    private static final String CAR_CHANNEL = "car_start";
-    private static final int CAR_START_ID = 2;
+    /**
+     * Channel of the full-screen notification that tried to open the app over the lock screen for the car: Android
+     * Auto showed it on the car's screen, where opening it is blocked while driving. Removed from older installs.
+     */
+    private static final String OLD_CAR_CHANNEL = "car_start";
     private static final String ACTION = "app.musike.android.action.";
     /**
      * The service is exported (Android Auto binds to it), so other apps could start it too: the buttons' intents
@@ -220,7 +222,6 @@ public class PlaybackService extends MediaBrowserService {
     private final BroadcastReceiver onUnlock = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (instance != null) instance.notifications.cancel(CAR_START_ID);
             if (appOpen() || !carWaiting()) return;
             log("phone unlocked, the car is waiting: opening the app");
             lastLaunch = 0;
@@ -275,7 +276,6 @@ public class PlaybackService extends MediaBrowserService {
         if (instance != null) {
             instance.launchTries = 0;
             instance.main.removeCallbacks(instance.relaunch);
-            instance.notifications.cancel(CAR_START_ID);
         }
         if (car != null) for (String[] w : waiting) car.onCar(w[0], w[1]);
         waiting.clear();
@@ -300,16 +300,6 @@ public class PlaybackService extends MediaBrowserService {
     /** Android lets an app open itself from the background only with "display over other apps" granted. */
     static boolean canStartInBackground(Context context) {
         return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context);
-    }
-
-    /**
-     * With the phone locked: the app can open over the lock screen through a full-screen notification (as an alarm
-     * clock does), which needs notifications on and, from Android 14, full-screen launches allowed.
-     */
-    static boolean lockScreenAllowed(Context context) {
-        NotificationManager n = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (n == null || !n.areNotificationsEnabled()) return false;
-        return Build.VERSION.SDK_INT < 34 || n.canUseFullScreenIntent();
     }
 
     /** No battery limits for the app: Android doesn't hold it back in the background (network, starting services). */
@@ -422,9 +412,8 @@ public class PlaybackService extends MediaBrowserService {
         boolean allowed = canStartInBackground(this);
         int attempt = ++launchTries;
         Intent intent = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_BACKGROUND, true);
-        // Locked, Android refuses an app opening itself (no window of it can show): over the lock screen, through a
-        // full-screen notification, until the music starts (MainActivity). The usual way is tried too.
-        if (locked) openOverLockScreen(attempt);
+        // No notification for this, ever: Android Auto shows it on the car's screen and blocks it while driving.
+        // Locked, Android may refuse: the app then opens when the phone is unlocked (onUnlock).
         BackgroundStart.run(this, locked, () -> {
             if (appOpen()) return;
             try {
@@ -441,39 +430,6 @@ public class PlaybackService extends MediaBrowserService {
         main.removeCallbacks(relaunch);
         if (attempt <= RELAUNCH_MS.length) main.postDelayed(relaunch, RELAUNCH_MS[attempt - 1]);
         else log("the app didn't open: open it on the phone (or unlock it)");
-    }
-
-    /**
-     * The phone is locked and the car waits for the app: a full-screen notification opens it over the lock screen (it
-     * shows until the music starts, then the lock screen is back: MainActivity). Gone once the app is ready.
-     */
-    private void openOverLockScreen(int attempt) {
-        if (!lockScreenAllowed(this)) {
-            log("phone locked: notifications or full-screen launches not allowed (Settings > Android Auto), the app opens once the phone is unlocked");
-            return;
-        }
-        Intent intent = new Intent(this, MainActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .putExtra(MainActivity.EXTRA_BACKGROUND, true)
-            .putExtra(MainActivity.EXTRA_OVER_LOCK, true);
-        PendingIntent open = PendingIntent.getActivity(this, CAR_START_ID, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CAR_CHANNEL) : new Notification.Builder(this);
-        b.setSmallIcon(R.drawable.ic_stat_musike)
-            .setContentTitle(getString(R.string.car_opening))
-            .setContentText(getString(R.string.car_opening_hint))
-            .setCategory(Notification.CATEGORY_STATUS)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setAutoCancel(true)
-            .setContentIntent(open)
-            .setFullScreenIntent(open, true);
-        if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(CAR_WAITS_MS);
-        else b.setPriority(Notification.PRIORITY_MAX).setDefaults(0);
-        try {
-            notifications.notify(CAR_START_ID, b.build());
-            log("phone locked: opening the app over the lock screen, try " + attempt);
-        } catch (RuntimeException e) {
-            log("phone locked: could not open the app over the lock screen: " + e.getMessage());
-        }
     }
 
     /** The car asked for something lately (and the app is closed): it waits for it. */
@@ -509,12 +465,7 @@ public class PlaybackService extends MediaBrowserService {
             NotificationChannel channel = new NotificationChannel(CHANNEL, getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW);
             channel.setShowBadge(false);
             notifications.createNotificationChannel(channel);
-            // High: a full-screen notification needs it to open the app. Silent, it only opens the app.
-            NotificationChannel car = new NotificationChannel(CAR_CHANNEL, getString(R.string.car_start_channel), NotificationManager.IMPORTANCE_HIGH);
-            car.setShowBadge(false);
-            car.setSound(null, null);
-            car.enableVibration(false);
-            notifications.createNotificationChannel(car);
+            notifications.deleteNotificationChannel(OLD_CAR_CHANNEL);
         }
 
         IntentFilter unlock = new IntentFilter(Intent.ACTION_USER_PRESENT);
@@ -726,7 +677,6 @@ public class PlaybackService extends MediaBrowserService {
         session.release();
         stopForeground(STOP_FOREGROUND_REMOVE);
         notifications.cancel(NOTIFICATION_ID);
-        notifications.cancel(CAR_START_ID);
         super.onDestroy();
     }
 
@@ -744,8 +694,6 @@ public class PlaybackService extends MediaBrowserService {
         session.setPlaybackState(playbackState());
         Notification notification = buildNotification();
         if (state.playing) {
-            // Opened over the lock screen for the car: the music plays, the lock screen can come back.
-            MainActivity.musicStarted();
             if (!started) startSelf();
             // Renewed by every progress report from the app; lapses if the app stops reporting.
             wakeLock.acquire(30 * 60 * 1000L);

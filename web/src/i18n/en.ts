@@ -968,10 +968,6 @@ export const en = {
     backgroundBody:
       "Opening Musikava in Android Auto with the app closed starts it in the background and resumes your last track. With the phone unlocked Android allows it only with \"Display over other apps\".",
     backgroundXiaomi: "On Xiaomi, also turn on \"Display pop-up windows while running in the background\".",
-    lockScreen: "With the phone locked",
-    lockScreenBody:
-      "With the phone locked Android doesn't let an app open itself: Musikava shows over the lock screen until the music starts, then the lock screen comes back. It needs notifications on and, from Android 14, \"Full-screen notifications\" allowed. Without them it opens as soon as you unlock the phone.",
-    lockScreenXiaomi: "On Xiaomi, also turn on \"Show on lock screen\".",
     battery: "No battery limits",
     batteryBody:
       "With battery optimization on, Android may hold Musikava back in the background: the car then waits until you open the app. \"Don't optimize\" (or \"Unrestricted\") lets it start and play with the phone in your pocket.",

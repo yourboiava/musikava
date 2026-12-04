@@ -7,9 +7,6 @@
     <string name="playback_previous">Anterior</string>
     <string name="car_open_app">Abra o Musikava no celular</string>
     <string name="car_open_app_hint">Ele abre sozinho se permitido em Configurações, Android Auto, ou assim que o celular for desbloqueado</string>
-    <string name="car_start_channel">Carro</string>
-    <string name="car_opening">Abrindo para o carro</string>
-    <string name="car_opening_hint">Aparece sobre a tela de bloqueio até a música começar</string>
     <string name="downloads_channel">Downloads</string>
     <string name="downloads_title">Baixando para ouvir offline</string>
     <string name="car_favorite">Adicionar aos favoritos</string>
