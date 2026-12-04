@@ -75,6 +75,9 @@ export const car: CarSettings | null = null;
  */
 export const appFullscreen: ((on: boolean, landscape: boolean) => Promise<void>) | null = null;
 
+/** The launcher icon in one of the ready-made colours (its id): only the Android and iPhone apps (native/api.ts). */
+export const appIcon: ((id: string) => void) | null = null;
+
 /**
  * Devices in step (see stores/devices.ts): the WebSocket address, with a fresh single-use ticket. Only over https:
  * on plain http the app works as it always did, on its own. (The desktop app is http://localhost: never.)

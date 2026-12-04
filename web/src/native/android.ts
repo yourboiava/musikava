@@ -6,9 +6,13 @@ import { installTvMode } from "../tv/tvMode";
 const Device = registerPlugin<{
   info(): Promise<{ tv: boolean }>;
   fullscreen(options: { on: boolean; landscape: boolean }): Promise<void>;
+  setIcon(options: { id: string }): Promise<void>;
 }>("MusikeDevice", {
-  web: () => ({ info: async () => ({ tv: false }), fullscreen: async () => {} }),
+  web: () => ({ info: async () => ({ tv: false }), fullscreen: async () => {}, setIcon: async () => {} }),
 });
+
+/** The launcher icon in a ready-made colour (its id): Android switches it when the app goes to the background. */
+export const androidIcon = (id: string) => void Device.setIcon({ id }).catch(() => {});
 
 /**
  * Full screen in the Android app: the system bars hide (a swipe from the edge shows them for a moment) and a landscape

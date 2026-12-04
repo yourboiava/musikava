@@ -54,7 +54,7 @@ import { desktop } from "../lib/desktop";
 import { desktopConnection } from "../lib/desktopConnection";
 import { desktopDownloads } from "../lib/desktopDownloads";
 import * as web from "../lib/webShare";
-import { androidFullscreen } from "./android";
+import { androidFullscreen, androidIcon } from "./android";
 import { androidDownloads } from "./downloads";
 import { iosDownloads } from "./iosDownloads";
 import { makeConnection, savedConnection, serverBackend } from "./connection";
@@ -577,6 +577,15 @@ export const car: CarSettings | null = onAndroid
 
 /** The cinema view's full screen: the app hides the system bars and turns the screen itself (native/android.ts). */
 export const appFullscreen: ((on: boolean, landscape: boolean) => Promise<void>) | null = androidFullscreen;
+
+/** The launcher icon in a ready-made colour: Android swaps its launcher entry, iOS its alternate icon. */
+const iosIcon = (globalThis as { webkit?: { messageHandlers?: { musikeIcon?: { postMessage(message: unknown): void } } } }).webkit
+  ?.messageHandlers?.musikeIcon;
+export const appIcon: ((id: string) => void) | null = onAndroid
+  ? androidIcon
+  : onIos && iosIcon
+    ? (id) => iosIcon.postMessage(id)
+    : null;
 
 /** Devices in step: only connected to a Musike server over https (see native/connection.ts). */
 export const syncAddress: (() => Promise<string>) | null = server?.syncAddress ?? null;

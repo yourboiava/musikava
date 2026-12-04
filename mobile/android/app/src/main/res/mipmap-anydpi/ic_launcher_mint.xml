@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Before Android 8 (no adaptive icons): the logo on a rounded dark square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#FF0B0C0F" android:pathData="M12,2h24a10,10 0 0 1 10,10v24a10,10 0 0 1 -10,10h-24a10,10 0 0 1 -10,-10v-24a10,10 0 0 1 10,-10z" />
+    <group android:translateX="10" android:translateY="10">
+        <path android:fillColor="#FF34D399" android:pathData="M4,0a4,4 0 0 1 4,4v20a4,4 0 0 1 -8,0v-20a4,4 0 0 1 4,-4z M14,0a4,4 0 0 1 4,4v8a4,4 0 0 1 -8,0v-8a4,4 0 0 1 4,-4z M24,0a4,4 0 0 1 4,4v20a4,4 0 0 1 -8,0v-20a4,4 0 0 1 4,-4z" />
+    </group>
+</vector>

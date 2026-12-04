@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld("musikeDesktop", {
       ipcRenderer.invoke("musike:client-http", req),
     fs: (op: string, args: Record<string, unknown>) => ipcRenderer.invoke("musike:client-fs", op, args),
   },
+  /** The window's icon in the accent colour (a PNG drawn by the page). */
+  setIcon: (png: Uint8Array) => ipcRenderer.send("musike:icon", png),
   // Windows taskbar thumbnail controls
   updateMediaControls: (state: { hasTrack: boolean; playing: boolean; favorite: boolean; labels: { favorite: string; previous: string; play: string; next: string } }) =>
     ipcRenderer.send("musike:media", state),

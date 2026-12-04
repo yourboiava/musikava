@@ -6,6 +6,7 @@ import { BrowserRouter } from "react-router";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App";
 import { AuthGate } from "./components/AuthScreens";
+import { followAccent } from "./lib/appIcon";
 import { desktop } from "./lib/desktop";
 import "./styles.css";
 import "./tv/tv.css";
@@ -16,6 +17,9 @@ if (!desktop) registerSW({ immediate: true });
 
 // Android TV: spatial D-pad navigation + 10-foot styling (no-op elsewhere).
 installTvMode();
+
+// The app's icon in the accent colour: the tab's, the taskbar's, the launcher's.
+followAccent();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

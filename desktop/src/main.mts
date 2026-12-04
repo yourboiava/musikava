@@ -387,6 +387,13 @@ ipcMain.on("musike:theme", (event, theme: "dark" | "light") => {
   win?.setBackgroundColor(colors.color);
 });
 
+// The taskbar's icon in the accent colour; a shortcut pinned to the taskbar keeps the installed one until the app opens.
+ipcMain.on("musike:icon", (event, png: unknown) => {
+  if (!(png instanceof Uint8Array)) return;
+  const icon = nativeImage.createFromBuffer(Buffer.from(png));
+  if (!icon.isEmpty()) BrowserWindow.fromWebContents(event.sender)?.setIcon(icon);
+});
+
 ipcMain.on("musike:lang", (_event, next: unknown) => {
   if (!isLang(next) || next === lang) return;
   lang = next;

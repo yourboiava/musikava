@@ -67,6 +67,8 @@ interface DesktopBridge {
    * the app's folder, through the main process (desktop/src/client.ts). Missing in builds before it.
    */
   client?: DesktopClient;
+  /** The window's icon (the taskbar's), as a PNG: the logo in the accent colour. Missing in builds before it. */
+  setIcon?: (png: Uint8Array) => void;
   updateMediaControls?: (state: { hasTrack: boolean; playing: boolean; favorite: boolean; labels: { favorite: string; previous: string; play: string; next: string } }) => void;
   onMediaAction?: (fn: (action: MediaAction) => void) => () => void;
 }

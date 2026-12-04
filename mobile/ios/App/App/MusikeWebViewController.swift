@@ -21,6 +21,7 @@ final class MusikeWebViewController: CAPBridgeViewController {
     private let playback = MusikePlayback()
     private let youtube = MusikeYouTube()
     private let audio = MusikeAudio()
+    private let icon = MusikeIcon()
 
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
@@ -31,6 +32,7 @@ final class MusikeWebViewController: CAPBridgeViewController {
         webView?.configuration.userContentController.add(audio, name: "musikeAudio")
         webView?.configuration.userContentController.add(MusikeDownloads.shared, name: "musikeDownloads")
         webView?.configuration.userContentController.add(MusikeCarPlay.shared, name: "musikeCar")
+        webView?.configuration.userContentController.add(icon, name: "musikeIcon")
         playback.attach(webView)
         youtube.attach(webView)
         audio.attach(webView)
@@ -38,5 +40,24 @@ final class MusikeWebViewController: CAPBridgeViewController {
         MusikeCarPlay.shared.attach(webView, playback: playback)
         // Swipe from the left edge goes back, like the Android back button: dialogs close, then pages.
         webView?.allowsBackForwardNavigationGestures = true
+    }
+}
+
+/// The home screen icon in the accent colour (web/src/lib/appIcon.ts): the id of a ready-made colour, whose icon the
+/// asset catalog carries as AppIcon-<id> (ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES). Red is the app's own icon.
+/// iOS says each change in an alert of its own, so the page sends it only once the colour stays put.
+final class MusikeIcon: NSObject, WKScriptMessageHandler {
+    private static let ids: Set<String> = ["red", "volt", "mint", "aqua", "sky", "violet", "pink", "coral", "amber"]
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let id = message.body as? String, Self.ids.contains(id) else { return }
+        let name: String? = id == "red" ? nil : "AppIcon-\(id)"
+        DispatchQueue.main.async {
+            let app = UIApplication.shared
+            guard app.supportsAlternateIcons, app.alternateIconName != name, app.applicationState == .active else { return }
+            app.setAlternateIconName(name) { error in
+                if let error { NSLog("[musikava] icon: \(error.localizedDescription)") }
+            }
+        }
     }
 }

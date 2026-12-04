@@ -2,7 +2,9 @@ package app.musike.android;
 
 import android.app.Activity;
 import android.app.UiModeManager;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -21,6 +23,52 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  */
 @CapacitorPlugin(name = "MusikeDevice")
 public class MusikeDevicePlugin extends Plugin {
+
+    /**
+     * The launcher entries, one per ready-made accent (AndroidManifest.xml, activity-alias ".Launcher<Id>"): one is on
+     * at a time, so the launcher shows the icon in that colour. Same ids as ACCENTS in web/src/stores/appearance.ts.
+     */
+    static final String[] ICONS = { "red", "volt", "mint", "aqua", "sky", "violet", "pink", "coral", "amber" };
+    private static final String PREFS = "musike_icon";
+    private static final String WANTED = "wanted";
+
+    /** The icon to show: switched when the app goes to the background, as the launcher redraws (and may close menus). */
+    @PluginMethod
+    public void setIcon(PluginCall call) {
+        String id = call.getString("id", "red");
+        if (!java.util.Arrays.asList(ICONS).contains(id)) {
+            call.reject("unknown icon");
+            return;
+        }
+        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(WANTED, id).apply();
+        call.resolve();
+    }
+
+    @Override
+    protected void handleOnStop() {
+        super.handleOnStop();
+        applyIcon(getContext());
+    }
+
+    /** Turns on the launcher entry of the icon asked for and off the others; nothing when it is already so. */
+    static void applyIcon(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String wanted = prefs.getString(WANTED, null);
+        if (wanted == null) return;
+        PackageManager pm = context.getPackageManager();
+        try {
+            // The new entry first: never a moment with no icon at all.
+            set(pm, context, wanted, PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
+            for (String id : ICONS) if (!id.equals(wanted)) set(pm, context, id, PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
+        } catch (IllegalArgumentException missing) {
+            // An APK without these entries: the icon stays as it is.
+        }
+    }
+
+    private static void set(PackageManager pm, Context context, String id, int state) {
+        ComponentName alias = new ComponentName(context, "app.musike.android.Launcher" + Character.toUpperCase(id.charAt(0)) + id.substring(1));
+        if (pm.getComponentEnabledSetting(alias) != state) pm.setComponentEnabledSetting(alias, state, PackageManager.DONT_KILL_APP);
+    }
 
     @PluginMethod
     public void info(PluginCall call) {
