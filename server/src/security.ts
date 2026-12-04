@@ -29,7 +29,8 @@ function hostOf(origin: string): string {
 export function sameOriginWrites(app: FastifyInstance) {
   const extra = new Set(config.allowedOrigins.map(hostOf).filter(Boolean));
   app.addHook("onRequest", async (req: FastifyRequest) => {
-    if (!CHANGES.has(req.method) || !req.url.startsWith("/api/")) return;
+    // The matched route, not the raw URL (which may spell /api/ as /%61pi/).
+    if (!CHANGES.has(req.method) || !req.routeOptions.url?.startsWith("/api/")) return;
     if (req.headers.authorization?.startsWith("Bearer ")) return;
     const origin = req.headers.origin;
     if (origin === undefined) return;
@@ -83,7 +84,7 @@ export function securityHeaders(app: FastifyInstance, webDist: string) {
     reply.header("x-content-type-options", "nosniff");
     reply.header("x-frame-options", "DENY");
     reply.header("referrer-policy", "same-origin");
-    const url = req.url;
+    const url = req.routeOptions.url ?? req.url;
     if (url.startsWith("/api/") && !url.startsWith("/api/stream/") && !reply.hasHeader("cache-control")) {
       reply.header("cache-control", "no-store");
     }

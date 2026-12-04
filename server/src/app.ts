@@ -241,11 +241,14 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // it shows the sign-in screen itself.
   if (users) {
     app.addHook("onRequest", async (req) => {
-      const path = req.url.split("?")[0];
-      if (!path.startsWith("/api/")) return;
-      // Stream URLs carry their own token, signed for that track (apps' media elements can't send a header).
+      // The route the router matched, not the raw URL: the router decodes %xx, so "/%61pi/..." reaches "/api/..." too.
+      // No route matched: nothing runs but the not-found answer.
+      const path = req.routeOptions.url;
+      if (!path?.startsWith("/api/")) return;
+      // Stream URLs carry their own token, signed for that track ("id/kind": apps' media elements can't send a header).
       const link = path.startsWith("/api/stream/") ? (req.query as { st?: unknown }).st : undefined;
-      const s = typeof link === "string" ? users.streamSession(link, path.slice("/api/stream/".length)) : users.session(tokenOf(req));
+      const track = `${(req.params as { id?: string }).id}/${path.slice(path.lastIndexOf("/") + 1)}`;
+      const s = typeof link === "string" ? users.streamSession(link, track) : users.session(tokenOf(req));
       if (s) {
         req.user = s.user;
         req.sessionId = s.id;
@@ -922,7 +925,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const clean = ids.slice(0, 5000).filter((id): id is string => typeof id === "string" && VIDEO_ID.test(id));
     return libOf(req).reorderPlaylist((req.params as { pid: string }).pid, clean);
   });
-    app.delete("/api/playlists/:pid/tracks/:id", async (req) =>
+  app.delete("/api/playlists/:pid/tracks/:id", async (req) =>
     libOf(req).removeFromPlaylist((req.params as { pid: string }).pid, videoId(req.params)),
   );
 
