@@ -425,22 +425,44 @@ export const connection: Connection = desktop?.connect
   ? desktopConnection(desktop.connect, desktop.localLibrary, api)
   : makeConnection(saved, api, () => library.exportLibrary(lib));
 
-/** A picture (the listening report) through Android's share sheet: written to the app's cache, then shared. */
-export async function shareImage(blob: Blob, name: string, title: string): Promise<"shared" | "saved" | "cancelled"> {
-  if (desktop) return web.shareImage(blob, name, title);
-  const data = await new Promise<string>((done, fail) => {
-    const reader = new FileReader();
-    reader.onload = () => done(String(reader.result).split(",")[1] ?? "");
-    reader.onerror = () => fail(reader.error);
-    reader.readAsDataURL(blob);
-  });
-  const { uri } = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache });
+export type { ShareResult } from "../lib/webShare";
+
+/** The phone's share sheet opens without a tap of its own (the desktop app: no share sheet at all). */
+export const shareNeedsTap = () => false;
+
+/**
+ * A file (Rewind's video, the report) through the phone's share sheet: written to the app's cache in pieces (a video
+ * is many megabytes, too much for the bridge in one go), then shared. The desktop app: lib/webShare.ts.
+ */
+export async function shareFile(blob: Blob, name: string, title: string): Promise<web.ShareResult> {
+  if (desktop) return web.shareFile(blob, name, title);
+  const PIECE = 3 * 1024 * 1024;
+  const base64 = (part: Blob) =>
+    new Promise<string>((done, fail) => {
+      const reader = new FileReader();
+      reader.onload = () => done(String(reader.result).split(",")[1] ?? "");
+      reader.onerror = () => fail(reader.error);
+      reader.readAsDataURL(part);
+    });
+  let uri = "";
+  for (let at = 0; at < blob.size || at === 0; at += PIECE) {
+    const data = await base64(blob.slice(at, at + PIECE));
+    if (at === 0) uri = (await Filesystem.writeFile({ path: name, data, directory: Directory.Cache })).uri;
+    else await Filesystem.appendFile({ path: name, data, directory: Directory.Cache });
+    if (blob.size === 0) break;
+  }
   try {
     await Share.share({ title, files: [uri], dialogTitle: title });
     return "shared";
   } catch {
     return "cancelled";
   }
+}
+
+/** A picture (the listening report): the phone's share sheet; the desktop app copies it (lib/webShare.ts). */
+export async function shareImage(blob: Blob, name: string, title: string): Promise<web.ShareResult> {
+  if (desktop) return web.shareImage(blob, name, title);
+  return shareFile(blob, name, title);
 }
 
 /** Links go out through Android's share sheet (WhatsApp, Telegram, copy...). */

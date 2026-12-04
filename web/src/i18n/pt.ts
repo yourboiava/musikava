@@ -384,6 +384,13 @@ export const pt: Messages = {
     previous: "Anterior",
     next: "Próximo",
     empty: (year) => `Nenhuma reprodução em ${year} ainda.`,
+    pause: "Pausar",
+    resume: "Continuar",
+    making: (percent) => `Vídeo ${percent}%`,
+    videoReady: "O vídeo do seu Rewind está pronto",
+    shareNow: "Compartilhar",
+    videoSaved: "Vídeo salvo: arraste-o da pasta para um chat",
+    videoFailed: "Não foi possível criar o vídeo",
   },
 
   stats: {
@@ -419,6 +426,8 @@ export const pt: Messages = {
       "Só neste aparelho, as reproduções não ficam com horário, só os totais: os gráficos no tempo, as horas, dias e sequências vêm com um servidor Musikava, que guarda cada reprodução.",
     shareReport: "Compartilhar",
     reportSaved: "Relatório salvo",
+    reportCopied: "Imagem copiada: cole com Ctrl+V",
+    saveAs: "Salvar...",
     reportFailed: "Não foi possível fazer o relatório",
   },
 

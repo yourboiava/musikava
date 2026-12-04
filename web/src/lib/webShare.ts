@@ -42,9 +42,28 @@ export async function shareLink(title: string, url: string): Promise<"shared" | 
   return "copied";
 }
 
-/** Shares a picture (the listening report): the share sheet where there is one with files, otherwise downloaded. */
-export async function shareImage(blob: Blob, name: string, title: string): Promise<"shared" | "saved" | "cancelled"> {
+/** What a share came to: the share sheet, a file saved (downloaded, or where the person said), the clipboard, nothing. */
+export type ShareResult = "shared" | "saved" | "copied" | "cancelled";
+
+/** The browser can only open the share sheet straight from a tap: a file that took a while to make needs another one. */
+export function shareNeedsTap(): boolean {
+  if (desktop || typeof navigator.share !== "function") return false;
+  const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+  return activation ? !activation.isActive : false;
+}
+
+/**
+ * Shares a file (Rewind's video, the report): the share sheet where the browser has one with files; in the desktop
+ * app, saved where the person says and shown in its folder (to drag into a chat); otherwise downloaded.
+ */
+export async function shareFile(blob: Blob, name: string, title: string): Promise<ShareResult> {
   const file = new File([blob], name, { type: blob.type });
+  if (desktop?.share) {
+    const r = await desktop.share.save(name, new Uint8Array(await blob.arrayBuffer()));
+    if ("path" in r) return "saved";
+    if ("cancelled" in r) return "cancelled";
+    throw new Error(r.error);
+  }
   if (!desktop && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title });
@@ -58,6 +77,15 @@ export async function shareImage(blob: Blob, name: string, title: string): Promi
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return "saved";
+}
+
+/**
+ * Shares a picture (the listening report): in the desktop app copied as a picture (Ctrl+V in Paint or a chat; the
+ * toast offers to save it too); elsewhere as shareFile.
+ */
+export async function shareImage(blob: Blob, name: string, title: string): Promise<ShareResult> {
+  if (desktop?.share && (await desktop.share.copyImage(new Uint8Array(await blob.arrayBuffer())))) return "copied";
+  return shareFile(blob, name, title);
 }

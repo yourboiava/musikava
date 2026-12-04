@@ -37,6 +37,11 @@ contextBridge.exposeInMainWorld("musikeDesktop", {
     fetchPiece: (id: string, req: { url: string; headers: Record<string, string>; start: number; end: number }) =>
       ipcRenderer.invoke("musike:files-fetch-piece", id, req),
   },
+  /** Sharing: a picture onto the clipboard as a picture (Paint, chats), a file saved where the person says. */
+  share: {
+    copyImage: (png: Uint8Array) => ipcRenderer.invoke("musike:share-copy-image", png),
+    save: (name: string, data: Uint8Array) => ipcRenderer.invoke("musike:share-save", name, data),
+  },
   /** The app's own client for a server (main process: client.ts): HTTP without cross-origin limits, its files. */
   client: {
     http: (req: { url: string; method: string; headers: Record<string, string>; body?: string; timeoutMs?: number }) =>

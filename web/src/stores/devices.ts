@@ -19,9 +19,20 @@ function refreshStale() {
 }
 document.addEventListener("visibilitychange", refreshStale);
 
+// Replay, the profile and Rewind count the plays again when the app comes back after a while: what the other devices
+// played meanwhile may not have come through (the phone asleep, the connection gone).
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 30_000) useLibrary.setState((s) => ({ playsVersion: s.playsVersion + 1 }));
+});
+
 function libraryChanged(parts: unknown, history: unknown) {
   if (!Array.isArray(parts)) return;
-  if (parts.includes("history") && Array.isArray(history)) useLibrary.setState({ history: history as Track[] });
+  // Another device played something: its play counts here too, not only in its list.
+  if (parts.includes("history")) {
+    useLibrary.setState((s) => ({ ...(Array.isArray(history) ? { history: history as Track[] } : {}), playsVersion: s.playsVersion + 1 }));
+  }
   if (parts.includes("library")) stale.add("library");
   if (parts.includes("recent")) stale.add("recent");
   // Small: fetched at once, so the colour changes on every open device.

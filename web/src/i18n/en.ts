@@ -391,6 +391,13 @@ export const en = {
     previous: "Previous",
     next: "Next",
     empty: (year: number) => `No plays in ${year} yet.`,
+    pause: "Pause",
+    resume: "Resume",
+    making: (percent: number) => `Video ${percent}%`,
+    videoReady: "Your Rewind video is ready",
+    shareNow: "Share",
+    videoSaved: "Video saved: drag it from the folder into a chat",
+    videoFailed: "Couldn't make the video",
   },
 
   stats: {
@@ -426,6 +433,8 @@ export const en = {
       "On this device on its own, plays aren't kept with their time, only totals: the charts over time, the hours, days and streaks come with a Musikava server, which keeps every play.",
     shareReport: "Share",
     reportSaved: "Report saved",
+    reportCopied: "Picture copied: paste it with Ctrl+V",
+    saveAs: "Save...",
     reportFailed: "Couldn't make the report",
   },
 

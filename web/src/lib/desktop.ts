@@ -57,6 +57,11 @@ interface DesktopBridge {
   /** Settings > Genres (this computer's own library): the Last.fm API key, checked first; null removes it. */
   setLastfmKey?: (key: string | null) => Promise<{ ok: true; enabled: boolean } | { ok: false; error: string }>;
   files?: DesktopFiles;
+  /** Sharing (missing in builds before it): a picture onto the clipboard, a file saved where the person says. */
+  share?: {
+    copyImage(png: Uint8Array): Promise<boolean>;
+    save(name: string, data: Uint8Array): Promise<{ path: string } | { cancelled: true } | Failed>;
+  };
   /**
    * The app's own client for a Musike server (web/src/desktop-client): HTTP without cross-origin limits and files in
    * the app's folder, through the main process (desktop/src/client.ts). Missing in builds before it.

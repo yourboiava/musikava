@@ -178,10 +178,13 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   },
 
   recordPlay: (track) => {
-    set((s) => ({ history: [track, ...s.history.filter((t) => t.id !== track.id)].slice(0, HISTORY_MAX), playsVersion: s.playsVersion + 1 }));
+    set((s) => ({ history: [track, ...s.history.filter((t) => t.id !== track.id)].slice(0, HISTORY_MAX) }));
     // With the time it was played: sent again (queued offline, or after an answer that got lost), the server knows
-    // it's the same play.
-    api.pushHistory(track, Date.now()).catch(() => {});
+    // it's the same play. Replay and the profile count again once it's there, not before (they'd miss it).
+    api
+      .pushHistory(track, Date.now())
+      .catch(() => {})
+      .finally(() => set((s) => ({ playsVersion: s.playsVersion + 1 })));
   },
 
   playsVersion: 0,

@@ -384,6 +384,13 @@ export const it: Messages = {
     previous: "Indietro",
     next: "Avanti",
     empty: (year) => `Nessun ascolto nel ${year} per ora.`,
+    pause: "Pausa",
+    resume: "Riprendi",
+    making: (percent) => `Video ${percent}%`,
+    videoReady: "Il video del tuo Rewind è pronto",
+    shareNow: "Condividi",
+    videoSaved: "Video salvato: trascinalo dalla cartella in una chat",
+    videoFailed: "Impossibile creare il video",
   },
 
   stats: {
@@ -419,6 +426,8 @@ export const it: Messages = {
       "Su questo dispositivo da solo gli ascolti non sono conservati con l'orario, solo i totali: i grafici nel tempo, le ore, i giorni e le serie arrivano con un server Musikava, che conserva ogni ascolto.",
     shareReport: "Condividi",
     reportSaved: "Report salvato",
+    reportCopied: "Immagine copiata: incollala con Ctrl+V",
+    saveAs: "Salva...",
     reportFailed: "Impossibile creare il report",
   },
 

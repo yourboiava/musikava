@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell } from "electron";
 import type { RunningServer } from "../../server/src/app.js";
 import { backupLibraryOnUpdate } from "./backup.js";
 import { clientDir, registerClientBridge, startClient, type Client } from "./client.js";
@@ -491,6 +492,60 @@ ipcMain.handle("musike:local-library", async (event) => {
   } catch {
     return null;
   }
+});
+
+// ── Sharing: Replay's picture, Rewind's video ───────────────────────────
+
+const SHARE_MAX_BYTES = 300 * 1024 * 1024;
+const SHARE_KINDS: Record<string, { video: boolean; label: string }> = {
+  png: { video: false, label: "PNG" },
+  mp4: { video: true, label: "MP4" },
+  webm: { video: true, label: "WebM" },
+};
+const sharedBytes = (data: unknown) =>
+  data instanceof Uint8Array && data.byteLength > 0 && data.byteLength <= SHARE_MAX_BYTES ? Buffer.from(data) : null;
+
+/**
+ * A picture onto the clipboard as Windows apps take one (Paint, Word, a chat's Ctrl+V), from the main process: the
+ * page itself only downloaded it before, with nothing on the clipboard.
+ */
+ipcMain.handle("musike:share-copy-image", async (event, data: unknown) => {
+  if (!fromAppOrServer(event)) return false;
+  const bytes = sharedBytes(data);
+  if (!bytes) return false;
+  // Decoded first: only a real picture goes on the clipboard, as a fresh PNG.
+  const image = nativeImage.createFromBuffer(bytes);
+  if (image.isEmpty()) return false;
+  try {
+    await clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(image.toPNG())], { type: "image/png" }) })]);
+    return true;
+  } catch {
+    return false;
+  }
+});
+
+/** A picture or a video saved where the person says (Pictures or Videos to start with), then shown in its folder. */
+ipcMain.handle("musike:share-save", async (event, name: unknown, data: unknown) => {
+  if (!fromAppOrServer(event)) return { error: "Not available here." };
+  const bytes = sharedBytes(data);
+  const file = typeof name === "string" ? path.basename(name).replace(/[^\w.\- ]/g, "_").slice(0, 120) : "";
+  const ext = path.extname(file).slice(1).toLowerCase();
+  const kind = SHARE_KINDS[ext];
+  if (!bytes || !kind) return { error: "Not a picture or a video." };
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const options: Electron.SaveDialogOptions = {
+    defaultPath: path.join(app.getPath(kind.video ? "videos" : "pictures"), file),
+    filters: [{ name: kind.label, extensions: [ext] }],
+  };
+  const { canceled, filePath } = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+  if (canceled || !filePath) return { cancelled: true };
+  try {
+    await writeFile(filePath, bytes);
+  } catch (err) {
+    return { error: (err as Error).message };
+  }
+  shell.showItemInFolder(filePath);
+  return { path: filePath };
 });
 
 // ── Windows taskbar thumbnail preview controls ──────────────────────────

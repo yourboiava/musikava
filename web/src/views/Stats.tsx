@@ -6,7 +6,7 @@ import { BackButton, PageHeader } from "../components/Page";
 import { TrackListSkeleton } from "../components/TrackList";
 import { useRemote } from "../hooks/useRemote";
 import { useI18n, useT } from "../i18n";
-import { api, shareImage } from "../lib/api";
+import { api, shareFile, shareImage } from "../lib/api";
 import type { PlayLog } from "../lib/apiTypes";
 import { cn } from "../lib/format";
 import { isPeriod, maxAmount, PERIODS, periodName, sinceOf, UNIT_MS, type PeriodId, type Unit } from "../lib/periods";
@@ -105,8 +105,10 @@ export default function Stats() {
         },
         useAppearance.getState().accent,
       );
-      const result = await shareImage(blob, `musike-${new Date().toISOString().slice(0, 10)}.png`, t.stats.title);
-      if (result === "saved") toast(t.stats.reportSaved);
+      const name = `musikava-replay-${new Date().toISOString().slice(0, 10)}.png`;
+      const result = await shareImage(blob, name, t.stats.title);
+      if (result === "copied") toast(t.stats.reportCopied, undefined, { label: t.stats.saveAs, run: () => void shareFile(blob, name, t.stats.title) });
+      else if (result === "saved") toast(t.stats.reportSaved);
     } catch {
       toast(t.stats.reportFailed, "error");
     }

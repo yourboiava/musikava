@@ -1,6 +1,6 @@
-// Daily Mixes: a few mixes built from what one person plays, one per kind of music they listen to (the genres of
-// their artists, from MusicBrainz or Last.fm), each half songs they know and half new ones from the radio of a few of
-// them. Part of each mix changes every day; the whole set is the same all day on every device (kept on a shelf, as
+// Daily Mixes: up to five mixes built from what one person plays, one for each of the five kinds of music they listen
+// to most (the genres of their artists, from MusicBrainz or Last.fm), each half songs they know and half new ones from
+// the radio of a few of them. Part of each mix changes every day; the whole set is the same all day on every device (kept on a shelf, as
 // the Weekly Mix). The phone on its own runs this same code (web/src/native/api.ts).
 
 import { msg, tr, type Lang } from "./i18n.js";
@@ -32,7 +32,9 @@ export interface DailyShelf {
 /** The genres of these artists, as far as known now; `pending`: those still to be looked up (asked again later). */
 export type GenresOf = (artists: string[]) => Promise<{ tags: Record<string, Tag[]>; pending: string[] }>;
 
-const MAX_MIXES = 4;
+const MAX_MIXES = 5;
+/** Changes when the mixes are made differently (2: the five genres listened to most). */
+const SHELF_FORMAT = 2;
 const MIX_LENGTH = 30;
 /** Songs of theirs in a mix (the rest are new). */
 const FAMILIAR = 15;
@@ -77,8 +79,10 @@ interface Group {
 }
 
 /**
- * Their artists grouped by the kind of music each plays most (its strongest genre), heaviest group first. Artists
- * without a known genre make groups of their own, three at a time, after the others.
+ * The kinds of music they listen to most, heaviest first, up to MAX_MIXES: each genre weighs what its artists are
+ * played, shared among each artist's genres. Every artist goes to one of them only (its strongest among those), so no
+ * song is in two mixes; a genre left with too few songs gives its place to the next one. Artists without a known
+ * genre make groups of their own, three at a time, after the others.
  */
 function groupsOf(source: DailySource, genres: Record<string, Tag[]>): Group[] {
   const weight = new Map<string, number>();
@@ -98,22 +102,40 @@ function groupsOf(source: DailySource, genres: Record<string, Tag[]>): Group[] {
   for (const t of source.favorites) add(t, 2);
   for (const t of source.history.slice(0, 150)) add(t, 0.5);
 
-  const byGenre = new Map<string, Group>();
-  const loose: string[] = [];
-  for (const k of [...weight.keys()].sort((a, b) => weight.get(b)! - weight.get(a)!)) {
-    const tags = genres[names.get(k)!] ?? [];
-    const best = [...tags].sort((a, b) => b.weight - a.weight)[0];
-    if (!best) {
-      loose.push(k);
-      continue;
-    }
-    const g = byGenre.get(best.name) ?? { genre: best.name, artists: [], weight: 0, tracks: [] };
-    g.artists.push(names.get(k)!);
-    g.weight += weight.get(k)!;
-    g.tracks.push(...tracks.get(k)!);
-    byGenre.set(best.name, g);
+  const artists = [...weight.keys()].sort((a, b) => weight.get(b)! - weight.get(a)!);
+  const tagsOf = (k: string) => (genres[names.get(k)!] ?? []).filter((t) => t.weight > 0);
+  const listened = new Map<string, number>();
+  for (const k of artists) {
+    const tags = tagsOf(k);
+    const sum = tags.reduce((a, t) => a + t.weight, 0);
+    for (const t of tags) listened.set(t.name, (listened.get(t.name) ?? 0) + (weight.get(k)! * t.weight) / sum);
   }
-  const groups = [...byGenre.values()].filter((g) => g.tracks.length >= FEWEST).sort((a, b) => b.weight - a.weight);
+  const ranked = [...listened.keys()].sort((a, b) => listened.get(b)! - listened.get(a)!);
+
+  // The heaviest genres; each artist to its strongest of them. A genre with too few songs makes room for the next.
+  let chosen = ranked.slice(0, MAX_MIXES);
+  let next = chosen.length;
+  let groups: Group[] = [];
+  for (;;) {
+    const byGenre = new Map<string, Group>(chosen.map((g) => [g, { genre: g, artists: [], weight: 0, tracks: [] }]));
+    for (const k of artists) {
+      const best = tagsOf(k)
+        .filter((t) => byGenre.has(t.name))
+        .sort((a, b) => b.weight - a.weight || chosen.indexOf(a.name) - chosen.indexOf(b.name))[0];
+      if (!best) continue;
+      const g = byGenre.get(best.name)!;
+      g.artists.push(names.get(k)!);
+      g.weight += weight.get(k)!;
+      g.tracks.push(...tracks.get(k)!);
+    }
+    const thin = chosen.filter((g) => byGenre.get(g)!.tracks.length < FEWEST);
+    groups = chosen.filter((g) => !thin.includes(g)).map((g) => byGenre.get(g)!);
+    if (!thin.length || next >= ranked.length) break;
+    chosen = chosen.filter((g) => !thin.includes(g));
+    while (chosen.length < MAX_MIXES && next < ranked.length) chosen.push(ranked[next++]!);
+  }
+
+  const loose = artists.filter((k) => !tagsOf(k).length);
   for (let i = 0; i < loose.length && groups.length < MAX_MIXES; i += 3) {
     const ks = loose.slice(i, i + 3);
     const g: Group = { genre: null, artists: ks.map((k) => names.get(k)!), weight: 0, tracks: ks.flatMap((k) => tracks.get(k) ?? []) };
@@ -142,12 +164,32 @@ function interleave(familiar: Track[], fresh: Track[]): Track[] {
   return out;
 }
 
+/**
+ * The radio asked a few at a time: a whole set of mixes asks it 15 times, and all at once that burst slowed the songs
+ * picked meanwhile (their streams go through the same connection to YouTube).
+ */
+const RADIO_AT_ONCE = 2;
+function oneAtATime<T>(most: number) {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async (job: () => Promise<T>): Promise<T> => {
+    if (running >= most) await new Promise<void>((go) => waiting.push(go));
+    running++;
+    try {
+      return await job();
+    } finally {
+      running--;
+      waiting.shift()?.();
+    }
+  };
+}
+
 const made = new Map<string, Promise<DailyMix[]>>();
 /** Mixes made without being kept: made again at the next ask. */
 const unkept = new Set<string>();
 
 /**
- * The Daily Mixes of one person (`who`) for today: up to four, empty with nothing played yet. Kept on `shelf`, so
+ * The Daily Mixes of one person (`who`) for today: up to five, empty with nothing played yet. Kept on `shelf`, so
  * every device shows the same ones all day; new ones tomorrow, partly the same songs (the radio and the songs of
  * theirs are drawn again).
  */
@@ -161,10 +203,12 @@ export async function dailyMixes(
 ): Promise<DailyMix[]> {
   const day = dayOf();
   const key = `${who}|${day}`;
+  // The day on the shelf, with how the mixes are made: mixes kept by an older way are made again.
+  const shelfDay = `${day}+${SHELF_FORMAT}`;
   let mixes = made.get(key);
   if (!mixes) {
     mixes = (async () => {
-      const kept = await shelf?.get(who, day).catch(() => null);
+      const kept = await shelf?.get(who, shelfDay).catch(() => null);
       if (kept?.length) return kept;
       const artists = [...new Set([...source.top.map((p) => p.track.artist), ...source.favorites.map((t) => t.artist)])].slice(0, 60);
       const asked = artists.length ? await genresOf(artists).catch(() => null) : { tags: {}, pending: [] };
@@ -173,12 +217,13 @@ export async function dailyMixes(
       // makes them again with more of them known.
       const complete = !!asked && !asked.pending.length;
       const groups = groupsOf(source, genres);
+      const turn = oneAtATime<Track[]>(RADIO_AT_ONCE);
       const known = new Set([...source.top.map((p) => p.track.id), ...source.favorites.map((t) => t.id), ...source.history.map((t) => t.id)]);
       const out = await Promise.all(
         groups.map(async (g, i): Promise<DailyMix | null> => {
           const seed = `${key}|${i}`;
           const familiar = sample(g.tracks, FAMILIAR, `${seed}|theirs`);
-          const lists = await Promise.all(sample(g.tracks, SEEDS, `${seed}|seeds`).map((t) => radioOf(t.id).catch(() => [] as Track[])));
+          const lists = await Promise.all(sample(g.tracks, SEEDS, `${seed}|seeds`).map((t) => turn(() => radioOf(t.id).catch(() => [] as Track[]))));
           const fresh: Track[] = [];
           for (let r = 0; lists.some((l) => r < l.length); r++) {
             for (const l of lists) {
@@ -199,7 +244,7 @@ export async function dailyMixes(
       );
       const mixes = out.filter((m): m is DailyMix => !!m).map((m, i) => ({ ...m, title: tr(lang, msg("dailyMixTitle", { n: String(i + 1) })) }));
       // Not kept when nothing came (the radio failing) or genres are missing: made again next time.
-      if (mixes.length && complete) await shelf?.set(who, day, mixes).catch(() => {});
+      if (mixes.length && complete) await shelf?.set(who, shelfDay, mixes).catch(() => {});
       else unkept.add(key);
       return mixes;
     })();
