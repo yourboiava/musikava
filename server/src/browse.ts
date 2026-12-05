@@ -651,7 +651,8 @@ export interface MoreLink {
 
 /** `more`: the shelf's page on YouTube Music, with everything in it; `genreId`: a mood's own page (the moods). */
 type Shelf = { title: string; more?: MoreLink; genreId?: string };
-export type HomeSection = Shelf &
+/** `cover`: words written over the tile's picture (the charts' songs: which chart). */
+export type HomeSection = Shelf & { cover?: string } &
   (
     | { kind: "tracks"; items: Track[] }
     | { kind: "albums"; items: AlbumCard[] }
@@ -861,8 +862,9 @@ const homeFeed = cached(15 * MINUTE, async (lang): Promise<HomeFeed> => {
     [WORLD_CHART, worldCharts, worldSongs],
   ] as const) {
     const region = regionName(code, l);
-    const artistsTitle = charts.artists ? text(charts.artists.header?.title ?? charts.artists.title) : "";
-    if (artistsTitle && songs.length) sections.push({ title: `${artistsTitle} · ${region}`, kind: "tracks", items: songs });
+    // Short, and written over the cover: "Top artisti Italia", "Top artisti Mondo".
+    const title = tr(l, msg("chartArtistsTitle", { region }));
+    if (songs.length) sections.push({ title, cover: title, kind: "tracks", items: songs });
     if (charts.videos) {
       const base = text(charts.videos.header?.title ?? charts.videos.title);
       const cards = itemsOf(charts.videos).map(playlistCard).filter((c: PlaylistCard | null): c is PlaylistCard => !!c);

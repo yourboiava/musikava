@@ -235,7 +235,8 @@ export interface MoreLink {
  * A Discover shelf on Home (Ernani1234/musike#54): YouTube Music's picks, or this person's Weekly Mix. `more`: its
  * page on YouTube Music, with everything in it ("See all"); `genreId`: a mood's own page.
  */
-export type HomeSection = { title: string; more?: MoreLink; genreId?: string } & (
+/** `cover`: words written over the tile's picture (which chart a shelf of songs is). */
+export type HomeSection = { title: string; more?: MoreLink; genreId?: string; cover?: string } & (
   | { kind: "tracks"; items: Track[] }
   | { kind: "albums"; items: AlbumCard[] }
   | { kind: "playlists"; items: PlaylistCard[] }

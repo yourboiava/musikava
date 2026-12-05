@@ -36,9 +36,9 @@ export function SectionTile({
           fallback={cover?.thumb}
           className="aspect-square w-full transition-transform duration-300 ease-out-expo group-hover:scale-[1.04]"
         />
-        {(mix || daily !== undefined) && (
+        {(mix || daily !== undefined || section.cover) && (
           <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pt-8 pb-2.5 text-sm font-semibold text-white">
-            {daily !== undefined ? section.title : t.home.forYou}
+            {section.cover ?? (daily !== undefined ? section.title : t.home.forYou)}
           </span>
         )}
       </span>
