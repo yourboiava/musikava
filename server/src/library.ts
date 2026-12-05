@@ -168,6 +168,17 @@ export function sanitizeTrack(input: unknown): Track {
   };
 }
 
+/**
+ * A track as it travels between devices (sync, rooms): like sanitizeTrack, but a podcast episode or a live stream keeps
+ * its kind. Saved, it can't (the database knows songs and videos): as a song, the other device would play a 24/7
+ * stream as a track with an end, and count an episode as music.
+ */
+export function sanitizePlayable(input: unknown): Track {
+  const track = sanitizeTrack(input);
+  const kind = (input as { kind?: unknown }).kind;
+  return kind === "episode" || kind === "live" ? { ...track, kind, duration: kind === "live" ? 0 : track.duration } : track;
+}
+
 export function sanitizeArtist(input: unknown): SavedArtist {
   const a = (input ?? {}) as Record<string, unknown>;
   const id = str(a.id, 30);

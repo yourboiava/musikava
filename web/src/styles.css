@@ -162,6 +162,17 @@ html:not([data-accent="own"]) svg[data-rb] > * {
   visibility: hidden;
 }
 
+/*
+ * While Rewind is open (Rewind.tsx sets data-rewind), the app under its opaque backdrop isn't drawn at all: every
+ * rainbow window in it (the rail, the player bar, the page) would repaint each frame of the field for nothing.
+ */
+html[data-rewind] body {
+  visibility: hidden;
+}
+html[data-rewind] :is(.rewind-backdrop, [data-toasts]) {
+  visibility: visible;
+}
+
 /* Rewind's backdrop, opaque: the accent fading into the page's background, nothing of the app behind showing through. */
 .rewind-backdrop {
   background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 38%, var(--bg)), var(--bg) 60%);

@@ -1,4 +1,4 @@
-import { sanitizeTrack } from "./library.js";
+import { sanitizePlayable } from "./library.js";
 import type { Track } from "./types.js";
 
 // Rooms (docs/rooms.md), through the server: a device opens its queue to everyone signed in to this server, any
@@ -319,7 +319,7 @@ export function roomsHub() {
           }
           let track: Track;
           try {
-            track = sanitizeTrack(m.track);
+            track = sanitizePlayable(m.track);
           } catch {
             return true;
           }

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
-import { sanitizeTrack } from "./library.js";
+import { sanitizePlayable } from "./library.js";
 import { roomsHub, type Peer } from "./rooms.js";
 import type { Track } from "./types.js";
 
@@ -154,7 +154,7 @@ const repeatOf = (v: unknown): Repeat => (REPEATS.has(v) ? (v as Repeat) : "off"
 function trackOf(v: unknown): Track | null {
   if (!v) return null;
   try {
-    return sanitizeTrack(v);
+    return sanitizePlayable(v);
   } catch {
     return null;
   }

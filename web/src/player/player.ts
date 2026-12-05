@@ -1038,6 +1038,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
     });
   }
 
+  /** A live stream has no end: a length the element reports (a DVR window, a day) would end it, so it keeps none. */
+  const hasLength = (media: HTMLMediaElement) => Number.isFinite(media.duration) && get().queue[get().index]?.kind !== "live";
+
   function wire(media: HTMLMediaElement) {
     const isActive = () => activeMedia() === media;
     const pause = media.pause.bind(media);
@@ -1051,14 +1054,14 @@ export const usePlayer = create<PlayerState>((set, get) => {
         media.currentTime = pendingSeek;
         pendingSeek = 0;
       }
-      if (Number.isFinite(media.duration)) set({ duration: media.duration });
+      if (hasLength(media)) set({ duration: media.duration });
       if (media === videoEl && videoEl.videoWidth && videoEl.videoHeight) {
         set({ videoAspect: videoEl.videoWidth / videoEl.videoHeight });
       }
       syncPositionState();
     });
     media.addEventListener("durationchange", () => {
-      if (isActive() && Number.isFinite(media.duration)) set({ duration: media.duration });
+      if (isActive() && hasLength(media)) set({ duration: media.duration });
     });
     media.addEventListener("playing", () => {
       if (!isActive()) return;

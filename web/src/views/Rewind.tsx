@@ -63,6 +63,13 @@ export default function Rewind() {
   const [stopped, setStopped] = useState(false);
   const [hidden, setHidden] = useState(document.visibilityState === "hidden");
   const paused = held || stopped || hidden;
+  // The app behind the backdrop stops being drawn while this is open (styles.css).
+  useEffect(() => {
+    document.documentElement.dataset.rewind = "";
+    return () => {
+      delete document.documentElement.dataset.rewind;
+    };
+  }, []);
   useEffect(() => {
     const seen = () => setHidden(document.visibilityState === "hidden");
     document.addEventListener("visibilitychange", seen);
