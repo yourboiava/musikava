@@ -50,7 +50,7 @@ export function dayOf(now = Date.now()): string {
 }
 
 /** A shuffle that comes out the same for the same seed (the same mixes on every device all day). */
-function sample<T>(arr: T[], n: number, seed: string): T[] {
+export function sample<T>(arr: T[], n: number, seed: string): T[] {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
   const random = () => {

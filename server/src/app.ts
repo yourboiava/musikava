@@ -52,6 +52,7 @@ import {
   youtubeFinder,
 } from "./lastfm.js";
 import { dailyMixes, type DailyShelf } from "./dailymix.js";
+import { YOUR_ARTISTS_PLAYS, yourArtistsMix } from "./yourArtists.js";
 import { DEFAULT_USER } from "./db.js";
 import * as library from "./library.js";
 import { discover, type Discover } from "./profile.js";
@@ -534,6 +535,20 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       dailyShelf,
     ).catch(() => []);
     return { mixes };
+  });
+
+  /** Discover your artists: today's mix of the followed artists' songs one hasn't heard, the same on every device. */
+  app.get("/api/your-artists", async (req) => {
+    const lib = libOf(req);
+    const [l, plays] = await Promise.all([lib.getLibraryLite(), lib.topPlays(0, YOUR_ARTISTS_PLAYS)]);
+    const lang = langOf(req);
+    const tracks = await yourArtistsMix(
+      String(req.user?.id ?? DEFAULT_USER),
+      { plays: plays.map((p) => ({ track: p.track, count: p.count })), artists: l.artists },
+      (id) => artist(id, lang),
+      dailyShelf,
+    ).catch(() => []);
+    return { tracks };
   });
 
   app.get("/api/weekly-mix", async (req) => {

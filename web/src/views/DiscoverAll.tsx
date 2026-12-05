@@ -3,7 +3,7 @@ import { BackButton, PageHeader } from "../components/Page";
 import { PlaylistGrid } from "../components/PlaylistTiles";
 import { useRemote } from "../hooks/useRemote";
 import { useI18n, useT } from "../i18n";
-import { yourArtists } from "../lib/yourArtists";
+import { ownFirst, yourArtists } from "../lib/yourArtists";
 import { api } from "../lib/api";
 import { paths } from "../lib/routes";
 import type { HomeFeed, HomeSection } from "../lib/types";
@@ -18,10 +18,10 @@ export default function DiscoverAll() {
   const feed = useRemote<HomeFeed>(`home:${lang}`, (signal) => api.home(signal));
   const mix = useRemote<HomeSection | null>(`weekly-mix:${lang}`, (signal) => api.weeklyMix(signal));
   const weekly = mix.status === "ok" && mix.data?.kind === "tracks" && mix.data.items.length ? (mix.data as TileSection) : null;
-  // One's own artists: the most played of all time, and a mix of their songs (lib/yourArtists.ts).
+  // Discover your artists, the mix of the day (lib/yourArtists.ts).
   const yours = useRemote<TileSection[]>(`your-artists:${lang}`, yourArtists);
   const sections = feed.status === "ok" ? feed.data.sections : [];
-  const tiles = [...(yours.status === "ok" ? yours.data : []), ...sections.filter(isTile)];
+  const tiles = ownFirst(yours.status === "ok" ? yours.data : [], sections.filter(isTile));
   const rows = sections.filter((s): s is HomeSection & { kind: "playlists" } => s.kind === "playlists");
 
   return (

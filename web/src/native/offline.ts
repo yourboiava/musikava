@@ -122,6 +122,7 @@ const CATALOG = [
   "discoverMore",
   "weeklyMix",
   "dailyMixes",
+  "yourArtists",
   "lastfm",
   "genresOfArtists",
   "popularTags",

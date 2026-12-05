@@ -112,6 +112,7 @@ export function httpBackend(opts: HttpBackendOptions) {
       request<HomeSection>(`/api/discover/more?${new URLSearchParams({ browseId: link.browseId, ...(link.params ? { params: link.params } : {}) })}`, { signal }),
     weeklyMix: (signal?: AbortSignal) => request<{ mix: HomeSection | null }>("/api/weekly-mix", { signal }).then((r) => r.mix),
     dailyMixes: (signal?: AbortSignal) => request<{ mixes: DailyMixSection[] }>("/api/daily-mixes", { signal }).then((r) => r.mixes),
+    yourArtists: (signal?: AbortSignal) => request<{ tracks: Track[] }>("/api/your-artists", { signal }).then((r) => r.tracks),
     genre: (id: string, signal?: AbortSignal) => request<GenrePage>(`/api/genres/${encodeURIComponent(id)}`, { signal }),
     genreArtists: (id: string, offset: number) =>
       request<{ artists: GenreArtist[]; hasMore: boolean }>(`/api/genres/${encodeURIComponent(id)}/artists?offset=${offset}`),

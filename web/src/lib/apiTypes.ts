@@ -327,6 +327,8 @@ export interface MusikeApi {
   weeklyMix(signal?: AbortSignal): Promise<HomeSection | null>;
   /** This person's Daily Mixes of the day: one per kind of music they play (none with nothing played yet). */
   dailyMixes(signal?: AbortSignal): Promise<DailyMixSection[]>;
+  /** Discover your artists: today's mix, the same on every device (server/src/yourArtists.ts). */
+  yourArtists(signal?: AbortSignal): Promise<Track[]>;
   genre(id: string, signal?: AbortSignal): Promise<GenrePage>;
   genreArtists(id: string, offset: number): Promise<{ artists: GenreArtist[]; hasMore: boolean }>;
   artist(id: string, signal?: AbortSignal): Promise<ArtistPage>;

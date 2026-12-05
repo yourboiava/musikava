@@ -24,6 +24,7 @@ import {
   YT_PLAYLIST_ID,
 } from "../../../server/src/browse";
 import { dailyMixes, type DailyMix } from "../../../server/src/dailymix";
+import { YOUR_ARTISTS_PLAYS, yourArtistsMix } from "../../../server/src/yourArtists";
 import { msg, tr, type MsgKey } from "../../../server/src/i18n";
 import * as library from "../../../server/src/library";
 import {
@@ -166,6 +167,7 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
   const PROFILE_IMAGE = keys.image;
   const shelf = mixShelf(keys.mix);
   const daily = dailyShelf(keys.daily);
+  const yours = dailyShelf(`${keys.daily}:artists`);
   return {
   search: (q, type, signal) =>
     call(async () => {
@@ -217,6 +219,14 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
     call(async () => {
       const [l, top] = await Promise.all([lib.getLibraryLite(), lib.topPlays(Date.now() - 90 * 24 * 3600_000, 120)]);
       return dailyMixes(keys.who, { top: top.map((p) => ({ track: p.track, count: p.count })), favorites: l.favorites, history: l.history }, getLang(), tagsOfArtists, daily).catch(
+        () => [],
+      );
+    }, signal),
+  yourArtists: (signal) =>
+    call(async () => {
+      const [l, plays] = await Promise.all([lib.getLibraryLite(), lib.topPlays(0, YOUR_ARTISTS_PLAYS)]);
+      const lang = getLang();
+      return yourArtistsMix(keys.who, { plays: plays.map((p) => ({ track: p.track, count: p.count })), artists: l.artists }, (id) => artistPage(id, lang), yours).catch(
         () => [],
       );
     }, signal),
