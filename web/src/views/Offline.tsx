@@ -27,7 +27,6 @@ import { useLibrary } from "../stores/library";
 import { openSettings } from "../stores/system";
 
 const TOP = 5;
-const FILES = 5;
 
 /** Your plays of each track, by id: for "most played offline". Fetched again when your plays change. */
 export function usePlayCounts(): Map<string, number> {
@@ -191,14 +190,25 @@ export default function Offline() {
         </ScrollRow>
       )}
 
-      {all.length > 0 && (
+      {(all.length > 0 || files.length > 0) && (
         <ScrollRow title={t.downloads.playlists}>
-          <OfflineTile
-            to={paths.offlineList("all")}
-            icon={<CloudArrowDownIcon size={40} weight="fill" className="text-accent-text" />}
-            name={t.downloads.all}
-            sub={t.common.tracks(all.length)}
-          />
+          {all.length > 0 && (
+            <OfflineTile
+              to={paths.offlineList("all")}
+              icon={<CloudArrowDownIcon size={40} weight="fill" className="text-accent-text" />}
+              name={t.downloads.all}
+              sub={t.common.tracks(all.length)}
+            />
+          )}
+          {/* Your own audio files: a list of their own, like the downloads. */}
+          {files.length > 0 && (
+            <OfflineTile
+              to={paths.offlineList("files")}
+              icon={<FileAudioIcon size={40} weight="fill" className="text-accent-text" />}
+              name={t.downloads.yourFiles}
+              sub={t.common.tracks(files.length)}
+            />
+          )}
           {playlists.map((c) => (
             <OfflineTile
               key={c.key}
@@ -212,23 +222,10 @@ export default function Offline() {
         </ScrollRow>
       )}
 
-      {(tree || musicTree) && (
-        <Section
-          title={t.downloads.yourFiles}
-          className="pt-6"
-          action={files.length > FILES ? <SeeAll to={paths.offlineList("files")} /> : undefined}
-        >
-          <p className="-mt-1 px-4 text-sm text-fg-2 md:px-6">{t.downloads.yourFilesBody}</p>
-          {files.length > 0 ? (
-            <div className="px-2 md:px-3">
-              <TrackList tracks={files.slice(0, FILES)} context={files} header={false} showAlbum={false} />
-            </div>
-          ) : (
-            <p className="flex items-center gap-2 px-4 text-sm text-fg-3 md:px-6">
-              <FileAudioIcon size={16} /> {listed ? t.downloads.noFiles : t.downloads.reading}
-            </p>
-          )}
-        </Section>
+      {(tree || musicTree) && files.length === 0 && (
+        <p className="flex items-center gap-2 px-4 pt-6 text-sm text-fg-3 md:px-6">
+          <FileAudioIcon size={16} /> {listed ? t.downloads.noFiles : t.downloads.reading}
+        </p>
       )}
     </div>
   );

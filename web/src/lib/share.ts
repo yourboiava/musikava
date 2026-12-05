@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { getT } from "../i18n";
 import { toast } from "../stores/ui";
-import { shareLink } from "./api";
+import { isPersonal, localSource } from "../stores/downloads";
+import { shareFile, shareLink } from "./api";
+import { paths } from "./routes";
 
 // Sharing: a link to the track, album, artist or playlist on YouTube or YouTube Music (not Musike: whoever gets it
 // may not have it). Which of the two is asked the first time, and kept; Settings changes it.
@@ -67,8 +69,37 @@ export function linkFor(item: Shareable, site: ShareSite): string {
 const titleOf = (item: Shareable) =>
   item.kind === "artist" ? item.name : item.kind !== "playlist" && item.artist ? `${item.title} - ${item.artist}` : item.title;
 
-/** Shares it where links point; the first time, asks where first. */
+/**
+ * A track on this device (a file of one's own; a download, from the Offline pages): the audio file itself, not a link. True when it was.
+ * shortcut: the whole file is read into memory first, fine for songs (a few MB); a long video download would weigh.
+ */
+async function shareLocal(item: Shareable): Promise<boolean> {
+  if (item.kind !== "track") return false;
+  // A download goes as its file from the Offline pages; elsewhere as a link, like any track.
+  if (!isPersonal(item.id) && !location.pathname.startsWith(paths.offline)) return false;
+  const url = localSource(item.id);
+  if (!url) {
+    // A file of one's own has no link: it can only go as itself.
+    if (isPersonal(item.id)) toast(getT().share.failed, "error");
+    return isPersonal(item.id);
+  }
+  try {
+    const blob = await (await fetch(url)).blob();
+    const last = decodeURIComponent(url.split("?")[0]!.split("/").pop() ?? "");
+    const name = /\.\w{2,4}$/.test(last) ? last : `${titleOf(item)}.m4a`;
+    if ((await shareFile(blob, name, titleOf(item))) === "copied") toast(getT().share.copied);
+  } catch {
+    toast(getT().share.failed, "error");
+  }
+  return true;
+}
+
+/** Shares it where links point; the first time, asks where first. A track on this device goes as its file. */
 export function share(item: Shareable) {
+  void shareLocal(item).then((done) => done || shareOnline(item));
+}
+
+function shareOnline(item: Shareable) {
   const { site } = useShare.getState();
   if (site) void send(item, site);
   else useShare.setState({ asking: item });
