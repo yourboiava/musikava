@@ -18,6 +18,7 @@ import type { HomeFeed, HomeSection, Track, DailyMixSection } from "../lib/types
 import { usePlayer } from "../player/player";
 import { useAppearance } from "../stores/appearance";
 import { RoomsBanner } from "../components/Rooms";
+import { useUi } from "../stores/ui";
 import { useAuth } from "../stores/auth";
 import { useLibrary } from "../stores/library";
 
@@ -43,9 +44,20 @@ function Shortcut({ to, label, tracks, cover }: { to: string; label: string; tra
   );
 }
 
+/** A track on Home: a tap plays it; a long press (phones) or a right click opens its menu, as in any list. */
 function RecentCard({ track, onPlay }: { track: Track; onPlay: () => void }) {
+  const openMenu = useUi((s) => s.openMenu);
   return (
-    <button type="button" onClick={onPlay} data-warm={track.id} className="group flex w-36 shrink-0 snap-start flex-col gap-2 text-left md:w-44">
+    <button
+      type="button"
+      onClick={onPlay}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        openMenu({ track, x: e.clientX, y: e.clientY });
+      }}
+      data-warm={track.id}
+      className="group flex w-36 shrink-0 snap-start flex-col gap-2 text-left select-none md:w-44 [-webkit-touch-callout:none]"
+    >
       <span className="relative block">
         <Artwork src={track.art} fallback={track.thumb} className="aspect-square w-full rounded-[14px]" />
         <span className="absolute right-2 bottom-2 grid size-11 translate-y-1 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-[0_8px_20px_rgb(0_0_0/0.4)] transition-[opacity,transform] duration-200 ease-out-expo group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:opacity-100">
