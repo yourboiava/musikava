@@ -144,6 +144,25 @@ html:not(:has(#musike-accent)) .from-accent-soft {
   mask-image: linear-gradient(to bottom, #000, transparent);
 }
 
+/*
+ * Accent text: the field drawn through its letters (its own background, a soft chip's, kept under them), each word
+ * showing its part of it. Accent icons: filled with one of three rainbows drawn at random in index.html (#mk-rb0...).
+ */
+html:not(:has(#musike-accent)) :is(.text-accent, .text-accent-text):not(svg, [class*="bg-accent"]:not(.bg-accent-soft), [class*="from-"]) {
+  color: transparent;
+  background-image: var(--rainbow), none;
+  /* One value for each of the field's four layers, then the element's own background under them. */
+  background-clip: text, text, text, text, border-box;
+  -webkit-background-clip: text, text, text, text, border-box;
+  background-attachment: fixed, fixed, fixed, fixed, scroll;
+}
+html:not(:has(#musike-accent)) :nth-child(2n) { --rb: url(#mk-rb1); }
+html:not(:has(#musike-accent)) :nth-child(3n) { --rb: url(#mk-rb2); }
+html:not(:has(#musike-accent)) :is(svg:is(.text-accent, .text-accent-text), :is(.text-accent, .text-accent-text) svg) :is([fill="currentColor"]),
+html:not(:has(#musike-accent)) :is(svg[fill="currentColor"]:is(.text-accent, .text-accent-text), :is(.text-accent, .text-accent-text) svg[fill="currentColor"]) {
+  fill: var(--rb, url(#mk-rb0));
+}
+
 /* Rewind's backdrop, opaque: the accent fading into the page's background, nothing of the app behind showing through. */
 .rewind-backdrop {
   background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 38%, var(--bg)), var(--bg) 60%);

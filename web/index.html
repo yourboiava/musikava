@@ -34,6 +34,30 @@
           r.setProperty("--x" + i, Math.round(Math.random() * 100) + "%");
           r.setProperty("--y" + i, Math.round(Math.random() * 100) + "%");
         }
+        // The accent icons' rainbows (styles.css, #mk-rb0...): three, each at its own slant, round the wheel from its own hue.
+        document.addEventListener("DOMContentLoaded", function () {
+          var ns = "http://www.w3.org/2000/svg";
+          var svg = document.createElementNS(ns, "svg");
+          svg.setAttribute("aria-hidden", "true");
+          svg.setAttribute("style", "position:absolute;width:0;height:0;overflow:hidden");
+          var defs = document.createElementNS(ns, "defs");
+          for (var g = 0; g < 3; g++) {
+            var lg = document.createElementNS(ns, "linearGradient");
+            lg.id = "mk-rb" + g;
+            lg.setAttribute("gradientTransform", "rotate(" + Math.round(Math.random() * 360) + " 0.5 0.5)");
+            var h = Math.round(Math.random() * 360);
+            for (var k = 0; k < 4; k++) {
+              var st = document.createElementNS(ns, "stop");
+              st.setAttribute("offset", String(k / 3));
+              st.setAttribute("style", "stop-color:oklch(74% 0.17 calc(var(--hue, 0) + " + h + "))");
+              h += 90;
+              lg.appendChild(st);
+            }
+            defs.appendChild(lg);
+          }
+          svg.appendChild(defs);
+          document.body.prepend(svg);
+        });
         var a = JSON.parse(localStorage.getItem("musike:appearance") || "{}");
         if (a.compactSidebar === true) document.documentElement.dataset.rail = "compact";
         if (a.texture === false) document.documentElement.dataset.texture = "off";
