@@ -26,6 +26,8 @@ concurrency:
 
 jobs:
   apk:
+    outputs:
+      artifact: musike-android-${{ github.ref_name }}-${{ github.run_number }}
     runs-on: ubuntu-latest
     env:
       MUSIKE_APP_ID: ${{ inputs.app_id || 'app.musike.android.fork' }}
@@ -66,3 +68,35 @@ jobs:
           path: release/*-Android.apk
           if-no-files-found: error
           retention-days: 14
+
+  # On the community branch: the file also goes to the community-build prerelease (never "latest"), which a test
+  # server with MUSIKE_UPDATE_CHANNEL=community hands to its apps (Settings > Update the app).
+  community:
+    needs: apk
+    if: github.ref == 'refs/heads/community'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.apk.outputs.artifact }}
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          set -eu
+          if ! gh release view community-build -R "$R" > /dev/null 2>&1; then
+            # Two builds may get here at once: the second one's create fails, the release is there all the same.
+            gh release create community-build -R "$R" --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "Community build" --notes "The community branch's latest builds, for testing. Not a release." \
+              || gh release view community-build -R "$R" > /dev/null
+          fi
+          # The one before it goes first: its name may differ (another version), and the server takes the first match.
+          for old in $(gh release view community-build -R "$R" --json assets -q '.assets[].name | select(test("[.]apk$"; "i"))'); do
+            gh release delete-asset community-build "$old" -R "$R" -y
+          done
+          gh release upload community-build out/* --clobber -R "$R"
+          echo "- in the community-build prerelease (commit ${GITHUB_SHA::7})" >> "$GITHUB_STEP_SUMMARY"

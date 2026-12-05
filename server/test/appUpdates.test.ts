@@ -21,3 +21,12 @@ test("names that aren't plain file names and links off GitHub are left out", () 
   const out = assetsOf({ assets: [asset("../evil.apk"), asset("ok.exe", "https://example.com/ok.exe"), { name: 3 }] as never });
   assert.deepEqual(out, {});
 });
+
+test("a file's date is its upload, so a community build re-uploaded under the same name is seen as new", () => {
+  const out = assetsOf({
+    tag_name: "community-build",
+    published_at: "2026-12-01T10:00:00Z",
+    assets: [{ ...asset("Musike-Setup-1.5.1-Android.apk"), updated_at: "2026-12-05T15:00:00Z" }],
+  });
+  assert.equal(out.android?.date, Date.parse("2026-12-05T15:00:00Z"));
+});

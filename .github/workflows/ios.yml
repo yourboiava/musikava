@@ -182,10 +182,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The .ipa added to the release it was built for (only this job may write to the repository's releases).
+  # The .ipa added to the release it was built for, or on the community branch to the community-build prerelease
+  # (the test server's, MUSIKE_UPDATE_CHANNEL=community). Only this job may write to the repository's releases.
   attach:
     needs: [pick, ipa]
-    if: needs.pick.outputs.tag != ''
+    if: needs.pick.outputs.tag != '' || github.ref == 'refs/heads/community'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -201,5 +202,17 @@ jobs:
         run: |
           set -eu
           ls ipa/*-iOS.ipa
+          if [ -z "$TAG" ]; then
+            TAG=community-build
+            R="$GITHUB_REPOSITORY"
+            if ! gh release view "$TAG" -R "$R" > /dev/null 2>&1; then
+              gh release create "$TAG" -R "$R" --prerelease --latest=false --target "$GITHUB_SHA" \
+                --title "Community build" --notes "The community branch's latest builds, for testing. Not a release." \
+                || gh release view "$TAG" -R "$R" > /dev/null
+            fi
+            for old in $(gh release view "$TAG" -R "$R" --json assets -q '.assets[].name | select(test("[.]ipa$"; "i"))'); do
+              gh release delete-asset "$TAG" "$old" -R "$R" -y
+            done
+          fi
           gh release upload "$TAG" ipa/*-iOS.ipa --clobber -R "$GITHUB_REPOSITORY"
           echo "- .ipa added to the release $TAG" >> "$GITHUB_STEP_SUMMARY"

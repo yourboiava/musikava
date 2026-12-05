@@ -32,6 +32,11 @@ export const config = {
   updateRepo: /^[\w.-]+\/[\w.-]+$/.test(process.env.MUSIKE_UPDATE_REPO ?? "yourboiava/musike")
     ? (process.env.MUSIKE_UPDATE_REPO ?? "yourboiava/musike")
     : null,
+  /**
+   * Which builds the server keeps: "release" (default), the repository's latest release; "community", the
+   * community-build prerelease the CI refreshes on every push to the community branch (a test server's choice).
+   */
+  updateChannel: process.env.MUSIKE_UPDATE_CHANNEL === "community" ? ("community" as const) : ("release" as const),
   /** MUSIKE_AUTH=on: accounts. Everyone signs in and has their own library; an admin manages the accounts. */
   auth: ["on", "true", "1"].includes((process.env.MUSIKE_AUTH ?? "").toLowerCase()),
   /**

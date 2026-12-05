@@ -741,6 +741,8 @@ Server environment variables (all optional):
 | `MUSIKE_CACHE_MAX_MB` | `2048` | Cache limit: downloaded videos and the audio of the next tracks fetched ahead (least recently played go first) |
 | `MUSIKE_VIDEO_MAX_HEIGHT` | `1080` | The highest video quality offered (1440, 2160 for 4K). Higher qualities take long to download, fill the cache, and above 1080 come only as VP9 or AV1, which older devices decode slowly |
 | `MUSIKE_BACKUPS` | `7` | Daily copies of the library kept in `<data>/backups` (0: none). See [Backups](#backups) |
+| `MUSIKE_UPDATE_REPO` | `yourboiava/musike` | GitHub repository whose builds the server keeps for its apps (Settings > Update the app). Empty: none |
+| `MUSIKE_UPDATE_CHANNEL` | `release` | `release`: the latest release. `community`: the `community-build` prerelease, refreshed by CI on every push to the community branch (for a test server) |
 | `MUSIKE_BIN_DIR` | | Private tools folder (the desktop app uses `%APPDATA%\Musike\bin`) |
 | `MUSIKE_LANG` | `en` | The app's language on devices that haven't picked one in Settings: `en`, `it`, `pt-BR`, `vi` (the browser, and the phone and desktop apps connected to this server). Also YouTube Music's language when a request doesn't say |
 | `MUSIKE_LOCATION` | `BR` | Country for YouTube Music results, as a two-letter code (`IT`, `US`) |

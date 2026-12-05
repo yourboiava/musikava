@@ -647,7 +647,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   });
 
   // The apps' latest builds (appUpdates.ts): what there is, a link the system's browser can open, and the file.
-  const updates = appUpdates(config.dataDir, config.updateRepo ?? "", app.log);
+  const updates = appUpdates(config.dataDir, config.updateRepo ?? "", config.updateChannel, app.log);
   app.get("/api/app/updates", async () => updates.files());
   app.post("/api/app/updates/:platform/link", async (req) => {
     const { platform } = req.params as { platform: string };
