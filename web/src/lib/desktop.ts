@@ -68,16 +68,19 @@ interface DesktopBridge {
    */
   client?: DesktopClient;
   /** Rooms on the local network (desktop/src/lan.ts). Missing in builds before it. */
-  lan?: {
-    start(id: string): void;
-    host(m: object): Promise<unknown>;
-    guest(m: object): Promise<{ ok: boolean }>;
-    on(channel: "rooms" | "host" | "guest", fn: (m: unknown) => void): () => void;
-  };
+  lan?: LanBridge;
   /** The window's icon (the taskbar's), as a PNG: the logo in the accent colour. Missing in builds before it. */
   setIcon?: (png: Uint8Array) => void;
   updateMediaControls?: (state: { hasTrack: boolean; playing: boolean; favorite: boolean; labels: { favorite: string; previous: string; play: string; next: string } }) => void;
   onMediaAction?: (fn: (action: MediaAction) => void) => () => void;
+}
+
+/** Rooms on the local network: the desktop app's (desktop/src/lan.ts) or the Android app's (native/lanRooms.ts). */
+export interface LanBridge {
+  start(id: string): void;
+  host(m: object): Promise<unknown>;
+  guest(m: object): Promise<{ ok: boolean }>;
+  on(channel: "rooms" | "host" | "guest", fn: (m: unknown) => void): () => void;
 }
 
 export const desktop = (window as Window & { musikeDesktop?: DesktopBridge }).musikeDesktop;

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { getT } from "../i18n";
-import { desktop } from "../lib/desktop";
+import { Capacitor } from "@capacitor/core";
+import { desktop, type LanBridge } from "../lib/desktop";
 import { deviceId } from "../lib/device";
 import type { Track } from "../lib/types";
 import { locally, usePlayer } from "../player/player";
@@ -11,8 +12,10 @@ import { toast } from "./ui";
 // Rooms (docs/rooms.md): this device's queue opened to others, or this device a guest in someone else's room. The
 // music plays on the host only; guests add tracks and vote to skip. Two ways to reach a room, with the same messages:
 // - through the server (server/src/rooms.ts), on the devices' connection (stores/devices.ts), where devices are (https);
-// - on the local network, in the desktop app (desktop/src/lan.ts): rooms found with mDNS, hosted on this computer.
-// A room opened in the desktop app is opened both ways; its host sees the guests of both.
+// - on the local network, in the desktop app (desktop/src/lan.ts) and the Android app (native/lanRooms.ts): rooms
+//   found with mDNS, hosted on this device. With or without a server: the app on its own and the app connected to a
+//   server see each other's rooms on the same Wi-Fi.
+// A room opened in an app connected to a server is opened both ways; its host sees the guests of both.
 
 export interface RoomSummary {
   id: string;
@@ -57,7 +60,7 @@ const MAX_PER_GUEST = 50;
 const addedBy = new WeakMap<Track, { guest: string; who: string }>();
 export const roomAdder = (track: Track) => addedBy.get(track)?.who ?? null;
 
-const lan = desktop?.lan;
+let lan: LanBridge | undefined;
 
 interface RoomsState {
   /** Rooms through the server, and found on the local network. */
@@ -69,6 +72,8 @@ interface RoomsState {
   lanRoom: RoomView | null;
   /** How the guest's room is reached. */
   via: Via | null;
+  /** Rooms on the local network work here (the desktop or Android app). */
+  lanOn: boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
   /** A guest's track swiped to the queue: asked whether it goes to this device's queue or to the room. */
@@ -108,6 +113,7 @@ export const useRooms = create<RoomsState>((set, get) => {
     room: null,
     lanRoom: null,
     via: null,
+    lanOn: false,
     open: false,
     setOpen: (open) => set({ open }),
     asking: null,
@@ -115,8 +121,7 @@ export const useRooms = create<RoomsState>((set, get) => {
     create: (name) => {
       if (serverOn()) sendSync({ type: "room.open", name });
       if (lan) {
-        void lan.host({ type: "room.open", name, who: myName() });
-        hostStateOn();
+        lan.host({ type: "room.open", name, who: myName() }).then(hostStateOn, () => toast(getT().rooms.lanFailed, "error"));
       }
     },
     close: () => {
@@ -263,11 +268,12 @@ let stateOff: (() => void) | null = null;
 
 /** Hosting on the local network: what plays here goes to the room (lan.ts keeps it for the guests). */
 function hostStateOn() {
-  if (!lan || stateOff) return;
+  const bridge = lan;
+  if (!bridge || stateOff) return;
   const push = () => {
     const p = usePlayer.getState();
     const track = p.queue[p.index] ?? null;
-    void lan.host({
+    void bridge.host({
       type: "state",
       state: {
         track,
@@ -283,7 +289,9 @@ function hostStateOn() {
   });
 }
 
-if (lan) {
+function startLan(bridge: LanBridge) {
+  lan = bridge;
+  useRooms.setState({ lanOn: true });
   lan.start(deviceId());
   lan.on("rooms", (list) => {
     if (!Array.isArray(list)) return;
@@ -310,4 +318,9 @@ if (lan) {
   lan.on("guest", (m) => {
     if (m && typeof m === "object") handle(m as Message, "lanGuest");
   });
+}
+
+if (desktop?.lan) startLan(desktop.lan);
+else if (import.meta.env.MODE === "native" && Capacitor.getPlatform() === "android") {
+  void import("../native/lanRooms").then((m) => startLan(m.androidLan));
 }

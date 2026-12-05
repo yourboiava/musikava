@@ -6,7 +6,6 @@ import { cn } from "../lib/format";
 import { paths } from "../lib/routes";
 import { usePlayer } from "../player/player";
 import { useDevices } from "../stores/devices";
-import { desktop } from "../lib/desktop";
 import { useAllRooms, useRooms, useRoomView, type RoomSummary, type RoomView } from "../stores/rooms";
 import { Artwork } from "./Artwork";
 import { IconButton } from "./IconButton";
@@ -15,10 +14,11 @@ import { Modal } from "./Modal";
 // Rooms (stores/rooms.ts): the button next to Devices, the dialog, a line on Home when rooms are open, the room's own
 // page (views/Room.tsx: RoomScreen) and the question a guest's swipe asks (queue or room).
 
-/** Rooms are there with the server's devices (https), or on the local network in the desktop app. */
+/** Rooms are there with the server's devices (https), or on the local network in the desktop and Android apps. */
 function useRoomsAvailable() {
   const status = useDevices((s) => s.status);
-  return status !== "off" || !!desktop?.lan;
+  const lanOn = useRooms((s) => s.lanOn);
+  return status !== "off" || lanOn;
 }
 
 const pill = "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-transform active:scale-[0.97]";

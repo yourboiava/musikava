@@ -1055,6 +1055,7 @@ export const en = {
     inRoom: (name: string) => `In the room ${name}`,
     noHost: "Nobody's playing for the room right now: the track wasn't added",
     addWhere: (title: string) => `Where should ${title} go?`,
+    lanFailed: "Couldn't open the room on the Wi-Fi",
     toMyQueue: "My queue",
     toRoom: "The room",
     screen: "Open the room",

@@ -52,6 +52,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MusikeAudioPlugin.class);
         registerPlugin(MusikeDevicePlugin.class);
         registerPlugin(MusikeStoragePlugin.class);
+        registerPlugin(MusikeLanPlugin.class);
         super.onCreate(savedInstanceState);
         // Downloaded songs play from the folder picked for them, seekable (see MediaWebViewClient).
         bridge.setWebViewClient(new MediaWebViewClient(bridge));

@@ -1044,6 +1044,7 @@ export const it: Messages = {
     inRoom: (name) => `Nella stanza ${name}`,
     noHost: "Nessuno suona per la stanza adesso: il brano non è stato aggiunto",
     addWhere: (title) => `Dove metto ${title}?`,
+    lanFailed: "Non riesco ad aprire la stanza sul Wi-Fi",
     toMyQueue: "La mia coda",
     toRoom: "La stanza",
     screen: "Apri la stanza",

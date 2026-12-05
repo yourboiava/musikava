@@ -1052,6 +1052,7 @@ export const pt: Messages = {
     inRoom: (name) => `Na sala ${name}`,
     noHost: "Ninguém está tocando para a sala agora: a faixa não foi adicionada",
     addWhere: (title) => `Para onde vai ${title}?`,
+    lanFailed: "Não foi possível abrir a sala no Wi-Fi",
     toMyQueue: "Minha fila",
     toRoom: "A sala",
     screen: "Abrir a sala",

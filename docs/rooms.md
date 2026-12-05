@@ -70,7 +70,7 @@ sees the same room both ways uses the local network (faster, works if the server
    (`desktop/src/lan.ts`, December 2026), not tried on a real network yet. The HTTP API carries the same messages as
    the server: `POST /room/hello` `{ guest, name }` gives a token; `POST /room/send` (room.join, room.leave, room.add,
    room.vote); `GET /room/events` long poll; `GET /room`.
-3. Android: NSD and the HTTP server, native plugin; tried on two phones on the same Wi-Fi.
+3. Android: NSD and the HTTP server, native plugin (`MusikeLanPlugin.java`); the room itself runs in the page (`web/src/native/lanRooms.ts`, the server's `rooms.ts`), same API as the desktop. On in the app on its own and connected to a server, so both see each other's rooms on the same Wi-Fi (a browser can't: no mDNS there). Written, not yet tried on phones.
 4. iPhone: Bonjour, only checked by CI (no device to try it on).
 
 ## Decided (5 December 2026)
