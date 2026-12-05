@@ -108,6 +108,18 @@ html:not(:has(#musike-accent)) {
     animation: none;
   }
 }
+/*
+ * Phones, tablets and TVs: no drift and no fixed field. On Android's WebView a fixed background repaints at every
+ * scroll and a page-wide restyle every second stalls the phone; each fill holds the whole field instead.
+ */
+@media (pointer: coarse), (pointer: none) {
+  html:not(:has(#musike-accent)) {
+    animation: none;
+  }
+  html:not(:has(#musike-accent)) * {
+    background-attachment: scroll !important;
+  }
+}
 html:not(:has(#musike-accent)),
 html:not(:has(#musike-accent)) [data-theme="dark"] {
   --accent: oklch(74% 0.17 calc(var(--hue) + 0));
