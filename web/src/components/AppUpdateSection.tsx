@@ -38,11 +38,12 @@ export function AppUpdateSection() {
     setBusy(p);
     setError(null);
     try {
+      const app = !!desktop || Capacitor.isNativePlatform();
       const a = Object.assign(document.createElement("a"), {
         href: await api.appUpdateUrl(p),
-        // In the apps, the system's browser downloads it; in a browser, this tab does (no pop-up to block).
-        target: desktop || Capacitor.isNativePlatform() ? "_blank" : "_self",
-        rel: "noopener",
+        // In the apps, the system's browser downloads it. In a browser, a download link: opening the file in this tab
+        // would be a navigation, which stops what plays.
+        ...(app ? { target: "_blank", rel: "noopener" } : { download: "" }),
       });
       a.click();
     } catch (e) {
