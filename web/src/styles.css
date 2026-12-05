@@ -81,9 +81,11 @@
 }
 
 /*
- * The default accent, the rainbow: its seven colours, bright, in every fill, accent text and accent icon, each element
- * holding the whole band (so every one shows several colours, and the screen all seven). The band's slant is drawn at
- * random at each start (--tilt: index.html). Rings and outlines, one colour by nature, take its violet. A colour of
+ * The default accent, the rainbow: its seven colours, bright and each clearly itself, swirled round a point (a conic
+ * gradient, not stripes) larger than the element, the point circling slowly so each fill, accent text and accent icon
+ * keeps changing colour. Where the swirl starts is drawn at random at each start (--tilt: index.html); elements start
+ * at different moments of the circle. Rings and outlines, one colour by nature, take its violet. Only the elements
+ * move (background-position): nothing restyles the whole page, which stalled phones. A colour of
  * one's own comes with the #musike-accent style and data-accent="own" on the page (stores/appearance.ts, index.html),
  * and all of this stops. (An attribute, not :has(#musike-accent): that was checked again at every change to the page.)
  * The colours are lib/accent.ts's RAINBOW (canvases); the light theme's are darker, to read on white.
@@ -97,6 +99,7 @@ html:not([data-accent="own"]) [data-theme="dark"] {
   --rb5: #1f7bff;
   --rb6: #5c4dff;
   --rb7: #c23bff;
+  --rb-stops: var(--rb1) 0 6%, var(--rb2) 14% 20%, var(--rb3) 28% 34%, var(--rb4) 42% 48%, var(--rb5) 56% 62%, var(--rb6) 70% 76%, var(--rb7) 84% 90%, var(--rb1) 98%;
   --accent: var(--rb7);
   --accent-ink: #0b0c0f;
   --accent-text: #d27bff;
@@ -111,13 +114,34 @@ html:not([data-accent="own"]) [data-theme="light"] {
   --rb5: #0057e6;
   --rb6: #3f1fd6;
   --rb7: #9b10e0;
+  --rb-stops: var(--rb1) 0 6%, var(--rb2) 14% 20%, var(--rb3) 28% 34%, var(--rb4) 42% 48%, var(--rb5) 56% 62%, var(--rb6) 70% 76%, var(--rb7) 84% 90%, var(--rb1) 98%;
   --accent: var(--rb7);
   --accent-ink: #ffffff;
   --accent-text: #8a0ccc;
   --accent-soft: rgb(155 16 224 / 0.12);
 }
-html:not([data-accent="own"]) {
-  --rainbow: linear-gradient(var(--tilt, 120deg), var(--rb1), var(--rb2), var(--rb3), var(--rb4), var(--rb5), var(--rb6), var(--rb7));
+/* The swirl's turn: on each coloured element on its own (inherits: false), never the whole page. */
+@property --rb-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes rainbow-turn {
+  to {
+    --rb-turn: 360deg;
+  }
+}
+html:not([data-accent="own"]) :is(.bg-accent, .group:hover .group-hover\:bg-accent, .from-accent.to-accent\/60, .bg-accent\/15, .bg-accent\/50, .bg-accent\/70, .bg-accent\/80, .from-accent\/80, .from-accent-soft, .text-accent, .text-accent-text) {
+  /* Seven spots, one per colour, circling over the swirl: a mix where each colour stays itself. */
+  --rainbow: radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 0.0deg)) calc(50% + 36% * sin(var(--rb-turn) + 0.0deg)), var(--rb1) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 51.4deg)) calc(50% + 36% * sin(var(--rb-turn) + 51.4deg)), var(--rb2) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 102.9deg)) calc(50% + 36% * sin(var(--rb-turn) + 102.9deg)), var(--rb3) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 154.3deg)) calc(50% + 36% * sin(var(--rb-turn) + 154.3deg)), var(--rb4) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 205.7deg)) calc(50% + 36% * sin(var(--rb-turn) + 205.7deg)), var(--rb5) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 257.1deg)) calc(50% + 36% * sin(var(--rb-turn) + 257.1deg)), var(--rb6) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 308.6deg)) calc(50% + 36% * sin(var(--rb-turn) + 308.6deg)), var(--rb7) 0 38%, transparent 72%), conic-gradient(from calc(var(--tilt, 0deg) - var(--rb-turn)) at 50% 50%, var(--rb-stops));
+  animation: rainbow-turn 12s linear infinite;
+}
+html:not([data-accent="own"]) :is(.text-accent, .text-accent-text, .bg-accent):nth-child(2n) { animation-delay: -4s; animation-direction: reverse; }
+html:not([data-accent="own"]) :is(.text-accent, .text-accent-text, .bg-accent):nth-child(3n) { animation-delay: -9s; }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-accent="own"]) :is(.bg-accent, .bg-accent\/15, .bg-accent\/50, .bg-accent\/70, .bg-accent\/80, .from-accent\/80, .from-accent-soft, .text-accent, .text-accent-text) {
+    animation: none;
+  }
 }
 :is(html:not([data-accent="own"]) :is(.bg-accent, .group:hover .group-hover\:bg-accent, .from-accent.to-accent\/60)) {
   background-image: var(--rainbow);
@@ -130,7 +154,7 @@ html:not([data-accent="own"]) :is(.bg-accent\/80, .from-accent\/80) { --a: 80%; 
 html:not([data-accent="own"]) .from-accent-soft { --a: 22%; }
 html:not([data-accent="own"]) :is(.bg-accent\/15, .bg-accent\/50, .bg-accent\/70, .bg-accent\/80, .from-accent\/80, .from-accent-soft) {
   background-color: transparent;
-  background-image: linear-gradient(var(--tilt, 120deg), color-mix(in srgb, var(--rb1) var(--a), transparent), color-mix(in srgb, var(--rb2) var(--a), transparent), color-mix(in srgb, var(--rb3) var(--a), transparent), color-mix(in srgb, var(--rb4) var(--a), transparent), color-mix(in srgb, var(--rb5) var(--a), transparent), color-mix(in srgb, var(--rb6) var(--a), transparent), color-mix(in srgb, var(--rb7) var(--a), transparent));
+  background-image: radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 0.0deg)) calc(50% + 36% * sin(var(--rb-turn) + 0.0deg)), color-mix(in srgb, var(--rb1) var(--a), transparent) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 51.4deg)) calc(50% + 36% * sin(var(--rb-turn) + 51.4deg)), color-mix(in srgb, var(--rb2) var(--a), transparent) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 102.9deg)) calc(50% + 36% * sin(var(--rb-turn) + 102.9deg)), color-mix(in srgb, var(--rb3) var(--a), transparent) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 154.3deg)) calc(50% + 36% * sin(var(--rb-turn) + 154.3deg)), color-mix(in srgb, var(--rb4) var(--a), transparent) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 205.7deg)) calc(50% + 36% * sin(var(--rb-turn) + 205.7deg)), color-mix(in srgb, var(--rb5) var(--a), transparent) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 257.1deg)) calc(50% + 36% * sin(var(--rb-turn) + 257.1deg)), color-mix(in srgb, var(--rb6) var(--a), transparent) 0 38%, transparent 72%), radial-gradient(34% 70% at calc(50% + 40% * cos(var(--rb-turn) + 308.6deg)) calc(50% + 36% * sin(var(--rb-turn) + 308.6deg)), color-mix(in srgb, var(--rb7) var(--a), transparent) 0 38%, transparent 72%), conic-gradient(from calc(var(--tilt, 0deg) - var(--rb-turn)) at 50% 50%, color-mix(in srgb, var(--rb1) var(--a), transparent) 0 6%, color-mix(in srgb, var(--rb2) var(--a), transparent) 14% 20%, color-mix(in srgb, var(--rb3) var(--a), transparent) 28% 34%, color-mix(in srgb, var(--rb4) var(--a), transparent) 42% 48%, color-mix(in srgb, var(--rb5) var(--a), transparent) 56% 62%, color-mix(in srgb, var(--rb6) var(--a), transparent) 70% 76%, color-mix(in srgb, var(--rb7) var(--a), transparent) 84% 90%, color-mix(in srgb, var(--rb1) var(--a), transparent) 98%);
 }
 html:not([data-accent="own"]) .from-accent\/80 {
   background-color: var(--surface-3);
@@ -146,8 +170,9 @@ html:not([data-accent="own"]) .from-accent-soft {
 html:not([data-accent="own"]) :is(.text-accent, .text-accent-text):not(svg, [class*="bg-accent"]:not(.bg-accent-soft), [class*="from-"]) {
   color: transparent;
   background-image: var(--rainbow), none;
-  background-clip: text, border-box;
-  -webkit-background-clip: text, border-box;
+  /* One value per layer of the rainbow (eight), then the element's own background under them. */
+  background-clip: text, text, text, text, text, text, text, text, border-box;
+  -webkit-background-clip: text, text, text, text, text, text, text, text, border-box;
 }
 html:not([data-accent="own"]) :is(.text-accent, .text-accent-text):nth-child(2n) { --rb: url(#mk-rb1); }
 html:not([data-accent="own"]) :is(.text-accent, .text-accent-text):nth-child(3n) { --rb: url(#mk-rb2); }

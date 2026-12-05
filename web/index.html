@@ -27,7 +27,7 @@
           document.head.appendChild(s);
           document.documentElement.dataset.accent = "own";
         }
-        // The rainbow's slant this time (styles.css), and the accent icons' bands (#mk-rb0...): three, each at its own slant.
+        // Where the rainbow's swirl starts this time (styles.css), and the accent icons' bands (#mk-rb0...): three, turning.
         document.documentElement.style.setProperty("--tilt", Math.round(Math.random() * 360) + "deg");
         document.addEventListener("DOMContentLoaded", function () {
           var ns = "http://www.w3.org/2000/svg";
@@ -44,6 +44,18 @@
               st.setAttribute("offset", String((k - 1) / 6));
               st.setAttribute("style", "stop-color:var(--rb" + k + ")");
               lg.appendChild(st);
+            }
+            // The band turns, so the icons' colours keep changing (stopped with reduced motion).
+            if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+              var spin = document.createElementNS(ns, "animateTransform");
+              var from = Math.round(Math.random() * 360);
+              spin.setAttribute("attributeName", "gradientTransform");
+              spin.setAttribute("type", "rotate");
+              spin.setAttribute("from", from + " 0.5 0.5");
+              spin.setAttribute("to", from + 360 + " 0.5 0.5");
+              spin.setAttribute("dur", 10 + g * 3 + "s");
+              spin.setAttribute("repeatCount", "indefinite");
+              lg.appendChild(spin);
             }
             defs.appendChild(lg);
           }
