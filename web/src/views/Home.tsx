@@ -11,6 +11,7 @@ import { ROW_CLASS, RowArrows, useRowScroll, SeeAll } from "../components/Scroll
 import { TrackList, TrackListSkeleton } from "../components/TrackList";
 import { useRemote } from "../hooks/useRemote";
 import { useI18n, useT } from "../i18n";
+import { yourArtists } from "../lib/yourArtists";
 import { api } from "../lib/api";
 import { paths } from "../lib/routes";
 import type { HomeFeed, HomeSection, Track, DailyMixSection } from "../lib/types";
@@ -118,6 +119,8 @@ function DiscoverSections() {
   const feed = useRemote<HomeFeed>(`home:${lang}`, (signal) => api.home(signal));
   const mix = useRemote<HomeSection | null>(`weekly-mix:${lang}`, (signal) => api.weeklyMix(signal));
   const weekly = mix.status === "ok" && mix.data?.kind === "tracks" && mix.data.items.length ? (mix.data as TileSection) : null;
+  // One's own artists: the most played of all time, and a mix of their songs (lib/yourArtists.ts).
+  const yours = useRemote<TileSection[]>(`your-artists:${lang}`, yourArtists);
   // The Daily Mixes, next to it: one per kind of music played lately.
   const dailyMixes = useRemote<DailyMixSection[]>(`daily-mixes:${lang}`, (signal) => api.dailyMixes(signal));
   const daily = dailyMixes.status === "ok" ? dailyMixes.data : [];
@@ -136,7 +139,7 @@ function DiscoverSections() {
   }
 
   const sections = feed.status === "ok" ? feed.data.sections : [];
-  const tiles = sections.filter(isTile);
+  const tiles = [...(yours.status === "ok" ? yours.data : []), ...sections.filter(isTile)];
   const rows = sections.filter((s): s is HomeSection & { kind: "playlists" } => s.kind === "playlists");
 
   return (

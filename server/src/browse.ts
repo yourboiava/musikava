@@ -840,12 +840,6 @@ const homeFeed = cached(15 * MINUTE, async (lang): Promise<HomeFeed> => {
     [WORLD_CHART, worldCharts],
   ] as const) {
     const region = regionName(code, l);
-    if (charts.artists) {
-      const base = text(charts.artists.header?.title ?? charts.artists.title);
-      const cards = itemsOf(charts.artists).map(chartArtist).filter((c: ArtistCard | null): c is ArtistCard => !!c);
-      const more = moreOf(charts.artists);
-      if (base && cards.length) sections.push({ title: `${base} · ${region}`, kind: "artists", items: cards, ...(more ? { more } : {}) });
-    }
     if (charts.videos) {
       const base = text(charts.videos.header?.title ?? charts.videos.title);
       const cards = itemsOf(charts.videos).map(playlistCard).filter((c: PlaylistCard | null): c is PlaylistCard => !!c);

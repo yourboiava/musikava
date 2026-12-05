@@ -138,6 +138,8 @@ export const en = {
   },
 
   home: {
+    yourTopArtists: "Your most played artists",
+    yourArtistsMix: "Discover your artists",
     loadingAll: "Loading all of it...",
     openMood: (name: string) => `Open ${name}: its playlists`,
     discover: "Discover",

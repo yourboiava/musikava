@@ -132,6 +132,8 @@ export const it: Messages = {
   },
 
   home: {
+    yourTopArtists: "I tuoi artisti più ascoltati",
+    yourArtistsMix: "Scopri i tuoi artisti",
     loadingAll: "Carico tutto...",
     openMood: (name) => `Apri ${name}: le sue playlist`,
     discover: "Scopri",

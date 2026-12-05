@@ -133,6 +133,8 @@ export const pt: Messages = {
   },
 
   home: {
+    yourTopArtists: "Seus artistas mais ouvidos",
+    yourArtistsMix: "Descubra seus artistas",
     loadingAll: "Carregando tudo...",
     openMood: (name) => `Abrir ${name}: as playlists`,
     discover: "Descobrir",
