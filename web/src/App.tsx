@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AutoplayPrompt, DevicesDialog } from "./components/Devices";
+import { RoomsDialog } from "./components/Rooms";
 import { AddToPlaylistDialog, ForgetDialog, RadioReplaceDialog, ShareDialog, ShortcutsDialog } from "./components/Dialogs";
 import { DownloadDialog } from "./components/Downloads";
 import { GenreRadioDialog } from "./components/GenreRadioDialog";
@@ -272,6 +273,7 @@ export default function App() {
       <AutoplayPrompt />
       <ShortcutsDialog />
       <DevicesDialog />
+      <RoomsDialog />
       <SettingsDialog />
       <Toasts />
     </div>

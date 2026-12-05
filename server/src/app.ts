@@ -225,7 +225,10 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   users?.pruneSessions();
   const code = users?.needsSetup() ? setupCode() : null;
   /** Devices of one account playing in step (see sync.ts). */
-  const sync = syncHub({ sessionAlive: users ? (id) => users.sessionAlive(id) : undefined });
+  const sync = syncHub({
+    sessionAlive: users ? (id) => users.sessionAlive(id) : undefined,
+    userName: users ? (id) => users.user(id)?.username ?? null : undefined,
+  });
   const throttle = loginThrottle();
   const checkingPassword = passwordGate();
   /** Each signed-in user's own library; the one library when accounts are off. */

@@ -4,6 +4,7 @@ import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import { askSteerQueue, useLastfm } from "../lib/genres";
 import { queuedByYou, selectShownIndex, selectShownQueue, usePlayer } from "../player/player";
+import { roomAdder } from "../stores/rooms";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
 import { ReorderList } from "./ReorderList";
@@ -100,7 +101,11 @@ export function QueueList({ compact = false }: { compact?: boolean }) {
                 <title>{t.queue.byYou}</title>
               </ListPlusIcon>
             )}
-            <span className="truncate">{track.artist}</span>
+            <span className="truncate">
+              {track.artist}
+              {/* Added by a guest of this device's room. */}
+              {!isCurrent && roomAdder(track) && <span className="text-accent-text"> · {t.rooms.addedBy(roomAdder(track)!)}</span>}
+            </span>
           </p>
         </div>
         {isCurrent ? (

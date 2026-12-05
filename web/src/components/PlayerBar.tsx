@@ -5,6 +5,7 @@ import { selectShown, selectShownStatus, usePlayer, useStatusText } from "../pla
 import { useUi } from "../stores/ui";
 import { ArtistLink } from "./ArtistLink";
 import { DevicesButton, ElsewhereNote } from "./Devices";
+import { RoomsButton } from "./Rooms";
 import { Marquee } from "./Marquee";
 import { Artwork } from "./Artwork";
 import { FavoriteButton, ModeSwitch, Scrubber, SleepButton, Transport, Volume, VolumePopover } from "./Controls";
@@ -82,6 +83,7 @@ export function PlayerBar() {
         <div className="flex items-center justify-end gap-1">
           <ModeSwitch className="max-2xl:hidden" />
           <LyricsButton />
+          <RoomsButton />
           <DevicesButton />
           <SleepButton />
           <IconButton

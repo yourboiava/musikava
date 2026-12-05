@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import { sanitizeTrack } from "./library.js";
+import { roomsHub, type Peer } from "./rooms.js";
 import type { Track } from "./types.js";
 
 // Devices of one account, Spotify-style: each open app (browser tab, phone) is a device, the server tells every
@@ -128,6 +129,8 @@ interface Device {
   at: number;
   /** Answered the last ping. */
   alive: boolean;
+  /** The device as rooms see it (rooms.ts). */
+  peer: Peer;
 }
 
 interface Ticket {
@@ -275,11 +278,14 @@ function commandOf(v: unknown): Command | null {
 export interface SyncOptions {
   /** With accounts on: is this session still valid? Checked at every ping. */
   sessionAlive?: (session: string) => boolean;
+  /** The account's name, shown in rooms (without accounts: the device's name). */
+  userName?: (user: number) => string | null;
 }
 
 export function syncHub(opts: SyncOptions = {}) {
   const tickets = new Map<string, Ticket>();
   const accounts = new Map<number, Account>();
+  const rooms = roomsHub();
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES, perMessageDeflate: false });
 
   /** Library changes on their way to an account's devices, gathered for LIBRARY_MS. */
@@ -312,6 +318,7 @@ export function syncHub(opts: SyncOptions = {}) {
     const a = accounts.get(user);
     if (!a || a.devices.get(d.id) !== d) return;
     a.devices.delete(d.id);
+    rooms.left(d.peer);
     if (a.active === d.id) a.active = null;
     if (a.devices.size) announce(a);
     else accounts.delete(user);
@@ -343,9 +350,10 @@ export function syncHub(opts: SyncOptions = {}) {
           a.devices.delete(id);
           old.socket.close(CLOSE.replaced, "replaced");
         }
-        me = {
+        const name = text(m.name, 60) || "Musikava";
+        const device: Device = {
           id,
-          name: text(m.name, 60) || "Musike",
+          name,
           kind: m.kind === "app" ? "app" : "web",
           form: m.form === "phone" ? "phone" : "computer",
           socket,
@@ -354,10 +362,21 @@ export function syncHub(opts: SyncOptions = {}) {
           queue: null,
           at: Date.now(),
           alive: true,
+          peer: {
+            key: `${ticket.user}:${id}`,
+            who: opts.userName?.(ticket.user) || name,
+            send: (msg) => {
+              if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg));
+            },
+            track: () => device.state && { track: device.state.track, playing: device.state.playing, index: device.state.index },
+            queue: () => device.queue,
+          },
         };
+        me = device;
         a.devices.set(id, me);
         if (me.state?.playing) startedOn(a, me);
         announce(a);
+        rooms.joined(me.peer);
         // The others' queues, which otherwise travel only when they change.
         for (const other of a.devices.values()) {
           if (other !== me && other.queue) send(me, { type: "queue", device: other.id, queue: other.queue.tracks, offset: other.queue.offset });
@@ -372,17 +391,21 @@ export function syncHub(opts: SyncOptions = {}) {
         me.at = Date.now();
         if (state.playing) startedOn(a, me);
         announce(a);
+        rooms.changed(me.peer);
       } else if (m.type === "queue") {
         // Its queue changed: kept for devices that connect later, passed on to the others now.
         me.queue = { tracks: tracksOf(m.queue), offset: count(m.offset) };
         for (const other of a.devices.values()) {
           if (other !== me) send(other, { type: "queue", device: me.id, queue: me.queue.tracks, offset: me.queue.offset });
         }
+        rooms.changed(me.peer);
       } else if (m.type === "command") {
         // Only to another device of the same account.
         const to = a.devices.get(text(m.to, 64));
         const command = commandOf(m.command);
         if (to && to !== me && command) send(to, { type: "command", from: me.id, command });
+      } else {
+        rooms.message(me.peer, m);
       }
     });
 
@@ -477,6 +500,7 @@ export function syncHub(opts: SyncOptions = {}) {
 
     close() {
       clearInterval(heartbeat);
+      rooms.close();
       for (const a of accounts.values()) for (const d of a.devices.values()) d.socket.terminate();
       accounts.clear();
       wss.close();

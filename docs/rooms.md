@@ -1,4 +1,4 @@
-# Rooms (design, not built yet)
+# Rooms (step 1 built: rooms through the server)
 
 A **room** is a device's queue opened to other people: the host creates it, others find it, ask to join, and once the
 host accepts they add songs to the host's queue. The music plays on the host's device only (a party, a car, a
@@ -64,7 +64,8 @@ sees the same room both ways uses the local network (faster, works if the server
 
 ## Order of work
 
-1. Server rooms: `rooms.ts`, messages on `/api/sync`, the UI (create, list, ask, accept, add). Tried with browsers.
+1. Server rooms: `rooms.ts`, messages on `/api/sync`, the UI (create, list, ask, accept, add). **Done** (December 2026):
+   `server/src/rooms.ts`, `web/src/stores/rooms.ts`, `web/src/components/Rooms.tsx`; tried with two browsers.
 2. Local network on Windows and Linux (Electron): mDNS and the HTTP API, shared message handling with step 1.
 3. Android: NSD and the HTTP server, native plugin; tried on two phones on the same Wi-Fi.
 4. iPhone: Bonjour, only checked by CI (no device to try it on).

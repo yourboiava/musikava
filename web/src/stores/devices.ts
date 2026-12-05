@@ -47,6 +47,15 @@ function libraryChanged(parts: unknown, history: unknown) {
 
 export type DeviceForm = "computer" | "phone";
 
+/** Rooms (stores/rooms.ts) travel on this connection: their messages go there, and theirs come through here. */
+type RoomMessage = Record<string, unknown> & { type: string };
+let roomHandler: ((m: RoomMessage) => void) | null = null;
+export const onRoomMessage = (fn: (m: RoomMessage) => void) => {
+  roomHandler = fn;
+};
+let postSync: (m: object) => void = () => {};
+export const sendSync = (m: object) => postSync(m);
+
 export interface PlayState {
   track: Track | null;
   playing: boolean;
@@ -228,6 +237,7 @@ export const useDevices = create<DevicesState>((set, get) => {
   const post = (m: object) => {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m));
   };
+  postSync = post;
   const send = (to: string, command: Command) => post({ type: "command", to, command });
 
   const keyOf = (state: PlayState) => JSON.stringify({ ...state, track: state.track?.id ?? null, position: 0 });
@@ -618,6 +628,8 @@ export const useDevices = create<DevicesState>((set, get) => {
         usePlayer.getState().pause();
       } else if (m.type === "command" && m.command) {
         run(m.command);
+      } else if (m.type?.startsWith("room")) {
+        roomHandler?.(m as RoomMessage);
       }
     };
     ws.onclose = (e) => {
@@ -625,6 +637,7 @@ export const useDevices = create<DevicesState>((set, get) => {
       socket = null;
       set({ status: wanted ? "connecting" : "off", devices: [], active: null });
       forget();
+      roomHandler?.({ type: "rooms.off" });
       if (e.code === REPLACED || e.code === FULL || e.code === PROTOCOL) return stop();
       if (e.code === SIGNED_OUT) {
         stop();
@@ -645,6 +658,7 @@ export const useDevices = create<DevicesState>((set, get) => {
     ws?.close(1000);
     set({ status: "off", devices: [], active: null });
     forget();
+    roomHandler?.({ type: "rooms.off" });
   }
 
   // Back online, or back to the app (a phone may have dropped the connection while asleep): reconnect now.

@@ -14,6 +14,7 @@ import {
   EraserIcon,
   ShareNetworkIcon,
   TrashIcon,
+  UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { startRadio } from "../lib/radio";
 import { askGenreRadio, useLastfm } from "../lib/genres";
@@ -30,6 +31,7 @@ import { paths } from "../lib/routes";
 import { usePlayer } from "../player/player";
 import { isPersonal, useDownloads } from "../stores/downloads";
 import { useLibrary } from "../stores/library";
+import { useRooms } from "../stores/rooms";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 
@@ -55,6 +57,7 @@ export function TrackMenu() {
   const menu = useUi((s) => s.menu);
   const close = useUi((s) => s.closeMenu);
   const openAddToPlaylist = useUi((s) => s.openAddToPlaylist);
+  const inRoom = useRooms((s) => s.room?.role === "guest");
   const isFavorite = useLibrary((s) => (menu ? s.favorites.some((t) => t.id === menu.track.id) : false));
   const isMd = useMediaQuery(MD);
   const box = useRef<HTMLDivElement>(null);
@@ -114,6 +117,11 @@ export function TrackMenu() {
       <Item icon={<ListPlusIcon size={18} />} onClick={run(() => usePlayer.getState().addToQueue(menu.track))}>
         {t.trackMenu.addToQueue}
       </Item>
+      {inRoom && (
+        <Item icon={<UsersThreeIcon size={18} />} onClick={run(() => useRooms.getState().add(menu.track))}>
+          {t.rooms.addToRoom}
+        </Item>
+      )}
       {!menu.noRadio && !personal && (
         <Item icon={<RadioIcon size={18} />} onClick={run(() => startRadio(menu.track))}>
           {t.trackMenu.startRadio}

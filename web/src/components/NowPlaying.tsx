@@ -22,6 +22,7 @@ import { useDevices } from "../stores/devices";
 import { useUi, type PanelTab } from "../stores/ui";
 import { AlbumLink, ArtistLink } from "./ArtistLink";
 import { DevicesButton, ElsewhereNote } from "./Devices";
+import { RoomsButton } from "./Rooms";
 import { Marquee } from "./Marquee";
 import { Artwork } from "./Artwork";
 import { FavoriteButton, ModeSwitch, Scrubber, SleepButton, Transport, useVideoAvailable, Volume } from "./Controls";
@@ -416,7 +417,7 @@ function SheetRow({ track, view, setView }: { track: Track; view: SheetView; set
       <RadioIcon size={22} />
     </IconButton>,
     <SheetViewButton key="lyrics" target="lyrics" view={view} setView={setView} />,
-    ...(hasDevices ? [<DevicesButton key="devices" size="md" />] : []),
+    ...(hasDevices ? [<RoomsButton key="rooms" size="md" />, <DevicesButton key="devices" size="md" />] : []),
   ];
   const right = [
     <ShareButton key="share" track={track} />,

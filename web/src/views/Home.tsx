@@ -17,6 +17,7 @@ import { paths } from "../lib/routes";
 import type { HomeFeed, HomeSection, Track, DailyMixSection } from "../lib/types";
 import { usePlayer } from "../player/player";
 import { useAppearance } from "../stores/appearance";
+import { RoomsBanner } from "../components/Rooms";
 import { useAuth } from "../stores/auth";
 import { useLibrary } from "../stores/library";
 
@@ -181,6 +182,8 @@ export default function Home() {
       <div className="px-4 pt-2 pb-6 md:px-6 md:pt-8">
         <h1 className="text-[28px] leading-tight font-semibold tracking-tight md:text-4xl">{greeting}</h1>
       </div>
+
+      <RoomsBanner />
 
       {status === "loading" && <TrackListSkeleton rows={6} />}
 
