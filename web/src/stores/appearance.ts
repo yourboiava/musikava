@@ -135,7 +135,8 @@ export const useAppearance = create<AppearanceState>((set, get) => ({
   ...initial,
   set: (patch) => {
     const { set: _s, reset: _r, ...current } = get();
-    const next = cleanAppearance({ ...current, ...patch });
+    // Marked as today's: unmarked, red and lime would read as an old default and turn back into the rainbow.
+    const next = cleanAppearance({ ...current, ...patch, v: SAVED_SINCE_RAINBOW_WORD });
     apply(next);
     set(next);
   },
