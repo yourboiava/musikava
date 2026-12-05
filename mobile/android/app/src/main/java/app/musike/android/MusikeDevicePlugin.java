@@ -26,16 +26,16 @@ public class MusikeDevicePlugin extends Plugin {
 
     /**
      * The launcher entries, one per ready-made accent (AndroidManifest.xml, activity-alias ".Launcher<Id>"): one is on
-     * at a time, so the launcher shows the icon in that colour. Same ids as ACCENTS in web/src/stores/appearance.ts.
+     * at a time, so the launcher shows the icon in that colour. Same ids as ACCENTS in web/src/stores/appearance.ts, plus "rainbow" (the default accent).
      */
-    static final String[] ICONS = { "red", "volt", "mint", "aqua", "sky", "violet", "pink", "coral", "amber" };
+    static final String[] ICONS = { "rainbow", "red", "volt", "mint", "aqua", "sky", "violet", "pink", "coral", "amber" };
     private static final String PREFS = "musike_icon";
     private static final String WANTED = "wanted";
 
     /** The icon to show: switched when the app goes to the background, as the launcher redraws (and may close menus). */
     @PluginMethod
     public void setIcon(PluginCall call) {
-        String id = call.getString("id", "red");
+        String id = call.getString("id", "rainbow");
         if (!java.util.Arrays.asList(ICONS).contains(id)) {
             call.reject("unknown icon");
             return;

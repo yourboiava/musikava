@@ -1,4 +1,5 @@
 import { ACCENTS, useAppearance } from "../stores/appearance";
+import { DEFAULT_ACCENT } from "./accent";
 import { appIcon } from "./api";
 import { desktop } from "./desktop";
 
@@ -8,10 +9,16 @@ import { desktop } from "./desktop";
  * Phones only have the ready-made colours built in: a colour of one's own takes the closest of them.
  */
 
-/** The logo of web/public/favicon.svg, in `hex`. */
+const RAINBOW =
+  `<defs><linearGradient id="r" x1="10" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">` +
+  `<stop offset="0" stop-color="#ff3b30"/><stop offset="0.2" stop-color="#ff9500"/><stop offset="0.4" stop-color="#ffcc00"/>` +
+  `<stop offset="0.6" stop-color="#34c759"/><stop offset="0.8" stop-color="#007aff"/><stop offset="1" stop-color="#af52de"/></linearGradient></defs>`;
+
+/** The logo of web/public/favicon.svg: in the rainbow with the default accent, else in `hex`. */
 const iconSvg = (hex: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#121318"/>` +
-  `<g fill="${hex}"><rect x="10" y="10" width="8" height="28" rx="4"/><rect x="20" y="10" width="8" height="16" rx="4"/>` +
+  (hex === DEFAULT_ACCENT ? `${RAINBOW}<g fill="url(#r)">` : `<g fill="${hex}">`) +
+  `<rect x="10" y="10" width="8" height="28" rx="4"/><circle cx="24" cy="14" r="4"/><circle cx="24" cy="22" r="4"/>` +
   `<rect x="30" y="10" width="8" height="28" rx="4"/></g></svg>`;
 
 const SETTLE_MS = 1500;
@@ -52,7 +59,7 @@ function show(hex: string) {
   if (link) link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   clearTimeout(settle);
   settle = setTimeout(() => {
-    appIcon?.(closestAccent(hex));
+    appIcon?.(hex === DEFAULT_ACCENT ? "rainbow" : closestAccent(hex));
     const setIcon = desktop?.setIcon;
     if (setIcon) png(svg, DESKTOP_ICON_PX).then(setIcon, () => {});
   }, SETTLE_MS);
