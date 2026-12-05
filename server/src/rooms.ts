@@ -17,6 +17,8 @@ const MAX_ADDS = 5;
 const ADD_WINDOW_MS = 60_000;
 /** Up next as guests see it. */
 const MAX_UPCOMING = 50;
+/** Guests' tracks remembered per room, to show who added each one. */
+const MAX_ADDED = 300;
 const ROOM_ID = /^[A-Za-z0-9_-]{12}$/;
 const GUEST_ID = /^[A-Za-z0-9_-]{12}$/;
 
@@ -58,6 +60,8 @@ interface Room {
   guests: Map<string, Guest>;
   votes: Set<string>;
   trackId: string | null;
+  /** Track id to the guest who added it, oldest first. */
+  added: Map<string, string>;
   closing: ReturnType<typeof setTimeout> | null;
 }
 
@@ -77,27 +81,40 @@ export function roomsHub() {
   /** Votes needed to skip: more than half of the guests here now. */
   const needed = (r: Room) => Math.floor(online(r).length / 2) + 1;
 
+  /**
+   * The account's device that plays for the room: the one playing now, else the one that opened it, else any of them.
+   * Guests' tracks and skips go there, and what it plays is what the room shows.
+   */
+  const player = (r: Room): Peer | null => {
+    const mine = own(r);
+    return mine.find((p) => p.track()?.playing) ?? r.host ?? mine[0] ?? null;
+  };
+
   const info = (r: Room): RoomInfo => {
-    const s = r.host?.track();
+    const s = player(r)?.track();
     return { id: r.id, name: r.name, who: r.who, track: s?.track ?? null, playing: !!s?.playing, guests: online(r).length };
   };
 
-  const list = () => [...rooms.values()].filter((r) => r.host).map(info);
+  const list = () => [...rooms.values()].filter((r) => player(r)).map(info);
   const announce = () => {
     const m = { type: "rooms", rooms: list() };
     for (const p of peers.values()) p.send(m);
   };
 
-  const upcoming = (r: Room): Track[] => {
-    const q = r.host?.queue();
-    const s = r.host?.track();
+  const upcoming = (r: Room): (Track & { by?: string })[] => {
+    const p = player(r);
+    const q = p?.queue();
+    const s = p?.track();
     if (!q || !s) return [];
-    return q.tracks.slice(Math.max(0, s.index - q.offset + 1)).slice(0, MAX_UPCOMING);
+    return q.tracks
+      .slice(Math.max(0, s.index - q.offset + 1))
+      .slice(0, MAX_UPCOMING)
+      .map((t) => (r.added.has(t.id) ? { ...t, by: r.added.get(t.id) } : t));
   };
 
   /** What the host and each guest (or would-be guest) of the room see. */
   const update = (r: Room) => {
-    const base = { ...info(r), hostHere: !!r.host, upcoming: upcoming(r), votes: r.votes.size, needed: needed(r) };
+    const base = { ...info(r), hostHere: !!player(r), upcoming: upcoming(r), votes: r.votes.size, needed: needed(r) };
     const guests = [...r.guests.values()].filter((g) => g.in).map((g) => ({ id: g.id, who: g.who, online: !!g.peer }));
     const requests = [...r.guests.values()].filter((g) => !g.in).map((g) => ({ id: g.id, who: g.who }));
     for (const p of own(r)) p.send({ type: "room", room: { ...base, role: "host", guests, requests } });
@@ -138,7 +155,7 @@ export function roomsHub() {
   const checkVotes = (r: Room) => {
     if (r.votes.size && r.votes.size >= needed(r)) {
       r.votes.clear();
-      r.host?.send({ type: "room.skip" });
+      player(r)?.send({ type: "room.skip" });
     }
   };
 
@@ -149,13 +166,11 @@ export function roomsHub() {
       peer.send({ type: "rooms", rooms: list() });
       const mine = hostedBy(peer.key);
       if (mine) {
-        // The device that plays for the room is back; another device of the account only sees it.
-        if (mine.hostKey === peer.key) {
-          if (mine.closing) clearTimeout(mine.closing);
-          mine.closing = null;
-          mine.host = peer;
-          announce();
-        }
+        // A device of the account is back: the room stays (the one that opened it takes its place again).
+        if (mine.closing) clearTimeout(mine.closing);
+        mine.closing = null;
+        if (mine.hostKey === peer.key) mine.host = peer;
+        announce();
         update(mine);
         return;
       }
@@ -166,15 +181,18 @@ export function roomsHub() {
       }
     },
 
-    /** A device went away: a host's room waits a minute for it; a guest stays in (one still asking is dropped). */
+    /** A device went away: a room whose account has no device left waits a minute for one; a guest stays in (one still asking is dropped). */
     left(peer: Peer) {
       if (peers.get(peer.key) !== peer) return;
       peers.delete(peer.key);
       const mine = hostedBy(peer.key);
-      if (mine && mine.host === peer) {
-        mine.host = null;
-        mine.closing = setTimeout(() => close(mine), HOST_GONE_MS);
-        mine.closing.unref?.();
+      if (mine) {
+        if (mine.host === peer) mine.host = null;
+        // Closed only once none of the account's devices is left.
+        if (!own(mine).length && !mine.closing) {
+          mine.closing = setTimeout(() => (own(mine).length ? (mine.closing = null) : close(mine)), HOST_GONE_MS);
+          mine.closing.unref?.();
+        }
         update(mine);
         announce();
         return;
@@ -192,7 +210,7 @@ export function roomsHub() {
     /** The host's track or queue changed: votes start again on a new track. */
     changed(peer: Peer) {
       const r = hostedBy(peer.key);
-      if (!r || r.host !== peer) return;
+      if (!r || player(r) !== peer) return;
       const id = peer.track()?.track?.id ?? null;
       const moved = id !== r.trackId;
       if (moved) {
@@ -229,6 +247,7 @@ export function roomsHub() {
             guests: new Map(),
             votes: new Set(),
             trackId: peer.track()?.track?.id ?? null,
+            added: new Map(),
             closing: null,
           };
           rooms.set(r.id, r);
@@ -244,7 +263,7 @@ export function roomsHub() {
         case "room.join": {
           const id = text(m.room, 12);
           const r = ROOM_ID.test(id) ? rooms.get(id) : undefined;
-          if (!r || !r.host) return true;
+          if (!r || !player(r)) return true;
           // The account's own room: its devices are already in it, as hosts.
           if (accountOf(r.hostKey) === accountOf(peer.key)) {
             update(r);
@@ -289,7 +308,12 @@ export function roomsHub() {
         }
         case "room.add": {
           const at = guestOf(peer.key);
-          if (!at || !at.g.in || !at.r.host) return true;
+          if (!at || !at.g.in) return true;
+          const to = player(at.r);
+          if (!to) {
+            peer.send({ type: "room.nohost" });
+            return true;
+          }
           let track: Track;
           try {
             track = sanitizeTrack(m.track);
@@ -303,12 +327,16 @@ export function roomsHub() {
             return true;
           }
           at.g.adds.push(now);
-          at.r.host.send({ type: "room.add", track, guest: at.g.id, who: at.g.who });
+          at.r.added.delete(track.id);
+          at.r.added.set(track.id, at.g.who);
+          if (at.r.added.size > MAX_ADDED) at.r.added.delete(at.r.added.keys().next().value!);
+          to.send({ type: "room.add", track, guest: at.g.id, who: at.g.who });
+          peer.send({ type: "room.sent", title: track.title });
           return true;
         }
         case "room.vote": {
           const at = guestOf(peer.key);
-          if (!at || !at.g.in || !at.r.host) return true;
+          if (!at || !at.g.in || !player(at.r)) return true;
           if (m.on === false) at.r.votes.delete(at.g.id);
           else at.r.votes.add(at.g.id);
           checkVotes(at.r);

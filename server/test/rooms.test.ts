@@ -202,3 +202,43 @@ test("another device of the host's account is in the room as a host, without ask
   assert.equal(s.host.last("room")!.reason, "closed");
   assert.equal(s.g1.last("room")!.reason, "closed");
 });
+
+test("guests' tracks go to the account's device that plays, even if another opened the room", () => {
+  const hub = roomsHub();
+  const pc = peer("1:pc", "ava");
+  const phone = peer("1:phone", "ava", song("t1"));
+  const g1 = peer("2:g1", "bea");
+  for (const p of [pc, phone, g1]) hub.joined(p);
+  hub.message(pc, { type: "room.open", name: "Festa" });
+  const id = (g1.last("rooms")!.rooms as { id: string; track: Track }[])[0];
+  assert.equal(id.track.title, "t1");
+  hub.message(g1, { type: "room.join", room: id.id });
+  const req = (roomOf(pc)!.requests as { id: string }[])[0];
+  hub.message(pc, { type: "room.answer", guest: req.id, accept: true });
+  hub.message(g1, { type: "room.add", track: song("x") });
+  assert.equal((phone.last("room.add")!.track as Track).title, "x");
+  assert.equal(pc.last("room.add"), undefined);
+  assert.equal(g1.last("room.sent")!.title, "x");
+  // The opener gone, the room stays while the phone is there.
+  hub.left(pc);
+  assert.equal((g1.last("rooms")!.rooms as unknown[]).length, 1);
+  assert.equal(roomOf(g1)!.hostHere, true);
+});
+
+test("a track added with nobody of the host's account connected is refused, the guest told", () => {
+  const s = setup();
+  admit(s, s.g1);
+  s.hub.left(s.host);
+  s.hub.message(s.g1, { type: "room.add", track: song("x") });
+  assert.ok(s.g1.last("room.nohost"));
+  assert.equal(s.g1.last("room.sent"), undefined);
+});
+
+test("up next says which guest added a track", () => {
+  const s = setup();
+  admit(s, s.g1);
+  s.hub.message(s.g1, { type: "room.add", track: song("next1") });
+  s.hub.changed(s.host);
+  const up = roomOf(s.g1)!.upcoming as (Track & { by?: string })[];
+  assert.equal(up[0].by, "bea");
+});
