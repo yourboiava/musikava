@@ -339,11 +339,11 @@ for (const i of Array.isArray(saved.byYou) ? saved.byYou : []) {
 /** Whether you queued this entry of the queue yourself (the queue panel marks it). */
 export const queuedByYou = (track: Track) => byYou.has(track);
 
-/** Where a track you queue goes: after the current one and the ones you queued, before the rest. */
+/** Where a track you queue goes: after the current one and the last one you (or a room's guest) queued, before the rest. */
 function afterYours(queue: Track[], index: number): number {
-  let at = index + 1;
-  while (at < queue.length && byYou.has(queue[at]!)) at += 1;
-  return at;
+  // Right after the last one queued by hand or by a room's guest, wherever it is: what came by itself waits.
+  for (let at = queue.length - 1; at > index; at--) if (byYou.has(queue[at]!)) return at + 1;
+  return index + 1;
 }
 
 /**
@@ -1444,7 +1444,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       const s = get();
       const current = s.queue[s.index];
       // What you queued yourself stays next, in its order, shuffled or not.
-      const yours = s.queue.slice(s.index + 1, afterYours(s.queue, s.index));
+      const yours = s.queue.slice(s.index + 1).filter((t) => byYou.has(t));
       const mine = new Set(yours);
       if (!s.shuffle) {
         const rest = s.queue.filter((t, i) => i !== s.index && !mine.has(t));
