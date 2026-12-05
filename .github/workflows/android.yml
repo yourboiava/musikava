@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       app_id:
-        description: "Android app ID (app.musike.android replaces the official app; any other installs next to it)"
+        description: "Android app ID (app.musikava.android: Musikava; app.musike.android replaces the original Musike)"
         required: true
-        default: app.musike.android.fork
+        default: app.musikava.android
 
 permissions:
   contents: read
@@ -30,7 +30,7 @@ jobs:
       artifact: musike-android-${{ github.ref_name }}-${{ github.run_number }}
     runs-on: ubuntu-latest
     env:
-      MUSIKE_APP_ID: ${{ inputs.app_id || 'app.musike.android.fork' }}
+      MUSIKE_APP_ID: ${{ inputs.app_id || 'app.musikava.android' }}
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v5

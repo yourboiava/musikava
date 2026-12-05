@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name" translatable="false">Musikava</string>
     <string name="title_activity_main" translatable="false">Musikava</string>
-    <string name="package_name" translatable="false">app.musike.android</string>
-    <string name="custom_url_scheme" translatable="false">app.musike.android</string>
+    <string name="package_name" translatable="false">app.musikava.android</string>
+    <string name="custom_url_scheme" translatable="false">app.musikava.android</string>
     <string name="playback_channel">Playback</string>
     <string name="playback_play">Play</string>
     <string name="playback_pause">Pause</string>

@@ -94,7 +94,7 @@ macOS isn't built by this fork: `pnpm install && pnpm --filter musike-desktop di
 
 ### Android
 
-Download the APK on the phone and open it. Allow installing from the browser when asked; if Play Protect warns, **More details > Install anyway**. It installs as `app.musike.android.fork`, next to the original Musike. To update, install the new APK over the old one: the library stays.
+Download the APK on the phone and open it. Allow installing from the browser when asked; if Play Protect warns, **More details > Install anyway**. It installs as `app.musikava.android`, a separate app from the original Musike and from this fork's builds before 1.0 (`app.musike.android.fork`, which can be uninstalled once the library is on a server or exported). To update, install the new APK over the old one: the library stays.
 
 On Android TV install the same APK (a file manager or `adb install`): it switches to a remote-friendly interface by itself.
 
