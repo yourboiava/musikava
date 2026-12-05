@@ -24,12 +24,12 @@
   --fg: #eceef2;
   --fg-2: #9ba1ad;
   --fg-3: #6b717d;
-  /* The default accent is the rainbow: its purple stands in where one colour is needed (text, tints). */
+  /* The default accent is the rainbow (drawn below); text, rings and outlines take one colour, its purple. */
   --accent: #af52de;
   --accent-ink: #0b0c0f;
   --accent-text: #b560e1;
   --accent-soft: rgb(175 82 222 / 0.13);
-  --accent-fill: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #007aff, #af52de);
+  --rainbow: #ff3b30, #ff9500, #ffcc00, #34c759, #007aff, #af52de;
   --highlight: rgb(255 255 255 / 0.06);
   --scrim: rgb(5 6 8 / 0.72);
   --danger: #ff7a6b;
@@ -81,9 +81,41 @@
   --radius-panel: 20px;
 }
 
-/* Accent fills in the rainbow while it's the accent (a colour one picks sets --accent-fill to none). */
-.bg-accent {
-  background-image: var(--accent-fill);
+/*
+ * Accent fills in the rainbow while it's the accent: a colour of one's own comes with the #musike-accent style
+ * (stores/appearance.ts, index.html). The faded fills fade every colour of the rainbow by their --a.
+ */
+html:not(:has(#musike-accent)) :is(.bg-accent, .group:hover .group-hover\:bg-accent) {
+  background-image: linear-gradient(90deg, var(--rainbow));
+}
+html:not(:has(#musike-accent)) .bg-accent\/15 { --a: 0.15; }
+html:not(:has(#musike-accent)) .bg-accent\/50 { --a: 0.5; }
+html:not(:has(#musike-accent)) .bg-accent\/70 { --a: 0.7; }
+html:not(:has(#musike-accent)) .bg-accent\/80 { --a: 0.8; }
+html:not(:has(#musike-accent)) :is(.bg-accent\/15, .bg-accent\/50, .bg-accent\/70, .bg-accent\/80) {
+  background-color: transparent;
+  background-image: linear-gradient(90deg, rgb(255 59 48 / var(--a)), rgb(255 149 0 / var(--a)), rgb(255 204 0 / var(--a)), rgb(52 199 89 / var(--a)), rgb(0 122 255 / var(--a)), rgb(175 82 222 / var(--a)));
+}
+/* The Replay card, the profile picture's background, the glow at the top of albums and playlists. */
+html:not(:has(#musike-accent)) .from-accent.to-accent\/60 {
+  background-image: linear-gradient(to bottom right, var(--rainbow));
+}
+html:not(:has(#musike-accent)) .from-accent\/80 {
+  background-image: linear-gradient(to bottom right, rgb(255 59 48 / 0.8), rgb(255 149 0 / 0.8), rgb(255 204 0 / 0.8), rgb(52 199 89 / 0.8), rgb(0 122 255 / 0.8), rgb(175 82 222 / 0.8), var(--surface-3));
+}
+html:not(:has(#musike-accent)) .from-accent-soft {
+  background-image: linear-gradient(90deg, rgb(255 59 48 / 0.16), rgb(255 149 0 / 0.16), rgb(255 204 0 / 0.16), rgb(52 199 89 / 0.16), rgb(0 122 255 / 0.16), rgb(175 82 222 / 0.16));
+  mask-image: linear-gradient(to bottom, #000, transparent);
+}
+
+/* Rewind's backdrop, opaque: the accent fading into the page's background, nothing of the app behind showing through. */
+.rewind-backdrop {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 38%, var(--bg)), var(--bg) 60%);
+}
+html:not(:has(#musike-accent)) .rewind-backdrop {
+  background:
+    linear-gradient(to bottom, transparent, var(--bg) 60%),
+    linear-gradient(90deg, color-mix(in srgb, #ff3b30 38%, var(--bg)), color-mix(in srgb, #ff9500 38%, var(--bg)), color-mix(in srgb, #ffcc00 38%, var(--bg)), color-mix(in srgb, #34c759 38%, var(--bg)), color-mix(in srgb, #007aff 38%, var(--bg)), color-mix(in srgb, #af52de 38%, var(--bg)));
 }
 
 @layer base {

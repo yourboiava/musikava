@@ -185,9 +185,7 @@ export default function Rewind() {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none"
-      // Opaque: the accent fading into the page's background, nothing of the app behind showing through.
-      style={{ background: "linear-gradient(to bottom, color-mix(in srgb, var(--accent) 38%, var(--bg)), var(--bg) 60%)" }}
+      className="rewind-backdrop fixed inset-0 z-[70] flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none"
     >
       {/* The story's bars: the one shown fills in its time, then the next card comes. */}
       <div className="flex gap-1 px-4 pt-3">

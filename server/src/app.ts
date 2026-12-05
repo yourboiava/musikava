@@ -172,7 +172,8 @@ const PROFILE_PERIODS = new Set(["7d", "1m", "3m", "12m", "all"]);
 /** Only what's known, well formed: a #rrggbb colour, one of the profile's periods. */
 function cleanSettings(v: Record<string, unknown>): AccountSettings {
   return {
-    accent: typeof v.accent === "string" && /^#[0-9a-f]{6}$/i.test(v.accent) ? v.accent.toLowerCase() : null,
+    // A colour, or the rainbow (the default accent).
+    accent: typeof v.accent === "string" && (v.accent === "rainbow" || /^#[0-9a-f]{6}$/i.test(v.accent)) ? v.accent.toLowerCase() : null,
     profilePeriod: typeof v.profilePeriod === "string" && PROFILE_PERIODS.has(v.profilePeriod) ? v.profilePeriod : null,
     greetName: typeof v.greetName === "string" ? v.greetName.replace(/\s+/g, " ").trim().slice(0, GREET_NAME_MAX) : null,
     lang: typeof v.lang === "string" && APP_LANGS.has(v.lang) ? v.lang : null,

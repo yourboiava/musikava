@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { accentCss, DEFAULT_ACCENT, isHex, RED, VOLT } from "../lib/accent";
+import { accentCss, DEFAULT_ACCENT, isAccent, isHex, RED, VOLT } from "../lib/accent";
 
 /** How the app looks and what it shows, per device. The Now Playing panel lives in the UI store (it has a button too). */
 export interface Appearance {
@@ -59,11 +59,13 @@ const CSS_KEY = "musike:accent-css";
 
 /**
  * Which default the preferences were saved under; the default was saved like any colour. Saved before Musikava (no
- * mark), lime means "the default"; saved before the rainbow (2), red does. Either becomes the rainbow; picked again
- * now, it stays.
+ * mark), lime means "the default"; saved before the rainbow (2), red does; the rainbow's first test builds (3) saved
+ * it as its purple. Each becomes the rainbow; picked again now, a colour stays.
  */
 const SAVED_SINCE_RED = 2;
 const SAVED_SINCE_RAINBOW = 3;
+const SAVED_SINCE_RAINBOW_WORD = 4;
+const RAINBOW_STAND_IN = "#af52de";
 
 /** Keeps only known keys with the right types: the value may come from an old version or a backup file. */
 export function cleanAppearance(input: unknown): Appearance {
@@ -71,8 +73,11 @@ export function cleanAppearance(input: unknown): Appearance {
   const out: Appearance = { ...DEFAULT_APPEARANCE };
   const saved = typeof v.accent === "string" ? v.accent.toLowerCase() : "";
   const since = typeof v.v === "number" ? v.v : 0;
-  const oldDefault = (since < SAVED_SINCE_RED && saved === VOLT) || (since < SAVED_SINCE_RAINBOW && saved === RED);
-  if (isHex(v.accent) && !oldDefault) out.accent = v.accent.toLowerCase();
+  const oldDefault =
+    (since < SAVED_SINCE_RED && saved === VOLT) ||
+    (since < SAVED_SINCE_RAINBOW && saved === RED) ||
+    (since === SAVED_SINCE_RAINBOW && saved === RAINBOW_STAND_IN);
+  if (isAccent(saved) && !oldDefault) out.accent = saved;
   for (const k of Object.keys(DEFAULT_APPEARANCE) as (keyof Appearance)[]) {
     if (typeof DEFAULT_APPEARANCE[k] === "boolean" && typeof v[k] === "boolean") (out[k] as boolean) = v[k];
   }
@@ -108,7 +113,7 @@ function apply(a: Appearance) {
   if (a.texture) delete root.dataset.texture;
   else root.dataset.texture = "off";
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...a, v: SAVED_SINCE_RAINBOW }));
+    localStorage.setItem(KEY, JSON.stringify({ ...a, v: SAVED_SINCE_RAINBOW_WORD }));
     if (custom) localStorage.setItem(CSS_KEY, accentCss(a.accent));
     else localStorage.removeItem(CSS_KEY);
   } catch {
@@ -143,5 +148,5 @@ export const useAppearance = create<AppearanceState>((set, get) => ({
 /** The current preferences without the store's functions (for backups: marked with today's default, see cleanAppearance). */
 export function currentAppearance(): Appearance {
   const { set: _s, reset: _r, ...a } = useAppearance.getState();
-  return { ...a, v: SAVED_SINCE_RAINBOW } as Appearance;
+  return { ...a, v: SAVED_SINCE_RAINBOW_WORD } as Appearance;
 }

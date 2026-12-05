@@ -11,17 +11,18 @@ const LIGHT_SURFACE: Rgb = [0xf2, 0xf3, 0xf6]; // --surface-2, light theme
 const WHITE: Rgb = [255, 255, 255];
 const BLACK: Rgb = [0, 0, 0];
 
-/**
- * The default accent, the rainbow (styles.css draws it): this is its purple, standing in where one colour is needed.
- * shortcut: the same colour picked by hand also means the rainbow; harmless, it's the rainbow's own purple.
- */
-export const DEFAULT_ACCENT = "#af52de";
+/** The default accent: the rainbow, not one colour (styles.css draws it in the page, rainbowGradient on canvases). */
+export const DEFAULT_ACCENT = "rainbow";
+/** The rainbow's colours, left to right: the icon's. */
+export const RAINBOW = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#007aff", "#af52de"] as const;
 /** Musikava's red, the default before the rainbow: still one of the colours to pick. */
 export const RED = "#e11d2a";
 /** Musike's lime, the default before: still one of the colours to pick. */
 export const VOLT = "#c3ec52";
 
 export const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+/** A colour, or the rainbow. */
+export const isAccent = (v: unknown): v is string => v === DEFAULT_ACCENT || isHex(v);
 
 const toRgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
 const toHex = (c: Rgb) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
@@ -52,6 +53,7 @@ function readable(color: Rgb, target: Rgb, surface: Rgb, ratio = 4.5): Rgb {
 
 /** Black or white, whichever reads better on `hex` (the check mark on a swatch, text on accent buttons). */
 export function inkFor(hex: string): string {
+  if (hex === DEFAULT_ACCENT) return "#0b0c0f"; // dark reads on every colour of the rainbow
   const base = toRgb(hex);
   return contrast(base, BLACK) >= contrast(base, WHITE) ? "#0b0c0f" : "#ffffff";
 }
@@ -67,14 +69,25 @@ export function accentCss(hex: string): string {
   const lightText = readable(base, BLACK, LIGHT_SURFACE);
   const rgb = (c: Rgb) => c.map(Math.round).join(" ");
   return (
-    `html:root,html[data-theme="dark"],html [data-theme="dark"]{--accent:${hex};--accent-ink:${ink};--accent-text:${toHex(darkText)};--accent-soft:rgb(${rgb(base)} / 0.13);--accent-fill:none}` +
-    `html[data-theme="light"],html [data-theme="light"]{--accent:${hex};--accent-ink:${ink};--accent-text:${toHex(lightText)};--accent-soft:rgb(${rgb(lightText)} / 0.12);--accent-fill:none}`
+    `html:root,html[data-theme="dark"],html [data-theme="dark"]{--accent:${hex};--accent-ink:${ink};--accent-text:${toHex(darkText)};--accent-soft:rgb(${rgb(base)} / 0.13)}` +
+    `html[data-theme="light"],html [data-theme="light"]{--accent:${hex};--accent-ink:${ink};--accent-text:${toHex(lightText)};--accent-soft:rgb(${rgb(lightText)} / 0.12)}`
   );
 }
 
 /** The accent as text on the dark theme's surfaces: lightened until it reads well (the shared report image). */
 export function accentOnDark(hex: string): string {
   return toHex(readable(toRgb(hex), WHITE, DARK_SURFACE));
+}
+
+/** A canvas gradient along a line through the rainbow, each colour passed through `tint` (lightened, mixed, faded). */
+export function rainbowGradient(
+  c: CanvasRenderingContext2D,
+  [x0, y0, x1, y1]: [number, number, number, number],
+  tint: (hex: string) => string = (h) => h,
+): CanvasGradient {
+  const g = c.createLinearGradient(x0, y0, x1, y1);
+  RAINBOW.forEach((hex, i) => g.addColorStop(i / (RAINBOW.length - 1), tint(hex)));
+  return g;
 }
 
 /** `hex` with an alpha, for canvas gradients. */

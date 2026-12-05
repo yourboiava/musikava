@@ -1,4 +1,4 @@
-import { accentOnDark, DEFAULT_ACCENT, isHex, withAlpha } from "./accent";
+import { accentOnDark, isHex, rainbowGradient, withAlpha } from "./accent";
 import type { Stats } from "./stats";
 
 // The listening report as a picture to share, in the app's dark colours and the user's accent. As much as the
@@ -34,8 +34,8 @@ const INK2 = "#a9ae9f";
 const INK3 = "#6f7466";
 
 export async function reportImage(stats: Stats, text: ReportText, accentHex: string): Promise<Blob> {
-  const accent = isHex(accentHex) ? accentHex : DEFAULT_ACCENT;
-  const accentText = accentOnDark(accent);
+  // One colour, or the rainbow (the default, or anything else): drawn across what it fills.
+  const solid = isHex(accentHex) ? accentHex : null;
   // Drawn on a tall canvas, then cut where the content ends.
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -54,16 +54,22 @@ export async function reportImage(stats: Stats, text: ReportText, accentHex: str
     c.roundRect(x, y, w, h, 24);
     c.fill();
   };
-  const heading = (s: string, x: number, y: number) => {
-    c.fillStyle = accentText;
-    c.font = font(28, 700);
+  /** The accent over a run from `x`, `w` wide; as text, lightened to read on the dark background. */
+  const paint = (x: number, w: number, text: boolean) =>
+    solid ? (text ? accentOnDark(solid) : solid) : rainbowGradient(c, [x, 0, x + w, 0], text ? accentOnDark : undefined);
+  const accentText = (s: string, x: number, y: number) => {
+    c.fillStyle = paint(x, c.measureText(s).width, true);
     c.fillText(s, x, y);
+  };
+  const heading = (s: string, x: number, y: number) => {
+    c.font = font(28, 700);
+    accentText(s, x, y);
   };
   const bars = (values: number[], x: number, y: number, w: number, h: number, labels?: (i: number) => string | null) => {
     const max = Math.max(1, ...values);
     const gap = values.length > 120 ? 0 : values.length > 40 ? 1 : 4;
     const bw = (w - gap * (values.length - 1)) / values.length;
-    c.fillStyle = accent;
+    c.fillStyle = paint(x, w, false);
     values.forEach((v, i) => {
       if (!v) return;
       const bh = Math.max(3, (v / max) * h);
@@ -101,15 +107,24 @@ export async function reportImage(stats: Stats, text: ReportText, accentHex: str
 
   c.fillStyle = BG;
   c.fillRect(0, 0, W, canvas.height);
-  const glow = c.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, 760);
-  glow.addColorStop(0, withAlpha(accent, 0.24));
-  glow.addColorStop(1, withAlpha(accent, 0));
-  c.fillStyle = glow;
+  if (solid) {
+    const glow = c.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, 760);
+    glow.addColorStop(0, withAlpha(solid, 0.24));
+    glow.addColorStop(1, withAlpha(solid, 0));
+    c.fillStyle = glow;
+  } else {
+    // The rainbow along the top, fading down into the background.
+    c.fillStyle = rainbowGradient(c, [0, 0, W, 0], (h) => withAlpha(h, 0.2));
+    c.fillRect(0, 0, W, 900);
+    const fade = c.createLinearGradient(0, 0, 0, 900);
+    fade.addColorStop(0, withAlpha(BG, 0));
+    fade.addColorStop(1, BG);
+    c.fillStyle = fade;
+  }
   c.fillRect(0, 0, W, 900);
 
-  c.fillStyle = accentText;
   c.font = font(30, 700);
-  c.fillText("musike", M, 100);
+  accentText("musike", M, 100);
   c.fillStyle = INK;
   c.font = font(64, 800);
   c.fillText(fit(text.title, W - 2 * M), M, 190);
@@ -134,9 +149,11 @@ export async function reportImage(stats: Stats, text: ReportText, accentHex: str
     c.font = font(26, 500);
     c.fillText(fit(n.label, cw - 48), x + 24, ty + 108);
     if (n.delta) {
-      c.fillStyle = n.delta.startsWith("-") ? INK3 : accentText;
       c.font = font(24, 700);
-      c.fillText(n.delta, x + 24, ty + 142);
+      if (n.delta.startsWith("-")) {
+        c.fillStyle = INK3;
+        c.fillText(n.delta, x + 24, ty + 142);
+      } else accentText(n.delta, x + 24, ty + 142);
     }
   });
   y += Math.ceil(numbers.length / cols) * (tileH + 20);

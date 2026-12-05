@@ -1,4 +1,4 @@
-import { accentOnDark, DEFAULT_ACCENT, isHex } from "./accent";
+import { accentOnDark, isHex, rainbowGradient } from "./accent";
 
 // Rewind's cards as data: shown by views/Rewind.tsx, and drawn here into a vertical video (1080x1920, as stories are)
 // that goes through the cards with the same bars at the top. Recorded from a canvas with the browser's MediaRecorder:
@@ -82,8 +82,8 @@ export async function rewindVideo(
 ): Promise<RewindVideo | null> {
   const type = videoType();
   if (!type || !slides.length) return null;
-  const accent = isHex(opts.accent) ? opts.accent : DEFAULT_ACCENT;
-  const accentText = accentOnDark(accent);
+  // One colour, or the rainbow (the default, or anything else).
+  const solid = isHex(opts.accent) ? opts.accent : null;
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -104,6 +104,9 @@ export async function rewindVideo(
     await Promise.all([...srcs].map(async (src) => pictures.set(src, await loadImage(src))));
 
     const font = (size: number, weight: number) => `${weight} ${size}px ${FONT}`;
+    /** The accent across x to x + w, passed through `tint`. */
+    const paint = (x: number, w: number, tint: (hex: string) => string = (h) => h) =>
+      solid ? tint(solid) : rainbowGradient(c, [x, 0, x + w, 0], tint);
     const fit = (text: string, max: number) => {
       if (c.measureText(text).width <= max) return text;
       let t = text;
@@ -137,7 +140,7 @@ export async function rewindVideo(
         const h = img.naturalHeight * k;
         c.drawImage(img, x + (size - w) / 2, y + (size - h) / 2, w, h);
       } else {
-        c.fillStyle = mix(accent, BG, 0.45);
+        c.fillStyle = paint(x, size, (h) => mix(h, BG, 0.45));
         c.fillRect(x, y, size, size);
         c.fillStyle = INK;
         c.font = font(size * 0.42, 800);
@@ -149,10 +152,12 @@ export async function rewindVideo(
       c.textBaseline = "alphabetic";
     };
     const over = (text: string, y: number) => {
-      c.fillStyle = accentText;
       c.font = font(40, 700);
       c.textAlign = "center";
-      c.fillText(fit(text.toUpperCase(), 960), W / 2, y);
+      const line = fit(text.toUpperCase(), 960);
+      const w = c.measureText(line).width;
+      c.fillStyle = paint(W / 2 - w / 2, w, accentOnDark);
+      c.fillText(line, W / 2, y);
     };
 
     /** One card's content, drawn around the middle of the picture. */
@@ -237,9 +242,11 @@ export async function rewindVideo(
 
     const lengths = slides.map(slideMs);
     const total = lengths.reduce((a, b) => a + b, 0);
+    // The accent at the top fading into the background (the rainbow: across, under a fade down).
     const background = c.createLinearGradient(0, 0, 0, H * 0.62);
-    background.addColorStop(0, mix(accent, BG, 0.4));
+    background.addColorStop(0, solid ? mix(solid, BG, 0.4) : "rgba(11,12,15,0)");
     background.addColorStop(1, BG);
+    const under = paint(0, W, (h) => mix(h, BG, 0.4));
 
     const draw = (t: number) => {
       // Which card, and how far into it.
@@ -248,7 +255,7 @@ export async function rewindVideo(
       while (i < slides.length - 1 && t >= start + lengths[i]!) start += lengths[i++]!;
       const into = Math.min(1, (t - start) / lengths[i]!);
 
-      c.fillStyle = BG;
+      c.fillStyle = solid ? BG : under;
       c.fillRect(0, 0, W, H);
       c.fillStyle = background;
       c.fillRect(0, 0, W, H);
@@ -271,7 +278,7 @@ export async function rewindVideo(
         }
       });
       c.textAlign = "left";
-      c.fillStyle = accent;
+      c.fillStyle = paint(50, 32);
       c.beginPath();
       c.arc(66, 152, 16, 0, Math.PI * 2);
       c.fill();

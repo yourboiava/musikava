@@ -1,16 +1,19 @@
 import { CheckIcon, PaletteIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useT } from "../i18n";
-import { DEFAULT_ACCENT, inkFor } from "../lib/accent";
+import { DEFAULT_ACCENT, inkFor, isHex, RAINBOW, RED } from "../lib/accent";
 import { cn } from "../lib/format";
 import { ACCENTS, GREET_NAME_MAX, SAVED_COLORS_MAX, useAppearance } from "../stores/appearance";
 import { useAuth } from "../stores/auth";
 import { useUi } from "../stores/ui";
 
 const hexOf = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-/** The default accent's swatch: the rainbow styles.css fills with. */
-const RAINBOW = "linear-gradient(135deg, #ff3b30, #ff9500, #ffcc00, #34c759, #007aff, #af52de)";
+/** The default accent's swatch. */
+const RAINBOW_SWATCH = `linear-gradient(135deg, ${RAINBOW.join(", ")})`;
 const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** The fields' values: empty for the rainbow, which has no one value. */
+const fieldsOf = (accent: string) => (isHex(accent) ? rgbOf(accent).map(String) : ["", "", ""]);
+const hexField = (accent: string) => (isHex(accent) ? accent : "");
 
 /**
  * Ready-made accent swatches, the colours one saved, any colour from the system picker, and the colour as its RGB
@@ -36,7 +39,7 @@ export function AccentPicker() {
         title={label}
         onClick={() => set({ accent: color })}
         className={cn(swatch, on && "ring-2 ring-fg")}
-        style={{ background: color === DEFAULT_ACCENT ? RAINBOW : color }}
+        style={{ background: color === DEFAULT_ACCENT ? RAINBOW_SWATCH : color }}
       >
         {on && <CheckIcon size={15} weight="bold" style={{ color: inkFor(color) }} />}
       </button>
@@ -44,11 +47,11 @@ export function AccentPicker() {
   };
 
   // What's typed: kept as typed while it isn't a colour yet (an empty field, "2" on the way to "255").
-  const [rgb, setRgb] = useState(() => rgbOf(accent).map(String));
-  const [hex, setHex] = useState(accent);
+  const [rgb, setRgb] = useState(() => fieldsOf(accent));
+  const [hex, setHex] = useState(() => hexField(accent));
   useEffect(() => {
-    setRgb(rgbOf(accent).map(String));
-    setHex(accent);
+    setRgb(fieldsOf(accent));
+    setHex(hexField(accent));
   }, [accent]);
   const typeChannel = (i: number, value: string) => {
     const digits = value.replace(/\D/g, "").slice(0, 3);
@@ -82,7 +85,7 @@ export function AccentPicker() {
         >
           <input
             type="color"
-            value={accent}
+            value={isHex(accent) ? accent : RED}
             onChange={(e) => set({ accent: e.target.value })}
             aria-label={t.customize.customColor}
             className="absolute inset-0 size-full cursor-pointer rounded-full opacity-0"
@@ -104,7 +107,7 @@ export function AccentPicker() {
               inputMode="numeric"
               value={rgb[i]}
               onChange={(e) => typeChannel(i, e.target.value)}
-              onBlur={() => setRgb(rgbOf(accent).map(String))}
+              onBlur={() => setRgb(fieldsOf(accent))}
               aria-label={channels[i]}
               className={cn(field, "w-14")}
             />
@@ -113,7 +116,7 @@ export function AccentPicker() {
         <input
           value={hex}
           onChange={(e) => typeHex(e.target.value)}
-          onBlur={() => setHex(accent)}
+          onBlur={() => setHex(hexField(accent))}
           aria-label={t.customize.hex}
           spellCheck={false}
           className={cn(field, "w-[5.5rem] font-mono")}
