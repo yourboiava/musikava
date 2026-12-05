@@ -80,7 +80,7 @@ The Windows and Linux apps run the same server inside themselves, with their own
 
 ## Install
 
-Downloads are in [the latest release](https://github.com/yourboiava/musike/releases/latest). Files are still named `Musike-Setup-<version>-...`, from before the app was renamed.
+Downloads are in [the latest release](https://github.com/yourboiava/musike/releases/latest).
 
 | Platform | File | Tested |
 |---|---|---|
@@ -108,8 +108,8 @@ Run the installer. It installs for your user only (no admin), and keeps the libr
 
 > **Not tested.** Built by CI from the same code as the Windows app, never run on a Linux PC by this fork. Reports are welcome in [Issues](https://github.com/yourboiava/musike/issues).
 
-- **AppImage** (any distribution): `chmod +x Musike-Setup-*-Linux-x64.AppImage` and run it. On Ubuntu 22.04 and later it may need FUSE 2: `sudo apt install libfuse2` (`libfuse2t64` on 24.04).
-- **.deb** (Debian, Ubuntu, Mint): `sudo apt install ./Musike-Setup-*-Linux-x64.deb`, then **Musikava** in the app menu.
+- **AppImage** (any distribution): `chmod +x Musikava-Setup-*-Linux-x64.AppImage` and run it. On Ubuntu 22.04 and later it may need FUSE 2: `sudo apt install libfuse2` (`libfuse2t64` on 24.04).
+- **.deb** (Debian, Ubuntu, Mint): `sudo apt install ./Musikava-Setup-*-Linux-x64.deb`, then **Musikava** in the app menu.
 - ARM computers (Raspberry Pi and the like): the `arm64` files.
 
 Like the Windows app it downloads yt-dlp, Deno and FFmpeg on first start.
@@ -122,7 +122,7 @@ The IPA isn't signed: iOS installs only apps signed by Apple or by your own Appl
 
 1. **On Windows, install iTunes and iCloud from Apple's website** (not the Microsoft Store versions): Sideloadly needs their drivers to see the iPhone. On a Mac nothing is needed.
 2. Install and open **Sideloadly**. Connect the iPhone with a cable, unlock it and tap **Trust** on the iPhone when asked.
-3. Drag `Musike-Setup-<version>-iOS.ipa` onto Sideloadly, type your Apple ID email and press **Start**. Enter your Apple ID password (and the code Apple sends, with two-factor authentication). A spare Apple ID works too.
+3. Drag `Musikava-Setup-<version>-iOS.ipa` onto Sideloadly, type your Apple ID email and press **Start**. Enter your Apple ID password (and the code Apple sends, with two-factor authentication). A spare Apple ID works too.
 4. On the iPhone, with iOS 16 or later: **Settings > Privacy & Security > Developer Mode**, turn it on and restart.
 5. **Settings > General > VPN & Device Management**, tap your Apple ID under *Developer App* and **Trust**.
 6. Open Musikava. Downloads go to its folder in the Files app (**On My iPhone > Musikava**).

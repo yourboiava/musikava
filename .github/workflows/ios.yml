@@ -1,8 +1,9 @@
 # The iPhone app, not signed, for this fork: on every push to the "local" or "community" branch that touches the app,
 # or by hand (Actions > iOS IPA > Run workflow, where the Mac can be picked). On the Intel Mac by default: since the
 # end of November 2026 GitHub's Apple-silicon Macs hardly ever take the job ("not acquired by Runner of type hosted
-# even after multiple attempts", "capacity constraints"), and the run fails after 15 minutes of waiting. The .ipa is in the run's artifacts, and musike-ship release puts it
-# in the release when the build passes.
+# even after multiple attempts", "capacity constraints"), and the run fails after 15 minutes of waiting. The .ipa is in the run's artifacts; a push
+# to "local" also adds it to the fork-* release made from that commit, if musike-ship release has made it by then (the
+# Mac build takes about half an hour, the release does not wait for it).
 #
 # A release left without its .ipa (GitHub's Macs busy: "not acquired by Runner", "capacity constraints"):
 # - by hand, with `release` set to its tag (fork-YYYYMMDD-HHMM): that tag is built and the .ipa added to it;
@@ -182,11 +183,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The .ipa added to the release it was built for, or on the community branch to the community-build prerelease
-  # (the test server's, MUSIKE_UPDATE_CHANNEL=community). Only this job may write to the repository's releases.
+  # The .ipa added to the release it was built for (on "local", the fork-* release of this commit), or on the community
+  # branch to the community-build prerelease (the test server's, MUSIKE_UPDATE_CHANNEL=community). Only this job may
+  # write to the repository's releases.
   attach:
     needs: [pick, ipa]
-    if: needs.pick.outputs.tag != '' || github.ref == 'refs/heads/community'
+    if: needs.pick.outputs.tag != '' || github.ref == 'refs/heads/community' || github.ref == 'refs/heads/local'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -202,7 +204,14 @@ jobs:
         run: |
           set -eu
           ls ipa/*-iOS.ipa
-          if [ -z "$TAG" ]; then
+          if [ -z "$TAG" ] && [ "$GITHUB_REF" = refs/heads/local ]; then
+            # The newest fork-* tag on this commit; none yet: the run every 3 hours fills the release in later.
+            TAG=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/fork-" -q "[.[] | select(.object.sha == \"$GITHUB_SHA\") | .ref | ltrimstr(\"refs/tags/\")] | sort | last // empty")
+            if [ -z "$TAG" ]; then
+              echo "- no fork-* release on ${GITHUB_SHA::7} yet: the .ipa stays in the artifacts" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          elif [ -z "$TAG" ]; then
             TAG=community-build
             R="$GITHUB_REPOSITORY"
             if ! gh release view "$TAG" -R "$R" > /dev/null 2>&1; then

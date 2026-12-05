@@ -51,7 +51,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Musike-Setup-${version}.${ext}"
+      "artifactName": "Musikava-Setup-${version}.${ext}"
     },
     "mac": {
       "target": [
