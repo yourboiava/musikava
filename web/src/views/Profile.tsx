@@ -11,15 +11,12 @@ import { TrackListSkeleton } from "../components/TrackList";
 import { useRemote } from "../hooks/useRemote";
 import { useI18n, useT } from "../i18n";
 import { learnTypes, useAlbumTypes } from "../lib/albumTypes";
-import { api, capabilities } from "../lib/api";
+import { api } from "../lib/api";
 import { shuffled } from "../lib/format";
 import { saysLive } from "../lib/live";
-import { useAccountSettings } from "../lib/accountSettings";
-import { maxAmount, PERIODS, periodName, sinceOf, UNIT_MS, type PeriodId, type Unit } from "../lib/periods";
 import { latestRewind } from "../lib/rewind";
 import { paths } from "../lib/routes";
 import type { AlbumCard, Discover, PlayEntry } from "../lib/types";
-import type { TopRange } from "../lib/apiTypes";
 import { usePlayer } from "../player/player";
 import { useAuth } from "../stores/auth";
 import { useLibrary } from "../stores/library";
@@ -51,28 +48,10 @@ export default function Profile() {
   const playlists = allPlaylists.filter((p) => !p.radio);
   const playList = usePlayer((s) => s.playList);
 
-  // Most played: the period from Settings (1 month unless changed), all time if it has too little, or one you
-  // pick (a custom one never further back than the first play on record).
-  const fallback = useAccountSettings((s) => s.profilePeriod) ?? "1m";
-  const [chosen, setChosen] = useState<PeriodId | null>(null);
-  const [auto, setAuto] = useState<PeriodId | null>(null);
-  const range = chosen ?? auto ?? fallback;
-  const picked = chosen != null;
-  const setRange = (p: PeriodId) => setChosen(p);
-  const [amount, setAmount] = useState(7);
-  const [unit, setUnit] = useState<Unit>("days");
-  const [first, setFirst] = useState<number | null>(null);
-  const most = maxAmount(unit, first);
-  const shownAmount = Math.min(Math.max(1, amount), most);
-  const asked: TopRange = range === "all" ? "all" : { since: sinceOf(range, { amount: shownAmount, unit }, first) };
-  const key = range === "custom" ? `custom:${shownAmount}:${unit}` : range;
-  const top = useRemote<{ plays: PlayEntry[]; first: number | null }>(`profile-top:${key}:${playsVersion}`, (signal) =>
-    api.topPlays(asked, 20, signal),
+  // Most played of all time: periods are Replay's (Stats).
+  const top = useRemote<{ plays: PlayEntry[]; first: number | null }>(`profile-top:all:${playsVersion}`, (signal) =>
+    api.topPlays("all", 20, signal),
   );
-  useEffect(() => {
-    if (top.status === "ok") setFirst(top.data.first);
-    if (!picked && range !== "all" && top.status === "ok" && top.data.plays.length < 5) setAuto("all");
-  }, [top.status, picked, range]);
   const topTracks = top.status === "ok" ? top.data.plays.map((p) => ({ ...p.track, plays: t.artist.yourPlays(p.count) })) : [];
 
   // The picture: yours from the gallery, or a plain one.
@@ -208,61 +187,14 @@ export default function Profile() {
         <CaretRightIcon size={18} className="text-fg-3" />
       </Link>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-6 pb-1 md:px-6">
-        <h2 className="text-xl font-semibold tracking-tight">{t.profile.top}</h2>
-        <select
-          value={range}
-          aria-label={t.profile.period}
-          onChange={(e) => setRange(e.target.value as PeriodId)}
-          className="h-9 rounded-full bg-surface-1 px-3 text-sm font-medium ring-1 ring-line focus:ring-accent focus:outline-none"
-        >
-          {PERIODS.map((p) => (
-            <option key={p} value={p}>
-              {periodName(t, p)}
-            </option>
-          ))}
-        </select>
-      </div>
-      {range === "custom" && (
-        <div className="flex flex-wrap items-center gap-2 px-4 pt-2 md:px-6">
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={most}
-            value={shownAmount}
-            aria-label={t.profile.amount}
-            onChange={(e) => setAmount(Math.trunc(Number(e.target.value)) || 1)}
-            className="h-9 w-20 rounded-full bg-surface-1 px-3 text-sm tabular-nums ring-1 ring-line focus:ring-accent focus:outline-none"
-          />
-          <select
-            value={unit}
-            aria-label={t.profile.unit}
-            onChange={(e) => setUnit(e.target.value as Unit)}
-            className="h-9 rounded-full bg-surface-1 px-3 text-sm ring-1 ring-line focus:ring-accent focus:outline-none"
-          >
-            {(Object.keys(UNIT_MS) as Unit[]).map((u) => (
-              <option key={u} value={u}>
-                {t.profile.units[u]}
-              </option>
-            ))}
-          </select>
-          {first && (
-            <span className="text-xs text-fg-3">{t.profile.since(new Date(first).toLocaleDateString([], { dateStyle: "medium" }))}</span>
-          )}
-        </div>
-      )}
+      <h2 className="px-4 pt-6 pb-1 text-xl font-semibold tracking-tight md:px-6">{t.profile.top}</h2>
       {top.status === "loading" && <TrackListSkeleton rows={5} />}
       {top.status === "ok" &&
         (topTracks.length ? (
-          <RankedTracks key={`profile-top-${range}`} tracks={topTracks} />
+          <RankedTracks tracks={topTracks} />
         ) : (
           <p className="px-4 pt-2 text-sm text-fg-2 md:px-6">{t.profile.noTop}</p>
         ))}
-      {range !== "all" && !capabilities.playLog && topTracks.length > 0 && (
-        <p className="px-4 pt-1 text-xs text-fg-3 md:px-6">{t.profile.standaloneTop}</p>
-      )}
-
       {longPlays.length > 0 && <AlbumRow title={t.profile.albums} albums={longPlays} />}
       {shortOnes.length > 0 && <AlbumRow title={t.profile.singles} albums={shortOnes} />}
 
