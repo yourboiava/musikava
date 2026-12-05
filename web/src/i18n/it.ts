@@ -1042,6 +1042,11 @@ export const it: Messages = {
     slow: "Piano: al massimo 5 brani al minuto",
     banner: (n) => (n === 1 ? "1 stanza aperta" : `${n} stanze aperte`),
     inRoom: (name) => `Nella stanza ${name}`,
+    noHost: "Nessuno suona per la stanza adesso: il brano non è stato aggiunto",
+    addWhere: (title) => `Dove metto ${title}?`,
+    toMyQueue: "La mia coda",
+    toRoom: "La stanza",
+    screen: "Apri la stanza",
     ended: {
       closed: "La stanza è stata chiusa",
       refused: "Non ti ha fatto entrare",

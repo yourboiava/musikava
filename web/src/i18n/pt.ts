@@ -1050,6 +1050,11 @@ export const pt: Messages = {
     slow: "Calma: no máximo 5 músicas por minuto",
     banner: (n) => (n === 1 ? "1 sala aberta" : `${n} salas abertas`),
     inRoom: (name) => `Na sala ${name}`,
+    noHost: "Ninguém está tocando para a sala agora: a faixa não foi adicionada",
+    addWhere: (title) => `Para onde vai ${title}?`,
+    toMyQueue: "Minha fila",
+    toRoom: "A sala",
+    screen: "Abrir a sala",
     ended: {
       closed: "A sala foi fechada",
       refused: "Não deixaram você entrar",

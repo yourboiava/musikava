@@ -30,6 +30,8 @@ export const paths = {
   rewind: (year: number) => `/profile/rewind/${year}`,
   /** What's downloaded on this device (the Android app), and the audio files of your own next to it. */
   offline: "/offline",
+  /** The room this device is in (hosting or a guest): what plays, what's next, who's there. */
+  room: "/room",
   offlineList: (kind: OfflineKind, key = "") => `/offline/${kind}${key ? `/${encodeURIComponent(key)}` : ""}`,
 };
 

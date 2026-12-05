@@ -36,7 +36,8 @@ export interface RoomView extends Omit<RoomSummary, "guests"> {
   role: "host" | "guest" | "asking";
   /** The host is connected (a room waits a minute for a host that dropped). */
   hostHere: boolean;
-  upcoming: Track[];
+  /** `by`: the guest who added it, when one did. */
+  upcoming: (Track & { by?: string })[];
   votes: number;
   needed: number;
   guests: RoomPerson[];
@@ -70,6 +71,9 @@ interface RoomsState {
   via: Via | null;
   open: boolean;
   setOpen: (open: boolean) => void;
+  /** A guest's track swiped to the queue: asked whether it goes to this device's queue or to the room. */
+  asking: Track | null;
+  setAsking: (track: Track | null) => void;
   create: (name: string) => void;
   close: () => void;
   join: (id: string) => void;
@@ -106,6 +110,8 @@ export const useRooms = create<RoomsState>((set, get) => {
     via: null,
     open: false,
     setOpen: (open) => set({ open }),
+    asking: null,
+    setAsking: (asking) => set({ asking }),
     create: (name) => {
       if (serverOn()) sendSync({ type: "room.open", name });
       if (lan) {
@@ -141,7 +147,8 @@ export const useRooms = create<RoomsState>((set, get) => {
     add: (track) => {
       if (get().room?.role !== "guest") return;
       toHost({ type: "room.add", track });
-      toast(getT().rooms.sent(track.title));
+      // Through the server, the server says whether it got there (room.sent, room.nohost).
+      if (get().via === "lan") toast(getT().rooms.sent(track.title));
     },
     vote: (on) => toHost({ type: "room.vote", on }),
   };
@@ -231,6 +238,12 @@ function handle(m: Message, from: "server" | "lanHost" | "lanGuest") {
     case "room.skip":
       locally(() => usePlayer.getState().next());
       toast(getT().rooms.skipped);
+      break;
+    case "room.sent":
+      toast(getT().rooms.sent(String(m.title ?? "")));
+      break;
+    case "room.nohost":
+      toast(getT().rooms.noHost, "error");
       break;
     case "room.slow":
       toast(getT().rooms.slow);

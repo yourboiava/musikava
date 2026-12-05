@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AutoplayPrompt, DevicesDialog } from "./components/Devices";
-import { RoomsDialog } from "./components/Rooms";
+import { RoomAddDialog, RoomsDialog } from "./components/Rooms";
 import { AddToPlaylistDialog, ForgetDialog, RadioReplaceDialog, ShareDialog, ShortcutsDialog } from "./components/Dialogs";
 import { DownloadDialog } from "./components/Downloads";
 import { GenreRadioDialog } from "./components/GenreRadioDialog";
@@ -49,6 +49,7 @@ import Profile from "./views/Profile";
 import Stats from "./views/Stats";
 import Rewind from "./views/Rewind";
 import Offline from "./views/Offline";
+import Room from "./views/Room";
 import OfflineList from "./views/OfflineList";
 import Search from "./views/Search";
 
@@ -242,6 +243,7 @@ export default function App() {
               <Route path={paths.history} element={<Collection kind="history" />} />
               <Route path="/playlist/:id" element={<Collection kind="playlist" />} />
               <Route path={paths.offline} element={<Offline />} />
+              <Route path={paths.room} element={<Room />} />
               <Route path="/offline/:kind/:key?" element={<OfflineList />} />
               <Route path="*" element={<Home />} />
             </Routes>
@@ -274,6 +276,7 @@ export default function App() {
       <ShortcutsDialog />
       <DevicesDialog />
       <RoomsDialog />
+      <RoomAddDialog />
       <SettingsDialog />
       <Toasts />
     </div>

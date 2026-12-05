@@ -1053,6 +1053,11 @@ export const en = {
     slow: "Slow down: at most 5 songs a minute",
     banner: (n: number) => (n === 1 ? "1 room open" : `${n} rooms open`),
     inRoom: (name: string) => `In the room ${name}`,
+    noHost: "Nobody's playing for the room right now: the track wasn't added",
+    addWhere: (title: string) => `Where should ${title} go?`,
+    toMyQueue: "My queue",
+    toRoom: "The room",
+    screen: "Open the room",
     ended: {
       closed: "The room was closed",
       refused: "The host didn't let you in",

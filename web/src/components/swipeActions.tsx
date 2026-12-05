@@ -3,13 +3,21 @@ import type { Messages } from "../i18n/en";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
 import { useLibrary } from "../stores/library";
+import { useRooms } from "../stores/rooms";
 import { toast } from "../stores/ui";
 import type { SwipeAction } from "./Swipe";
 
-/** A row swiped right: the track goes in the queue, after what you queued before (see the player's `byYou`). */
+/**
+ * A row swiped right: the track goes in the queue, after what you queued before (see the player's `byYou`). A guest
+ * in a room is asked first: this device's queue or the room's (RoomAddDialog).
+ */
 export function swipeToQueue(track: Track, t: Messages): SwipeAction {
   return {
-    run: () => usePlayer.getState().addToQueue(track),
+    run: () => {
+      const rooms = useRooms.getState();
+      if (rooms.room?.role === "guest") rooms.setAsking(track);
+      else usePlayer.getState().addToQueue(track);
+    },
     label: t.trackMenu.addToQueue,
     icon: <QueueIcon size={20} weight="bold" />,
   };
