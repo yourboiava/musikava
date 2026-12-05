@@ -105,8 +105,10 @@ function apply(a: Appearance) {
     style ??= Object.assign(document.createElement("style"), { id: "musike-accent" });
     style.textContent = accentCss(a.accent);
     document.head.appendChild(style);
+    root.dataset.accent = "own";
   } else {
     style?.remove();
+    delete root.dataset.accent;
   }
   if (a.compactSidebar) root.dataset.rail = "compact";
   else delete root.dataset.rail;
