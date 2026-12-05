@@ -544,6 +544,9 @@ export async function findAlbum(a: TagTrack, find: Finder): Promise<AlbumCard | 
   return "none" in found ? null : found;
 }
 
+/** YouTube Music searches at once for a genre's songs (each is cached once found). */
+const SEARCHES_AT_ONCE = 8;
+
 /** Each of `items` through `fn`, a few at a time, in order, without the misses. */
 async function mapFew<A, B>(items: A[], fn: (a: A) => Promise<B | null>, atOnce = 4): Promise<B[]> {
   const out: (B | null)[] = new Array(items.length).fill(null);
@@ -608,7 +611,7 @@ export const genreArtistsOf = (tag: string, find: Finder, n = 36) =>
 
 export async function genreSongsOf(tag: string, find: Finder, n = 30): Promise<Track[]> {
   const { tracks } = await songsAndArtists(tag, find, 60);
-  return byPlays(await mapFew(tracks.slice(0, n + 10), (t) => findSong(t, find))).slice(0, n);
+  return byPlays(await mapFew(tracks.slice(0, n + 10), (t) => findSong(t, find), SEARCHES_AT_ONCE)).slice(0, n);
 }
 
 /** The genre's albums; their list failing or empty, the albums of its first artists on YouTube Music. */
@@ -726,14 +729,15 @@ export async function genreRadio(from: string, to: string | null, find: Finder, 
   const lastArtist = { v: "" };
   // Some songs aren't on YouTube Music: a few more are asked for than kept.
   const extra = (k: number) => Math.ceil(k * 1.4);
-  const gotA = await songsAndArtists(a, find, 150);
+  // Both genres asked at once: each waits on MusicBrainz's queue (one a second).
+  const [gotA, gotB] = await Promise.all([songsAndArtists(a, find, 150), b && b !== a ? songsAndArtists(b, find, 150) : null]);
   known(from, gotA);
   const { tracks: tracksA, artists: artistsA } = gotA;
   if (!b || b === a) {
-    const found = await mapFew(spread(shuffle(tracksA), extra(n), used, lastArtist), (t) => findSong(t, find));
+    const found = await mapFew(spread(shuffle(tracksA), extra(n), used, lastArtist), (t) => findSong(t, find), SEARCHES_AT_ONCE);
     return { from: a, to: null, tracks: found.slice(0, n) };
   }
-  const gotB = await songsAndArtists(b, find, 150);
+  if (!gotB) throw new HttpError(404, msg("unknownGenre", { genre: to!.trim() }));
   known(to!, gotB);
   const { tracks: tracksB, artists: artistsB } = gotB;
   const inA = new Set([...artistsA, ...tracksA.map((t) => t.artist)].map(plain));
@@ -751,17 +755,21 @@ export async function genreRadio(from: string, to: string | null, find: Finder, 
     // Songs that lean towards `to` while still near `from`: the artists of both first, the rest of `to` after.
     const near = spread(shuffle(both), extra(Math.round(n / 2)), used, lastArtist);
     const far = spread(shuffle(onlyB), extra(n), used, lastArtist);
-    const found = await mapFew([...near, ...far], (t) => findSong(t, find));
+    const found = await mapFew([...near, ...far], (t) => findSong(t, find), SEARCHES_AT_ONCE);
     return { from: a, to: b, tracks: found.slice(0, n) };
   }
   // A third each: `from` only, artists of both, `to` only. With few artists in both, the two ends take their place.
   const want = { first: Math.round(n * 0.35), middle: Math.round(n * 0.3) };
-  const first = await mapFew(spread(shuffle(onlyA), extra(want.first), used, lastArtist), (t) => findSong(t, find));
-  const middle = await mapFew(spread(shuffle(both), extra(want.middle), used, lastArtist), (t) => findSong(t, find));
+  // The three parts picked first, then searched on YouTube Music together (one after the other took long).
+  const pickFirst = spread(shuffle(onlyA), extra(want.first), used, lastArtist);
+  const pickMiddle = spread(shuffle(both), extra(want.middle), used, lastArtist);
+  const pickLast = spread(shuffle(onlyB), extra(n - want.first - want.middle) + 4, used, lastArtist);
+  const [first, middle, last] = await Promise.all(
+    [pickFirst, pickMiddle, pickLast].map((list) => mapFew(list, (t) => findSong(t, find), SEARCHES_AT_ONCE)),
+  );
   const head = first.slice(0, want.first);
   const mid = middle.slice(0, want.middle);
   const rest = n - head.length - mid.length;
-  const last = await mapFew(spread(shuffle(onlyB), extra(rest), used, lastArtist), (t) => findSong(t, find));
   return { from: a, to: b, tracks: [...head, ...mid, ...last.slice(0, rest)] };
 }
 
