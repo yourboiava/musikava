@@ -253,7 +253,9 @@ export function registerLan(trusted: (event: Electron.IpcMainInvokeEvent | Elect
       return;
     }
     if (!p.response) {
-      if (canAnswer && hosting && p.questions.some((q) => q.name === SERVICE.toLowerCase() && (q.type === T.PTR || q.type === T.ANY))) advertise();
+      // Asked for the service (a search), or for this room's own records (Android resolves them one by one).
+      const own = [`${ownId}.${SERVICE}`.toLowerCase(), `musikava-${ownId}.local`.toLowerCase()];
+      if (canAnswer && hosting && p.questions.some((q) => (q.name === SERVICE.toLowerCase() && (q.type === T.PTR || q.type === T.ANY)) || own.includes(q.name))) advertise();
       return;
     }
     const byName = new Map<string, Rr[]>();
@@ -319,10 +321,16 @@ export function registerLan(trusted: (event: Electron.IpcMainInvokeEvent | Elect
   let hosting: { name: string; who: string; port: number } | null = null;
   let server: http.Server | null = null;
   let state: HostState = { track: null, playing: false, index: 0, queue: null };
+  /** The room's id in the hub (guests know the room by this computer's id, from mDNS). */
+  let roomId = "";
   const host: Peer = {
     key: "host:this",
     who: "",
-    send: (m) => toPage("musike:lan-host", m),
+    send: (m) => {
+      const msg = m as { type?: string; rooms?: { id: string }[] };
+      if (msg.type === "rooms") roomId = msg.rooms?.[0]?.id ?? "";
+      toPage("musike:lan-host", m);
+    },
     track: () => state,
     queue: () => state.queue,
   };
@@ -408,7 +416,7 @@ export function registerLan(trusted: (event: Electron.IpcMainInvokeEvent | Elect
     if (req.method === "POST" && url.pathname === "/room/send") {
       const m = await body(req);
       if (!GUEST_TYPES.has(String(m.type))) return send(400);
-      hub.message(g.peer, m);
+      hub.message(g.peer, m.type === "room.join" ? { ...m, room: roomId } : m);
       return send(200, {});
     }
     if (req.method === "GET" && url.pathname === "/room/events") {

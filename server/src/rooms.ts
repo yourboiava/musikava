@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { sanitizeTrack } from "./library.js";
 import type { Track } from "./types.js";
 
@@ -69,7 +68,11 @@ interface Room {
 export type RoomEnd = "closed" | "refused" | "removed" | "full";
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const newId = () => randomBytes(9).toString("base64url");
+// Web Crypto, not node:crypto: the same code runs the Android app's rooms on the Wi-Fi (web/src/native/lanRooms.ts).
+const newId = () =>
+  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(9))))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
 /** The account part of a peer's key ("<account>:<device>"). */
 const accountOf = (key: string) => key.slice(0, key.indexOf(":"));
 
@@ -191,7 +194,7 @@ export function roomsHub() {
         // Closed only once none of the account's devices is left.
         if (!own(mine).length && !mine.closing) {
           mine.closing = setTimeout(() => (own(mine).length ? (mine.closing = null) : close(mine)), HOST_GONE_MS);
-          mine.closing.unref?.();
+          (mine.closing as { unref?: () => void }).unref?.();
         }
         update(mine);
         announce();
