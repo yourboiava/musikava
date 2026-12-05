@@ -654,7 +654,24 @@ export const en = {
     depMissingAfter: "and restart Musikava.",
   },
 
+  appUpdate: {
+    title: "Update the app",
+    body: "The latest version this server keeps for this app, from its last release.",
+    download: "Download",
+    none: "The server has no file for this app yet.",
+    ios: "The IPA isn't signed: install it with AltStore or Sideloadly.",
+    others: "Apps for other devices",
+    file: (tag: string, date: string, size: string) => `${tag}, ${date}, ${size}`,
+  },
+
   customize: {
+    pickerTitle: "Pick a colour",
+    hue: "Hue",
+    saturation: "Saturation",
+    brightness: "Brightness",
+    useColor: "Use",
+    saveAndUse: "Save and use",
+    cancelColor: "Cancel",
     accent: "Accent color",
     customColor: "Custom color",
     rgbRed: "Red, 0 to 255",

@@ -372,8 +372,12 @@ export interface MusikeApi {
   /** Your listening between two times (ms), for the statistics. */
   playLog(since: number, until: number, signal?: AbortSignal): Promise<PlayLog>;
   /** Settings that follow the account: the accent colour, the profile's default period. */
-  profileSettings(signal?: AbortSignal): Promise<{ accent: string | null; profilePeriod: string | null; greetName?: string | null; lang?: string | null }>;
-  setProfileSettings(patch: { accent?: string | null; profilePeriod?: string | null; greetName?: string | null; lang?: string | null }): Promise<{ accent: string | null; profilePeriod: string | null; greetName?: string | null; lang?: string | null }>;
+  /** The apps' latest builds the server keeps (Settings > Update the app); null where there's no server. */
+  appUpdates(signal?: AbortSignal): Promise<AppFiles | null>;
+  /** A link to that file the system's browser can open (signed: it has no session). */
+  appUpdateUrl(platform: AppPlatform): Promise<string>;
+  profileSettings(signal?: AbortSignal): Promise<ProfileSettings>;
+  setProfileSettings(patch: Partial<ProfileSettings>): Promise<ProfileSettings>;
   /** The profile picture (a data: URL), or null for the default. */
   profileImage(signal?: AbortSignal): Promise<string | null>;
   setProfileImage(image: string | null): Promise<string | null>;
@@ -426,3 +430,22 @@ export interface MusikeApi {
   resetUserPassword(id: number): Promise<{ password: string }>;
   deleteUser(id: number): Promise<void>;
 }
+
+/** Settings that follow the account (lib/accountSettings.ts). */
+export interface ProfileSettings {
+  accent: string | null;
+  profilePeriod: string | null;
+  greetName?: string | null;
+  lang?: string | null;
+  /** Colours of one's own; null: never saved on any device. */
+  savedColors?: string[] | null;
+}
+
+export type AppPlatform = "android" | "windows" | "ios";
+export interface AppFile {
+  name: string;
+  size: number;
+  date: number;
+  tag: string;
+}
+export type AppFiles = Record<AppPlatform, AppFile | null>;

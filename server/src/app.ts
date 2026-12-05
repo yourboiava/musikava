@@ -1,5 +1,6 @@
 import fs, { existsSync } from "node:fs";
 import path from "node:path";
+import { createHmac } from "node:crypto";
 import { createServer } from "node:net";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
@@ -59,6 +60,7 @@ import { discover, type Discover } from "./profile.js";
 import { findVideoFor, radio, search, suggestions } from "./search.js";
 import { passwordGate, sameOriginWrites, securityHeaders } from "./security.js";
 import { keepBackups } from "./backups.js";
+import { appUpdates, isPlatform } from "./appUpdates.js";
 import { openServerLibrary } from "./storage.js";
 import { proxyStream, serveFile, serveHead } from "./stream.js";
 import { syncHub, type LibraryPart } from "./sync.js";
@@ -166,8 +168,11 @@ interface AccountSettings {
   greetName: string | null;
   /** The app's language, picked on any device; null: never picked (MUSIKE_LANG until then). */
   lang: string | null;
+  /** Colours of one's own (Settings > Appearance), #rrggbb; null: never saved on any device. */
+  savedColors: string[] | null;
 }
 
+const SAVED_COLORS_MAX = 12;
 const PROFILE_PERIODS = new Set(["7d", "1m", "3m", "12m", "all"]);
 
 /** Only what's known, well formed: a #rrggbb colour, one of the profile's periods. */
@@ -178,6 +183,9 @@ function cleanSettings(v: Record<string, unknown>): AccountSettings {
     profilePeriod: typeof v.profilePeriod === "string" && PROFILE_PERIODS.has(v.profilePeriod) ? v.profilePeriod : null,
     greetName: typeof v.greetName === "string" ? v.greetName.replace(/\s+/g, " ").trim().slice(0, GREET_NAME_MAX) : null,
     lang: typeof v.lang === "string" && APP_LANGS.has(v.lang) ? v.lang : null,
+    savedColors: Array.isArray(v.savedColors)
+      ? [...new Set(v.savedColors.filter((c): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)).map((c) => c.toLowerCase()))].slice(0, SAVED_COLORS_MAX)
+      : null,
   };
 }
 
@@ -248,8 +256,11 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       const path = req.routeOptions.url;
       if (!path?.startsWith("/api/")) return;
       // Stream URLs carry their own token, signed for that track ("id/kind": apps' media elements can't send a header).
-      const link = path.startsWith("/api/stream/") ? (req.query as { st?: unknown }).st : undefined;
-      const track = `${(req.params as { id?: string }).id}/${path.slice(path.lastIndexOf("/") + 1)}`;
+      // So do the apps' update files ("app/<platform>"), opened in the system's browser, which has no session.
+      const appFile = path.startsWith("/api/app/file/");
+      const link = path.startsWith("/api/stream/") || appFile ? (req.query as { st?: unknown }).st : undefined;
+      const params = req.params as { id?: string; platform?: string };
+      const track = appFile ? `app/${params.platform}` : `${params.id}/${path.slice(path.lastIndexOf("/") + 1)}`;
       const s = typeof link === "string" ? users.streamSession(link, track) : users.session(tokenOf(req));
       if (s) {
         req.user = s.user;
@@ -620,7 +631,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     try {
       return cleanSettings(JSON.parse(await fs.promises.readFile(settingsOf(req), "utf8")));
     } catch {
-      return { accent: null, profilePeriod: null, greetName: null, lang: null };
+      return { accent: null, profilePeriod: null, greetName: null, lang: null, savedColors: null };
     }
   };
   app.get("/api/profile/settings", async (req) => readSettings(req));
@@ -633,6 +644,26 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     await fs.promises.writeFile(`${file}.tmp`, JSON.stringify(next));
     await fs.promises.rename(`${file}.tmp`, file);
     return next;
+  });
+
+  // The apps' latest builds (appUpdates.ts): what there is, a link the system's browser can open, and the file.
+  const updates = appUpdates(config.dataDir, config.updateRepo ?? "", app.log);
+  app.get("/api/app/updates", async () => updates.files());
+  app.post("/api/app/updates/:platform/link", async (req) => {
+    const { platform } = req.params as { platform: string };
+    if (!isPlatform(platform) || !updates.pathOf(platform)) throw new HttpError(404, msg("noAppUpdate"));
+    if (!users) return { path: `/api/app/file/${platform}` };
+    const l = users.streamLink(req.sessionId!);
+    const sig = createHmac("sha256", l.key).update(`app/${platform}`).digest("base64url");
+    return { path: `/api/app/file/${platform}?st=${encodeURIComponent(`${l.session}.${l.expiresAt}.${sig}`)}` };
+  });
+  app.get("/api/app/file/:platform", async (req, reply) => {
+    const { platform } = req.params as { platform: string };
+    const f = isPlatform(platform) ? updates.pathOf(platform) : null;
+    if (!f) throw new HttpError(404, msg("noAppUpdate"));
+    reply.header("content-disposition", `attachment; filename="${f.name}"`);
+    const mime = platform === "android" ? "application/vnd.android.package-archive" : "application/octet-stream";
+    return serveFile(req, reply, f.file, mime);
   });
 
   // The profile picture: one per account, kept as a small image (data: URL) in the data folder.
@@ -1008,6 +1039,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   keepWarm.unref();
   const stopChannel = config.ytdlpChannel ? keepChannel(config.ytdlpChannel) : () => {};
   const stopBackups = keepBackups(store);
+  // Not in the Windows app's own server (it picks a free port): it has no devices to update.
+  const stopUpdates = config.updateRepo && !opts.portFallback ? updates.keep() : () => {};
   return {
     port,
     tools: found,
@@ -1019,6 +1052,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       clearInterval(keepWarm);
       stopChannel();
       stopBackups();
+      stopUpdates();
       sync.close();
       await app.close();
       store.close();

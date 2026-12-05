@@ -25,6 +25,13 @@ export const config = {
    */
   directAudioFirst: process.env.MUSIKE_DIRECT_AUDIO !== "off",
   dataDir: process.env.MUSIKE_DATA_DIR ?? path.join(root, "data"),
+  /**
+   * The GitHub repository whose latest release the server keeps for its apps to update from (Settings > Update the
+   * app): its APK, Windows installer and IPA, in data/updates. MUSIKE_UPDATE_REPO="" turns it off.
+   */
+  updateRepo: /^[\w.-]+\/[\w.-]+$/.test(process.env.MUSIKE_UPDATE_REPO ?? "yourboiava/musike")
+    ? (process.env.MUSIKE_UPDATE_REPO ?? "yourboiava/musike")
+    : null,
   /** MUSIKE_AUTH=on: accounts. Everyone signs in and has their own library; an admin manages the accounts. */
   auth: ["on", "true", "1"].includes((process.env.MUSIKE_AUTH ?? "").toLowerCase()),
   /**

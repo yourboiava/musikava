@@ -352,7 +352,24 @@ export const vi: Translation = {
     depMissingAfter: "rồi khởi động lại Musikava.",
   },
 
+  appUpdate: {
+    title: "Cập nhật ứng dụng",
+    body: "Phiên bản mới nhất của ứng dụng này mà máy chủ lưu, từ bản phát hành cuối.",
+    download: "Tải xuống",
+    none: "Máy chủ chưa có tệp cho ứng dụng này.",
+    ios: "IPA chưa được ký: cài bằng AltStore hoặc Sideloadly.",
+    others: "Ứng dụng cho thiết bị khác",
+    file: (tag, date, size) => `${tag}, ${date}, ${size}`,
+  },
+
   customize: {
+    pickerTitle: "Chọn màu",
+    hue: "Sắc độ",
+    saturation: "Độ bão hòa",
+    brightness: "Độ sáng",
+    useColor: "Dùng",
+    saveAndUse: "Lưu và dùng",
+    cancelColor: "Hủy",
     accent: "Màu nhấn",
     customColor: "Màu tùy chọn",
     colors: {

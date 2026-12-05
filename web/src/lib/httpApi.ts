@@ -3,6 +3,8 @@ import { deviceId } from "./device";
 import {
   ApiError,
   authEvents,
+  type AppFiles,
+  type AppPlatform,
   type AuthStatus,
   type AuthUser,
   type Channel,
@@ -12,6 +14,7 @@ import {
   type MusikeApi,
   type PlayLog,
   type Prepared,
+  type ProfileSettings,
   type SystemInfo,
   type SystemJob,
   type TopRange,
@@ -174,8 +177,11 @@ export function httpBackend(opts: HttpBackendOptions) {
       ),
     playLog: (since: number, until: number, signal?: AbortSignal) =>
       request<PlayLog>(`/api/profile/log?since=${Math.round(since)}&until=${Math.round(until)}`, { signal }),
-    profileSettings: (signal?: AbortSignal) => request<{ accent: string | null; profilePeriod: string | null; greetName?: string | null; lang?: string | null }>("/api/profile/settings", { signal }),
-    setProfileSettings: (patch: { accent?: string | null; profilePeriod?: string | null; greetName?: string | null; lang?: string | null }) => request<{ accent: string | null; profilePeriod: string | null; greetName?: string | null; lang?: string | null }>("/api/profile/settings", { method: "PUT", json: patch }),
+    profileSettings: (signal?: AbortSignal) => request<ProfileSettings>("/api/profile/settings", { signal }),
+    setProfileSettings: (patch: Partial<ProfileSettings>) => request<ProfileSettings>("/api/profile/settings", { method: "PUT", json: patch }),
+    appUpdates: (signal?: AbortSignal) => request<AppFiles>("/api/app/updates", { signal }),
+    appUpdateUrl: (platform: AppPlatform) =>
+      request<{ path: string }>(`/api/app/updates/${platform}/link`, { method: "POST" }).then((r) => `${opts.base}${r.path}`),
     profileImage: (signal?: AbortSignal) => request<{ image: string | null }>("/api/profile/image", { signal }).then((r) => r.image),
     setProfileImage: (image: string | null) =>
       request<{ image: string | null }>("/api/profile/image", { method: "PUT", json: { image } }).then((r) => r.image),

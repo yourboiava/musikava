@@ -49,7 +49,7 @@ import { discover } from "../../../server/src/profile";
 import { findVideoFor, radio, search, suggestions } from "../../../server/src/search";
 import { HttpError, VIDEO_ID } from "../../../server/src/types";
 import { getLang, getT } from "../i18n";
-import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikeApi, type ServerLink, type SystemInfo } from "../lib/apiTypes";
+import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikeApi, type ProfileSettings, type ServerLink, type SystemInfo } from "../lib/apiTypes";
 import type { Track } from "../lib/types";
 import { desktop } from "../lib/desktop";
 import { desktopConnection } from "../lib/desktopConnection";
@@ -307,16 +307,22 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
       };
     }, signal),
   // On the phone on its own: kept in the app's storage, like the rest of its settings.
-  profileSettings: async () => {
+  profileSettings: async (): Promise<ProfileSettings> => {
     try {
-      const v = JSON.parse(localStorage.getItem(ACCOUNT_SETTINGS) ?? "{}") as { accent?: string; profilePeriod?: string; greetName?: string; lang?: string };
-      return { accent: v.accent ?? null, profilePeriod: v.profilePeriod ?? null, greetName: v.greetName ?? null, lang: v.lang ?? null };
+      const v = JSON.parse(localStorage.getItem(ACCOUNT_SETTINGS) ?? "{}") as Partial<ProfileSettings>;
+      return {
+        accent: v.accent ?? null,
+        profilePeriod: v.profilePeriod ?? null,
+        greetName: v.greetName ?? null,
+        lang: v.lang ?? null,
+        savedColors: v.savedColors ?? null,
+      };
     } catch {
       return { accent: null, profilePeriod: null, greetName: null };
     }
   },
   setProfileSettings: async (patch) => {
-    let v: { accent: string | null; profilePeriod: string | null; greetName?: string | null; lang?: string | null } = { accent: null, profilePeriod: null };
+    let v: ProfileSettings = { accent: null, profilePeriod: null };
     try {
       v = { ...v, ...(JSON.parse(localStorage.getItem(ACCOUNT_SETTINGS) ?? "{}") as object), ...patch };
       localStorage.setItem(ACCOUNT_SETTINGS, JSON.stringify(v));
@@ -324,6 +330,11 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
       /* this session only */
     }
     return v;
+  },
+  // The phone on its own has no server to update from.
+  appUpdates: async () => null,
+  appUpdateUrl: async () => {
+    throw fail(404, "noAppUpdate");
   },
   // On the phone: kept in the app's storage.
   profileImage: async () => {

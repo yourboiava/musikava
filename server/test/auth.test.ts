@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
@@ -11,6 +11,14 @@ process.env.MUSIKE_DATA_DIR = dataDir;
 process.env.MUSIKE_CACHE_DIR = path.join(dataDir, "cache");
 process.env.MUSIKE_AUTH = "on";
 process.env.MUSIKE_BACKUPS = "0";
+process.env.MUSIKE_UPDATE_REPO = "";
+// An app update the server keeps (appUpdates.ts), as if fetched from the latest release.
+mkdirSync(path.join(dataDir, "updates"));
+writeFileSync(path.join(dataDir, "updates", "android-app.apk"), "APK");
+writeFileSync(
+  path.join(dataDir, "updates", "manifest.json"),
+  JSON.stringify({ android: { name: "android-app.apk", size: 3, date: 0, tag: "t" }, windows: null, ios: null }),
+);
 const { startServer } = await import("../src/app.js");
 
 let server: Awaited<ReturnType<typeof startServer>>;
@@ -70,4 +78,15 @@ test("a stream link signed for one track doesn't open another", async () => {
   const st = `${link.session}.${link.expiresAt}.${sig}`;
   assert.equal((await fetch(`${base}/api/stream/BBBBBBBBBBB/audio?st=${st}`)).status, 401);
   assert.equal((await fetch(`${base}/%61pi/stream/BBBBBBBBBBB/audio?st=${st}`)).status, 401);
+});
+
+test("an app update opens with its signed link only, and only for that app", async () => {
+  assert.equal((await fetch(`${base}/api/app/file/android`)).status, 401);
+  const { path: link } = (await (
+    await fetch(`${base}/api/app/updates/android/link`, { method: "POST", headers: { cookie } })
+  ).json()) as { path: string };
+  const res = await fetch(`${base}${link}`);
+  assert.equal(res.status, 200);
+  assert.equal(await res.text(), "APK");
+  assert.equal((await fetch(`${base}${link.replace("/android?", "/windows?")}`)).status, 401);
 });

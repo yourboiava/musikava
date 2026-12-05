@@ -4,8 +4,8 @@ import { isPeriod, type PeriodId } from "./periods";
 import { useAppearance } from "../stores/appearance";
 import { chosen, isLang, useI18n, type Lang } from "../i18n";
 
-// Settings that follow the account to every device, with a server: the accent colour, the period the profile opens
-// on, the name Home greets you with and the language. Without one (the phone on its own), they stay on the device like the others.
+// Settings that follow the account to every device, with a server: the accent colour, the colours one saved, the period
+// the profile opens on, the name Home greets you with and the language. Without one (the phone on its own), they stay on the device like the others.
 
 export interface AccountSettings {
   accent: string | null;
@@ -14,6 +14,8 @@ export interface AccountSettings {
   greetName: string | null;
   /** Picked on any device; null: never picked (the server's MUSIKE_LANG until then). */
   lang: Lang | null;
+  /** Colours of one's own; null: never saved on any device. */
+  savedColors: string[] | null;
 }
 
 export const useAccountSettings = create<AccountSettings & { loaded: boolean }>(() => ({
@@ -21,6 +23,7 @@ export const useAccountSettings = create<AccountSettings & { loaded: boolean }>(
   profilePeriod: null,
   greetName: null,
   lang: null,
+  savedColors: null,
   loaded: false,
 }));
 
@@ -31,7 +34,8 @@ export async function loadAccountSettings() {
     const profilePeriod = isPeriod(s.profilePeriod) ? s.profilePeriod : null;
     const greetName = typeof s.greetName === "string" ? s.greetName : null;
     const lang = isLang(s.lang) ? s.lang : null;
-    useAccountSettings.setState({ accent: s.accent, profilePeriod, greetName, lang, loaded: true });
+    const savedColors = Array.isArray(s.savedColors) ? s.savedColors : null;
+    useAccountSettings.setState({ accent: s.accent, profilePeriod, greetName, lang, savedColors, loaded: true });
     // The account's language here too, kept as this device's choice: the next start opens in it from the first frame.
     if (lang && (lang !== useI18n.getState().lang || chosen() !== lang)) useI18n.getState().setLang(lang);
     // A language picked on this device before it followed the account: it goes to the account, for the others.
@@ -43,6 +47,9 @@ export async function loadAccountSettings() {
     if (greetName !== null && greetName !== here.greetName) here.set({ greetName });
     // A name set on this device before it followed the account: it goes to the account, for the others.
     if (greetName === null && here.greetName) saveAccountSettings({ greetName: here.greetName });
+    // The colours saved on the account here too; saved here before they followed it: they go to the account.
+    if (savedColors && savedColors.join() !== here.savedColors.join()) here.set({ savedColors });
+    if (!savedColors && here.savedColors.length) saveAccountSettings({ savedColors: here.savedColors });
   } catch {
     useAccountSettings.setState({ loaded: true });
   }
@@ -64,7 +71,11 @@ let typing: ReturnType<typeof setTimeout> | undefined;
 useAppearance.subscribe((a, before) => {
   const s = useAccountSettings.getState();
   if (!s.loaded) return;
-  if (a.accent !== before.accent && a.accent !== s.accent) saveAccountSettings({ accent: a.accent });
+  // One request for both: two at once would each write the file over the other's change.
+  const patch: Partial<AccountSettings> = {};
+  if (a.accent !== before.accent && a.accent !== s.accent) patch.accent = a.accent;
+  if (a.savedColors !== before.savedColors && a.savedColors.join() !== (s.savedColors ?? []).join()) patch.savedColors = a.savedColors;
+  if (Object.keys(patch).length) saveAccountSettings(patch);
   if (a.greetName !== before.greetName) {
     clearTimeout(typing);
     typing = setTimeout(() => {

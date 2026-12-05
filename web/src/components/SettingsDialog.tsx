@@ -24,6 +24,7 @@ import { useSystem } from "../stores/system";
 import { useUi, type SettingsTab } from "../stores/ui";
 import { AccountSection } from "./AccountSection";
 import { ServerSection } from "./ServerSection";
+import { AppUpdateSection } from "./AppUpdateSection";
 import { BackupSection } from "./BackupSection";
 import { SpotifyImport } from "./SpotifyImport";
 import { DownloadsSection } from "./DownloadsSection";
@@ -199,6 +200,7 @@ export function SettingsDialog() {
               />
             </section>
             <ShareSection />
+            <AppUpdateSection />
           </>
         )}
 

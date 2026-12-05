@@ -646,7 +646,24 @@ export const it: Messages = {
     depMissingAfter: "e riavvia Musikava.",
   },
 
+  appUpdate: {
+    title: "Aggiorna app",
+    body: "L'ultima versione di questa app tenuta dal server, dalla sua ultima release.",
+    download: "Scarica",
+    none: "Il server non ha ancora un file per questa app.",
+    ios: "L'IPA non è firmata: si installa con AltStore o Sideloadly.",
+    others: "App per gli altri dispositivi",
+    file: (tag, date, size) => `${tag}, ${date}, ${size}`,
+  },
+
   customize: {
+    pickerTitle: "Scegli un colore",
+    hue: "Tonalità",
+    saturation: "Saturazione",
+    brightness: "Luminosità",
+    useColor: "Usa",
+    saveAndUse: "Salva e usa",
+    cancelColor: "Annulla",
     accent: "Colore principale",
     customColor: "Colore personalizzato",
     rgbRed: "Rosso, da 0 a 255",

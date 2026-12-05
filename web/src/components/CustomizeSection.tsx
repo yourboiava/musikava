@@ -5,25 +5,22 @@ import { DEFAULT_ACCENT, inkFor, isHex, RAINBOW, RED } from "../lib/accent";
 import { cn } from "../lib/format";
 import { ACCENTS, GREET_NAME_MAX, SAVED_COLORS_MAX, useAppearance } from "../stores/appearance";
 import { useAuth } from "../stores/auth";
+import { ColorPicker } from "./ColorPicker";
 import { useUi } from "../stores/ui";
 
-const hexOf = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 /** The default accent's swatch. */
 const RAINBOW_SWATCH = `linear-gradient(135deg, ${RAINBOW.join(", ")})`;
-const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-/** The fields' values: empty for the rainbow, which has no one value. */
-const fieldsOf = (accent: string) => (isHex(accent) ? rgbOf(accent).map(String) : ["", "", ""]);
-const hexField = (accent: string) => (isHex(accent) ? accent : "");
 
 /**
- * Ready-made accent swatches, the colours one saved, any colour from the system picker, and the colour as its RGB
- * values (or hex) to type in and save.
+ * Ready-made accent swatches, the colours one saved (with the account, on every device), and a colour of one's own
+ * picked in a window (ColorPicker: a board, sliders, RGB or hex), used or saved.
  */
 export function AccentPicker() {
   const t = useT();
   const accent = useAppearance((s) => s.accent);
   const saved = useAppearance((s) => s.savedColors);
   const set = useAppearance((s) => s.set);
+  const [picking, setPicking] = useState(false);
   const ready = ACCENTS.some((a) => a.color === accent);
   const custom = !ready && !saved.includes(accent);
   const swatch = "grid size-8 shrink-0 place-items-center rounded-full ring-offset-2 ring-offset-surface-2 transition-transform active:scale-90";
@@ -45,32 +42,7 @@ export function AccentPicker() {
       </button>
     );
   };
-
-  // What's typed: kept as typed while it isn't a colour yet (an empty field, "2" on the way to "255").
-  const [rgb, setRgb] = useState(() => fieldsOf(accent));
-  const [hex, setHex] = useState(() => hexField(accent));
-  useEffect(() => {
-    setRgb(fieldsOf(accent));
-    setHex(hexField(accent));
-  }, [accent]);
-  const typeChannel = (i: number, value: string) => {
-    const digits = value.replace(/\D/g, "").slice(0, 3);
-    const next = rgb.map((v, n) => (n === i ? digits : v));
-    setRgb(next);
-    const nums = next.map(Number);
-    if (next.every((v) => v !== "") && nums.every((v) => v >= 0 && v <= 255)) set({ accent: hexOf(nums) });
-  };
-  const typeHex = (value: string) => {
-    const v = value.trim().toLowerCase();
-    setHex(v);
-    const full = v.startsWith("#") ? v : `#${v}`;
-    if (/^#[0-9a-f]{6}$/.test(full)) set({ accent: full });
-  };
   const isSaved = saved.includes(accent);
-  const save = () =>
-    set({ savedColors: isSaved ? saved.filter((c) => c !== accent) : [...saved, accent].slice(-SAVED_COLORS_MAX) });
-  const field = "h-9 rounded-[10px] bg-surface-3 px-2 text-center text-sm tabular-nums ring-1 ring-line outline-none focus:ring-2 focus:ring-accent";
-  const channels = [t.customize.rgbRed, t.customize.rgbGreen, t.customize.rgbBlue];
 
   return (
     <div className="flex flex-col gap-2 pt-1">
@@ -78,58 +50,40 @@ export function AccentPicker() {
       <div role="radiogroup" aria-label={t.customize.accent} className="flex flex-wrap items-center gap-2.5">
         {ACCENTS.map(({ id, color }) => pick(color, t.customize.colors[id]))}
         {saved.map((color) => pick(color, t.customize.savedColor(color)))}
-        <label
+        <button
+          type="button"
+          onClick={() => setPicking(true)}
+          aria-label={t.customize.customColor}
           title={t.customize.customColor}
-          className={cn(swatch, "relative cursor-pointer", custom && "ring-2 ring-fg")}
+          className={cn(swatch, custom && "ring-2 ring-fg")}
           style={{ background: custom ? accent : "conic-gradient(#f43f5e, #fbbf24, #a3e635, #22d3ee, #6366f1, #d946ef, #f43f5e)" }}
         >
-          <input
-            type="color"
-            value={isHex(accent) ? accent : RED}
-            onChange={(e) => set({ accent: e.target.value })}
-            aria-label={t.customize.customColor}
-            className="absolute inset-0 size-full cursor-pointer rounded-full opacity-0"
-          />
           {custom ? (
             <CheckIcon size={15} weight="bold" style={{ color: inkFor(accent) }} />
           ) : (
             <PaletteIcon size={15} weight="bold" className="text-white drop-shadow" />
           )}
-        </label>
-      </div>
-
-      {/* The colour by its values: R, G and B from 0 to 255, or its hex code. */}
-      <div className="flex flex-wrap items-center gap-2 pt-1">
-        {(["R", "G", "B"] as const).map((letter, i) => (
-          <label key={letter} className="flex items-center gap-1.5 text-xs font-semibold text-fg-2">
-            {letter}
-            <input
-              inputMode="numeric"
-              value={rgb[i]}
-              onChange={(e) => typeChannel(i, e.target.value)}
-              onBlur={() => setRgb(fieldsOf(accent))}
-              aria-label={channels[i]}
-              className={cn(field, "w-14")}
-            />
-          </label>
-        ))}
-        <input
-          value={hex}
-          onChange={(e) => typeHex(e.target.value)}
-          onBlur={() => setHex(hexField(accent))}
-          aria-label={t.customize.hex}
-          spellCheck={false}
-          className={cn(field, "w-[5.5rem] font-mono")}
-        />
-        <button
-          type="button"
-          onClick={save}
-          disabled={ready || (!isSaved && saved.length >= SAVED_COLORS_MAX)}
-          className="h-9 rounded-full bg-surface-3 px-3 text-sm font-medium ring-1 ring-line hover:bg-surface-4 disabled:opacity-40"
-        >
-          {isSaved ? t.customize.unsaveColor : t.customize.saveColor}
         </button>
       </div>
+      {isSaved && (
+        <button
+          type="button"
+          onClick={() => set({ savedColors: saved.filter((c) => c !== accent) })}
+          className="self-start text-[13px] font-medium text-fg-2 underline-offset-2 hover:text-fg hover:underline"
+        >
+          {t.customize.unsaveColor}
+        </button>
+      )}
+      <ColorPicker
+        open={picking}
+        start={isHex(accent) ? accent : RED}
+        canSave={isSaved || saved.length < SAVED_COLORS_MAX}
+        onClose={() => setPicking(false)}
+        onPick={(hex, keep) => {
+          setPicking(false);
+          set({ accent: hex, ...(keep && !saved.includes(hex) ? { savedColors: [...saved, hex].slice(-SAVED_COLORS_MAX) } : {}) });
+        }}
+      />
     </div>
   );
 }
