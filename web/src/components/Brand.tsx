@@ -8,7 +8,7 @@ export function LogoMark({ className }: { className?: string }) {
       <g fill="currentColor">
         <rect x="10" y="10" width="8" height="28" rx="4" />
         <circle cx="24" cy="14" r="4" />
-        <circle cx="24" cy="22" r="4" />
+        <circle cx="24" cy="24" r="4" />
         <rect x="30" y="10" width="8" height="28" rx="4" />
       </g>
     </svg>

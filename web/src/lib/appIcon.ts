@@ -18,7 +18,7 @@ const RAINBOW =
 const iconSvg = (hex: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#121318"/>` +
   (hex === DEFAULT_ACCENT ? `${RAINBOW}<g fill="url(#r)">` : `<g fill="${hex}">`) +
-  `<rect x="10" y="10" width="8" height="28" rx="4"/><circle cx="24" cy="14" r="4"/><circle cx="24" cy="22" r="4"/>` +
+  `<rect x="10" y="10" width="8" height="28" rx="4"/><circle cx="24" cy="14" r="4"/><circle cx="24" cy="24" r="4"/>` +
   `<rect x="30" y="10" width="8" height="28" rx="4"/></g></svg>`;
 
 const SETTLE_MS = 1500;
