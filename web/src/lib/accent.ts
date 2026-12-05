@@ -13,8 +13,8 @@ const BLACK: Rgb = [0, 0, 0];
 
 /** The default accent: the rainbow, not one colour (styles.css draws it in the page, rainbowGradient on canvases). */
 export const DEFAULT_ACCENT = "rainbow";
-/** The rainbow's colours, left to right: the icon's. */
-export const RAINBOW = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#007aff", "#af52de"] as const;
+/** The rainbow's seven colours, left to right (styles.css's --rb1...--rb7, dark theme). */
+export const RAINBOW = ["#ff2a2a", "#ff8c00", "#ffe600", "#1ee04a", "#1f7bff", "#5c4dff", "#c23bff"] as const;
 /** Musikava's red, the default before the rainbow: still one of the colours to pick. */
 export const RED = "#e11d2a";
 /** Musike's lime, the default before: still one of the colours to pick. */
@@ -79,42 +79,14 @@ export function accentOnDark(hex: string): string {
   return toHex(readable(toRgb(hex), WHITE, DARK_SURFACE));
 }
 
-/** An OKLCH colour (lightness 0-1, chroma, hue in degrees) as hex, clipped to what sRGB can show. */
-export function oklchHex(l: number, c: number, h: number): string {
-  const a = c * Math.cos((h * Math.PI) / 180);
-  const b = c * Math.sin((h * Math.PI) / 180);
-  const L = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const M = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const S = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const lin = [
-    4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S,
-    -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S,
-    -0.0041960863 * L - 0.7034186147 * M + 1.707614701 * S,
-  ];
-  const gamma = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
-  return toHex(lin.map((v) => Math.min(1, Math.max(0, gamma(v))) * 255) as Rgb);
-}
-
-/** The page's rainbow hue right now (styles.css: drawn at random at each start, drifting). */
-function rainbowHue(): number {
-  const css = getComputedStyle(document.documentElement);
-  const n = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0;
-  return n("--seed") + n("--spin");
-}
-
-/**
- * A canvas gradient along a line through the rainbow in the page's colours of the moment, each colour passed through
- * `tint` (lightened, mixed, faded).
- */
+/** A canvas gradient along a line through the rainbow's seven colours, each passed through `tint` (lightened, mixed, faded). */
 export function rainbowGradient(
   c: CanvasRenderingContext2D,
   [x0, y0, x1, y1]: [number, number, number, number],
   tint: (hex: string) => string = (h) => h,
 ): CanvasGradient {
   const g = c.createLinearGradient(x0, y0, x1, y1);
-  const hue = rainbowHue();
-  const STOPS = 6;
-  for (let i = 0; i <= STOPS; i++) g.addColorStop(i / STOPS, tint(oklchHex(0.74, 0.17, hue + (i * 360) / STOPS)));
+  RAINBOW.forEach((hex, i) => g.addColorStop(i / (RAINBOW.length - 1), tint(hex)));
   return g;
 }
 

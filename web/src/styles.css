@@ -81,74 +81,56 @@
 }
 
 /*
- * The default accent, the rainbow: one field of colour under the whole screen, each fill showing its own part of it
- * (background-attachment: fixed; where that's ignored, as on the iPhone, each fill holds the whole field). Where the
- * field's colours sit is drawn at random at each start (--seed, --tilt, --x1...: index.html), and its hues drift
- * slowly round the wheel. Text, rings and outlines take the field's hue of the moment. A colour of one's own comes
- * with the #musike-accent style and data-accent="own" on the page (stores/appearance.ts, index.html), and all of this
- * stops. (An attribute, not :has(#musike-accent): that was checked again at every change to the page.)
+ * The default accent, the rainbow: its seven colours, bright, in every fill, accent text and accent icon, each element
+ * holding the whole band (so every one shows several colours, and the screen all seven). The band's slant is drawn at
+ * random at each start (--tilt: index.html). Rings and outlines, one colour by nature, take its violet. A colour of
+ * one's own comes with the #musike-accent style and data-accent="own" on the page (stores/appearance.ts, index.html),
+ * and all of this stops. (An attribute, not :has(#musike-accent): that was checked again at every change to the page.)
+ * The colours are lib/accent.ts's RAINBOW (canvases); the light theme's are darker, to read on white.
  */
-@property --spin {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-@keyframes rainbow-drift {
-  to {
-    --spin: 360;
-  }
-}
-html:not([data-accent="own"]) {
-  --hue: calc(var(--seed, 0) + var(--spin));
-  --rainbow: radial-gradient(70vmax 70vmax at var(--x1, 15%) var(--y1, 20%), oklch(74% 0.17 calc(var(--hue) + 0)), transparent), radial-gradient(70vmax 70vmax at var(--x2, 85%) var(--y2, 45%), oklch(74% 0.17 calc(var(--hue) + 120)), transparent), radial-gradient(70vmax 70vmax at var(--x3, 35%) var(--y3, 90%), oklch(74% 0.17 calc(var(--hue) + 240)), transparent), linear-gradient(in oklch var(--tilt, 120deg), oklch(74% 0.17 calc(var(--hue) + 60)), oklch(74% 0.17 calc(var(--hue) + 180)), oklch(74% 0.17 calc(var(--hue) + 300)));
-  /* A step a second: the whole page restyles at each, so not at every frame. */
-  animation: rainbow-drift 360s steps(360) infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-accent="own"]) {
-    animation: none;
-  }
-}
-/*
- * Phones, tablets and TVs: no drift and no fixed field. On Android's WebView a fixed background repaints at every
- * scroll and a page-wide restyle every second stalls the phone; each fill holds the whole field instead.
- */
-@media (pointer: coarse), (pointer: none) {
-  html:not([data-accent="own"]) {
-    animation: none;
-  }
-  html:not([data-accent="own"]) * {
-    background-attachment: scroll !important;
-  }
-}
 html:not([data-accent="own"]),
 html:not([data-accent="own"]) [data-theme="dark"] {
-  --accent: oklch(74% 0.17 calc(var(--hue) + 0));
+  --rb1: #ff2a2a;
+  --rb2: #ff8c00;
+  --rb3: #ffe600;
+  --rb4: #1ee04a;
+  --rb5: #1f7bff;
+  --rb6: #5c4dff;
+  --rb7: #c23bff;
+  --accent: var(--rb7);
   --accent-ink: #0b0c0f;
-  --accent-text: oklch(78% 0.15 var(--hue));
-  --accent-soft: oklch(74% 0.17 calc(var(--hue) + 0) / 0.13);
+  --accent-text: #d27bff;
+  --accent-soft: rgb(194 59 255 / 0.14);
 }
 html:not([data-accent="own"])[data-theme="light"],
 html:not([data-accent="own"]) [data-theme="light"] {
-  --accent: oklch(74% 0.17 calc(var(--hue) + 0));
-  --accent-ink: #0b0c0f;
-  --accent-text: oklch(48% 0.17 var(--hue));
-  --accent-soft: oklch(48% 0.17 var(--hue) / 0.12);
+  --rb1: #e00000;
+  --rb2: #e86f00;
+  --rb3: #c9a300;
+  --rb4: #0a9e35;
+  --rb5: #0057e6;
+  --rb6: #3f1fd6;
+  --rb7: #9b10e0;
+  --accent: var(--rb7);
+  --accent-ink: #ffffff;
+  --accent-text: #8a0ccc;
+  --accent-soft: rgb(155 16 224 / 0.12);
+}
+html:not([data-accent="own"]) {
+  --rainbow: linear-gradient(var(--tilt, 120deg), var(--rb1), var(--rb2), var(--rb3), var(--rb4), var(--rb5), var(--rb6), var(--rb7));
 }
 :is(html:not([data-accent="own"]) :is(.bg-accent, .group:hover .group-hover\:bg-accent, .from-accent.to-accent\/60)) {
   background-image: var(--rainbow);
-  background-attachment: fixed;
 }
-/* Faded fills: the field's colours faded by their --a (the Replay card above, the profile picture, a glow below). */
-html:not([data-accent="own"]) .bg-accent\/15 { --a: 0.15; }
-html:not([data-accent="own"]) .bg-accent\/50 { --a: 0.5; }
-html:not([data-accent="own"]) .bg-accent\/70 { --a: 0.7; }
-html:not([data-accent="own"]) :is(.bg-accent\/80, .from-accent\/80) { --a: 0.8; }
-html:not([data-accent="own"]) .from-accent-soft { --a: 0.18; }
+/* Faded fills: the band faded by their --a (the Replay card above, the profile picture, a glow below). */
+html:not([data-accent="own"]) .bg-accent\/15 { --a: 15%; }
+html:not([data-accent="own"]) .bg-accent\/50 { --a: 50%; }
+html:not([data-accent="own"]) .bg-accent\/70 { --a: 70%; }
+html:not([data-accent="own"]) :is(.bg-accent\/80, .from-accent\/80) { --a: 80%; }
+html:not([data-accent="own"]) .from-accent-soft { --a: 22%; }
 html:not([data-accent="own"]) :is(.bg-accent\/15, .bg-accent\/50, .bg-accent\/70, .bg-accent\/80, .from-accent\/80, .from-accent-soft) {
   background-color: transparent;
-  background-image: linear-gradient(in oklch var(--tilt, 120deg), oklch(74% 0.17 calc(var(--hue) + 60) / var(--a)), oklch(74% 0.17 calc(var(--hue) + 180) / var(--a)), oklch(74% 0.17 calc(var(--hue) + 300) / var(--a)));
-  background-attachment: fixed;
+  background-image: linear-gradient(var(--tilt, 120deg), color-mix(in srgb, var(--rb1) var(--a), transparent), color-mix(in srgb, var(--rb2) var(--a), transparent), color-mix(in srgb, var(--rb3) var(--a), transparent), color-mix(in srgb, var(--rb4) var(--a), transparent), color-mix(in srgb, var(--rb5) var(--a), transparent), color-mix(in srgb, var(--rb6) var(--a), transparent), color-mix(in srgb, var(--rb7) var(--a), transparent));
 }
 html:not([data-accent="own"]) .from-accent\/80 {
   background-color: var(--surface-3);
@@ -158,16 +140,14 @@ html:not([data-accent="own"]) .from-accent-soft {
 }
 
 /*
- * Accent text: the field drawn through its letters (its own background, a soft chip's, kept under them), each word
- * showing its part of it. Accent icons: filled with one of three rainbows drawn at random in index.html (#mk-rb0...).
+ * Accent text: the band drawn through its letters (its own background, a soft chip's, kept under them). Accent icons:
+ * filled with one of three bands at random slants, drawn in index.html (#mk-rb0...).
  */
 html:not([data-accent="own"]) :is(.text-accent, .text-accent-text):not(svg, [class*="bg-accent"]:not(.bg-accent-soft), [class*="from-"]) {
   color: transparent;
   background-image: var(--rainbow), none;
-  /* One value for each of the field's four layers, then the element's own background under them. */
-  background-clip: text, text, text, text, border-box;
-  -webkit-background-clip: text, text, text, text, border-box;
-  background-attachment: fixed, fixed, fixed, fixed, scroll;
+  background-clip: text, border-box;
+  -webkit-background-clip: text, border-box;
 }
 html:not([data-accent="own"]) :is(.text-accent, .text-accent-text):nth-child(2n) { --rb: url(#mk-rb1); }
 html:not([data-accent="own"]) :is(.text-accent, .text-accent-text):nth-child(3n) { --rb: url(#mk-rb2); }
@@ -181,7 +161,8 @@ html:not([data-accent="own"]) :is(svg[fill="currentColor"]:is(.text-accent, .tex
   background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 38%, var(--bg)), var(--bg) 60%);
 }
 html:not([data-accent="own"]) .rewind-backdrop {
-  background: linear-gradient(to bottom, transparent, var(--bg) 60%), linear-gradient(in oklch var(--tilt, 120deg), oklch(74% 0.17 calc(var(--hue) + 60) / 0.4), oklch(74% 0.17 calc(var(--hue) + 180) / 0.4), oklch(74% 0.17 calc(var(--hue) + 300) / 0.4)), var(--bg);
+  --a: 40%;
+  background: linear-gradient(to bottom, transparent, var(--bg) 60%), linear-gradient(var(--tilt, 120deg), color-mix(in srgb, var(--rb1) var(--a), var(--bg)), color-mix(in srgb, var(--rb2) var(--a), var(--bg)), color-mix(in srgb, var(--rb3) var(--a), var(--bg)), color-mix(in srgb, var(--rb4) var(--a), var(--bg)), color-mix(in srgb, var(--rb5) var(--a), var(--bg)), color-mix(in srgb, var(--rb6) var(--a), var(--bg)), color-mix(in srgb, var(--rb7) var(--a), var(--bg)));
 }
 
 @layer base {
