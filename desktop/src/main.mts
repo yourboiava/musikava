@@ -7,6 +7,7 @@ import type { RunningServer } from "../../server/src/app.js";
 import { backupLibraryOnUpdate } from "./backup.js";
 import { clientDir, registerClientBridge, startClient, type Client } from "./client.js";
 import { registerFiles, registerMediaScheme } from "./files.js";
+import { registerLan } from "./lan.js";
 
 // No top-level await in this file: Electron only fires "ready" after the entry module finishes
 // evaluating, so awaiting it at the top level would hang forever.
@@ -615,6 +616,9 @@ void app.whenReady().then(() => {
   registerFiles(userData, fromAppOrServer);
   // The client for a server: its HTTP and its files (client.ts).
   registerClientBridge(userData, fromClient);
+  // Rooms on the local network (lan.ts): found and hosted here, for this computer's page and the server's.
+  const lan = registerLan(fromAppOrServer);
+  app.on("before-quit", () => lan.close());
   // A server's pages get no more than the app's own: full screen for videos, copying links. Nothing else.
   const allowed = new Set(["fullscreen", "clipboard-sanitized-write"]);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(allowed.has(permission)));

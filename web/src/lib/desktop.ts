@@ -67,6 +67,13 @@ interface DesktopBridge {
    * the app's folder, through the main process (desktop/src/client.ts). Missing in builds before it.
    */
   client?: DesktopClient;
+  /** Rooms on the local network (desktop/src/lan.ts). Missing in builds before it. */
+  lan?: {
+    start(id: string): void;
+    host(m: object): Promise<unknown>;
+    guest(m: object): Promise<{ ok: boolean }>;
+    on(channel: "rooms" | "host" | "guest", fn: (m: unknown) => void): () => void;
+  };
   /** The window's icon (the taskbar's), as a PNG: the logo in the accent colour. Missing in builds before it. */
   setIcon?: (png: Uint8Array) => void;
   updateMediaControls?: (state: { hasTrack: boolean; playing: boolean; favorite: boolean; labels: { favorite: string; previous: string; play: string; next: string } }) => void;

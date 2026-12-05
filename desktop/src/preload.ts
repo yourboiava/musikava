@@ -48,6 +48,17 @@ contextBridge.exposeInMainWorld("musikeDesktop", {
       ipcRenderer.invoke("musike:client-http", req),
     fs: (op: string, args: Record<string, unknown>) => ipcRenderer.invoke("musike:client-fs", op, args),
   },
+  /** Rooms on the local network (main process: lan.ts): found with mDNS, hosted on this computer, visited. */
+  lan: {
+    start: (id: string) => ipcRenderer.send("musike:lan-start", id),
+    host: (m: object) => ipcRenderer.invoke("musike:lan-host", m),
+    guest: (m: object) => ipcRenderer.invoke("musike:lan-guest", m) as Promise<{ ok: boolean }>,
+    on: (channel: "rooms" | "host" | "guest", fn: (m: unknown) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, m: unknown) => fn(m);
+      ipcRenderer.on(`musike:lan-${channel}`, handler);
+      return () => ipcRenderer.removeListener(`musike:lan-${channel}`, handler);
+    },
+  },
   /** The window's icon in the accent colour (a PNG drawn by the page). */
   setIcon: (png: Uint8Array) => ipcRenderer.send("musike:icon", png),
   // Windows taskbar thumbnail controls

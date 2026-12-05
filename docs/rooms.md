@@ -66,7 +66,10 @@ sees the same room both ways uses the local network (faster, works if the server
 
 1. Server rooms: `rooms.ts`, messages on `/api/sync`, the UI (create, list, ask, accept, add). **Done** (December 2026):
    `server/src/rooms.ts`, `web/src/stores/rooms.ts`, `web/src/components/Rooms.tsx`; tried with two browsers.
-2. Local network on Windows and Linux (Electron): mDNS and the HTTP API, shared message handling with step 1.
+2. Local network on Windows and Linux (Electron): mDNS and the HTTP API, shared message handling with step 1. **Written**
+   (`desktop/src/lan.ts`, December 2026), not tried on a real network yet. The HTTP API carries the same messages as
+   the server: `POST /room/hello` `{ guest, name }` gives a token; `POST /room/send` (room.join, room.leave, room.add,
+   room.vote); `GET /room/events` long poll; `GET /room`.
 3. Android: NSD and the HTTP server, native plugin; tried on two phones on the same Wi-Fi.
 4. iPhone: Bonjour, only checked by CI (no device to try it on).
 

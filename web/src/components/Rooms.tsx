@@ -3,12 +3,19 @@ import { useState, type ReactNode } from "react";
 import { useT } from "../i18n";
 import { cn } from "../lib/format";
 import { useDevices } from "../stores/devices";
-import { useRooms, type RoomSummary, type RoomView } from "../stores/rooms";
+import { desktop } from "../lib/desktop";
+import { useAllRooms, useRooms, useRoomView, type RoomSummary, type RoomView } from "../stores/rooms";
 import { Artwork } from "./Artwork";
 import { IconButton } from "./IconButton";
 import { Modal } from "./Modal";
 
 // Rooms (stores/rooms.ts): the button next to Devices, the dialog, and a line on Home when rooms are open.
+
+/** Rooms are there with the server's devices (https), or on the local network in the desktop app. */
+function useRoomsAvailable() {
+  const status = useDevices((s) => s.status);
+  return status !== "off" || !!desktop?.lan;
+}
 
 const pill = "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-transform active:scale-[0.97]";
 const primary = cn(pill, "bg-accent text-accent-ink");
@@ -16,11 +23,11 @@ const secondary = cn(pill, "bg-surface-3 text-fg ring-1 ring-line hover:bg-surfa
 
 /** Opens the rooms. Accent while in a room; a dot while someone asks to join yours. */
 export function RoomsButton({ size = "sm", className }: { size?: "sm" | "md"; className?: string }) {
-  const status = useDevices((s) => s.status);
-  const room = useRooms((s) => s.room);
+  const available = useRoomsAvailable();
+  const room = useRoomView();
   const setOpen = useRooms((s) => s.setOpen);
   const t = useT();
-  if (status === "off") return null;
+  if (!available) return null;
   return (
     <IconButton label={t.rooms.title} size={size} active={!!room} onClick={() => setOpen(true)} className={cn("relative", className)}>
       <UsersThreeIcon size={size === "sm" ? 18 : 22} weight={room ? "fill" : "regular"} />
@@ -31,12 +38,12 @@ export function RoomsButton({ size = "sm", className }: { size?: "sm" | "md"; cl
 
 /** On Home: the room this device is in, or the rooms open (or a way to open one), a tap from the dialog. */
 export function RoomsBanner() {
-  const rooms = useRooms((s) => s.rooms);
-  const room = useRooms((s) => s.room);
+  const rooms = useAllRooms();
+  const room = useRoomView();
   const setOpen = useRooms((s) => s.setOpen);
-  const status = useDevices((s) => s.status);
+  const available = useRoomsAvailable();
   const t = useT();
-  if (status === "off") return null;
+  if (!available) return null;
   return (
     <div className="px-4 pb-6 md:px-6">
       <button
@@ -93,7 +100,7 @@ function Playing({ room }: { room: RoomView | RoomSummary }) {
 }
 
 function Lobby() {
-  const rooms = useRooms((s) => s.rooms);
+  const rooms = useAllRooms();
   const create = useRooms((s) => s.create);
   const join = useRooms((s) => s.join);
   const [name, setName] = useState("");
@@ -130,7 +137,7 @@ function Lobby() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{r.name}</span>
                   <span className="block truncate text-xs text-fg-2">
-                    {t.rooms.by(r.who)} · {t.rooms.guests(r.guests)}
+                    {t.rooms.by(r.who)} · {r.lan ? t.rooms.nearbyLan : t.rooms.guests(r.guests)}
                     {r.track && ` · ${r.track.title}`}
                   </span>
                 </span>
@@ -264,11 +271,12 @@ function Guest({ room }: { room: RoomView }) {
 export function RoomsDialog() {
   const open = useRooms((s) => s.open);
   const setOpen = useRooms((s) => s.setOpen);
-  const room = useRooms((s) => s.room);
+  const room = useRoomView();
   const status = useDevices((s) => s.status);
+  const available = useRoomsAvailable();
   const t = useT();
   return (
-    <Modal open={open && status !== "off"} onClose={() => setOpen(false)} title={t.rooms.title}>
+    <Modal open={open && available} onClose={() => setOpen(false)} title={t.rooms.title}>
       {status === "connecting" && <p className="mb-2 text-sm text-fg-2">{t.devices.connecting}</p>}
       {!room ? <Lobby /> : room.role === "host" ? <Host room={room} /> : <Guest room={room} />}
       {!room && <p className="mt-4 text-xs leading-relaxed text-fg-3">{t.rooms.note}</p>}

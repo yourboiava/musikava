@@ -1,14 +1,18 @@
 import { create } from "zustand";
 import { getT } from "../i18n";
+import { desktop } from "../lib/desktop";
+import { deviceId } from "../lib/device";
 import type { Track } from "../lib/types";
 import { locally, usePlayer } from "../player/player";
-import { onRoomMessage, sendSync } from "./devices";
+import { useAuth } from "./auth";
+import { deviceName, onRoomMessage, sendSync, useDevices } from "./devices";
 import { toast } from "./ui";
 
-// Rooms through the server (server/src/rooms.ts, docs/rooms.md): this device's queue opened to everyone signed in to
-// the server, or this device a guest in someone else's room. The music plays on the host only; guests add tracks and
-// vote to skip. Messages travel on the devices' connection (stores/devices.ts), so rooms exist where devices do
-// (https).
+// Rooms (docs/rooms.md): this device's queue opened to others, or this device a guest in someone else's room. The
+// music plays on the host only; guests add tracks and vote to skip. Two ways to reach a room, with the same messages:
+// - through the server (server/src/rooms.ts), on the devices' connection (stores/devices.ts), where devices are (https);
+// - on the local network, in the desktop app (desktop/src/lan.ts): rooms found with mDNS, hosted on this computer.
+// A room opened in the desktop app is opened both ways; its host sees the guests of both.
 
 export interface RoomSummary {
   id: string;
@@ -18,6 +22,8 @@ export interface RoomSummary {
   track: Track | null;
   playing: boolean;
   guests: number;
+  /** Found on the local network (no track or guests known until joined). */
+  lan?: boolean;
 }
 
 export interface RoomPerson {
@@ -41,6 +47,7 @@ export interface RoomView extends Omit<RoomSummary, "guests"> {
 }
 
 type RoomEnd = "closed" | "refused" | "removed" | "full";
+type Via = "server" | "lan";
 
 /** At most this many tracks of one guest wait in the host's queue. */
 const MAX_PER_GUEST = 50;
@@ -49,9 +56,18 @@ const MAX_PER_GUEST = 50;
 const addedBy = new WeakMap<Track, { guest: string; who: string }>();
 export const roomAdder = (track: Track) => addedBy.get(track)?.who ?? null;
 
+const lan = desktop?.lan;
+
 interface RoomsState {
+  /** Rooms through the server, and found on the local network. */
   rooms: RoomSummary[];
+  lanRooms: RoomSummary[];
+  /** This device's room as the server sees it, or the room it's a guest in (either way). */
   room: RoomView | null;
+  /** Hosting: the same room on the local network (its guests and requests). */
+  lanRoom: RoomView | null;
+  /** How the guest's room is reached. */
+  via: Via | null;
   open: boolean;
   setOpen: (open: boolean) => void;
   create: (name: string) => void;
@@ -65,27 +81,93 @@ interface RoomsState {
   vote: (on: boolean) => void;
 }
 
-export const useRooms = create<RoomsState>((set, get) => ({
-  rooms: [],
-  room: null,
-  open: false,
-  setOpen: (open) => set({ open }),
-  create: (name) => sendSync({ type: "room.open", name }),
-  close: () => sendSync({ type: "room.close" }),
-  join: (id) => sendSync({ type: "room.join", room: id }),
-  leave: () => {
-    sendSync({ type: "room.leave" });
-    set({ room: null });
-  },
-  answer: (guest, accept) => sendSync({ type: "room.answer", guest, accept }),
-  remove: (guest) => sendSync({ type: "room.remove", guest }),
-  add: (track) => {
-    if (get().room?.role !== "guest") return;
-    sendSync({ type: "room.add", track });
-    toast(getT().rooms.sent(track.title));
-  },
-  vote: (on) => sendSync({ type: "room.vote", on }),
-}));
+/** The name guests see. */
+const myName = () => useAuth.getState().user?.username || deviceName().name;
+
+const serverOn = () => useDevices.getState().status === "on";
+
+export const useRooms = create<RoomsState>((set, get) => {
+  /** A guest's message, the way its room is reached. */
+  const toHost = (m: object) => {
+    if (get().via === "lan") void lan?.guest(m);
+    else sendSync(m);
+  };
+  /** A host's message about a guest, to where that guest is. */
+  const aboutGuest = (guest: string, m: object) => {
+    const inLan = [...(get().lanRoom?.requests ?? []), ...(get().lanRoom?.guests ?? [])].some((g) => g.id === guest);
+    if (inLan) void lan?.host(m);
+    else sendSync(m);
+  };
+  return {
+    rooms: [],
+    lanRooms: [],
+    room: null,
+    lanRoom: null,
+    via: null,
+    open: false,
+    setOpen: (open) => set({ open }),
+    create: (name) => {
+      if (serverOn()) sendSync({ type: "room.open", name });
+      if (lan) {
+        void lan.host({ type: "room.open", name, who: myName() });
+        hostStateOn();
+      }
+    },
+    close: () => {
+      sendSync({ type: "room.close" });
+      if (lan && get().lanRoom) void lan.host({ type: "room.close" });
+      set({ lanRoom: null });
+    },
+    join: (id) => {
+      if (get().lanRooms.some((r) => r.id === id) && lan) {
+        set({ via: "lan" });
+        void lan.guest({ type: "room.join", room: id, guest: deviceId(), who: myName() }).then((r) => {
+          if (!r.ok) {
+            set({ via: null });
+            toast(getT().rooms.ended.closed);
+          }
+        });
+        return;
+      }
+      set({ via: "server" });
+      sendSync({ type: "room.join", room: id });
+    },
+    leave: () => {
+      toHost({ type: "room.leave" });
+      set({ room: null, via: null });
+    },
+    answer: (guest, accept) => aboutGuest(guest, { type: "room.answer", guest, accept }),
+    remove: (guest) => aboutGuest(guest, { type: "room.remove", guest }),
+    add: (track) => {
+      if (get().room?.role !== "guest") return;
+      toHost({ type: "room.add", track });
+      toast(getT().rooms.sent(track.title));
+    },
+    vote: (on) => toHost({ type: "room.vote", on }),
+  };
+});
+
+/** The room as this device's dialog shows it: hosting both ways, the guests and requests of both together. */
+export function useRoomView(): RoomView | null {
+  const room = useRooms((s) => s.room);
+  const lanRoom = useRooms((s) => s.lanRoom);
+  if (!lanRoom) return room;
+  if (!room || room.role !== "host") return room ?? lanRoom;
+  return {
+    ...room,
+    guests: [...room.guests, ...lanRoom.guests],
+    requests: [...(room.requests ?? []), ...(lanRoom.requests ?? [])],
+    votes: Math.max(room.votes, lanRoom.votes),
+  };
+}
+
+/** Every room to show: the local network's first; one also seen through the server shows once. */
+export function useAllRooms(): RoomSummary[] {
+  const rooms = useRooms((s) => s.rooms);
+  const lanRooms = useRooms((s) => s.lanRooms);
+  const same = (a: RoomSummary, b: RoomSummary) => a.who === b.who && a.name === b.name;
+  return [...lanRooms, ...rooms.filter((r) => !lanRooms.some((l) => same(l, r)))];
+}
 
 /** A guest's track, into this host's queue: after what was queued by hand, marked with the guest's name. */
 function hostAdd(track: Track, guest: string, who: string) {
@@ -106,48 +188,113 @@ const ENDED: Record<RoomEnd, () => string> = {
   full: () => getT().rooms.ended.full,
 };
 
-onRoomMessage((m) => {
+/** Someone new asks to join: the host hears it wherever it is in the app. */
+function newRequests(before: RoomView | null, room: RoomView | null) {
+  if (room?.role !== "host") return;
+  const known = new Set((before?.requests ?? []).map((r) => r.id));
+  for (const r of room.requests ?? []) {
+    if (known.has(r.id)) continue;
+    toast(getT().rooms.asks(r.who), "info", { label: getT().rooms.accept, run: () => useRooms.getState().answer(r.id, true) });
+  }
+}
+
+type Message = Record<string, unknown> & { type: string };
+
+/** A message about rooms: from the server, from this computer's own room on the local network, or from a room visited. */
+function handle(m: Message, from: "server" | "lanHost" | "lanGuest") {
   const s = useRooms.getState();
   switch (m.type) {
     case "rooms":
-      if (Array.isArray(m.rooms)) useRooms.setState({ rooms: m.rooms as RoomSummary[] });
+      if (from === "server" && Array.isArray(m.rooms)) useRooms.setState({ rooms: m.rooms as RoomSummary[] });
       break;
     case "room": {
       const room = (m.room as RoomView | null) ?? null;
+      if (from === "lanHost") {
+        newRequests(s.lanRoom, room);
+        useRooms.setState({ lanRoom: room?.role === "host" ? room : null });
+        break;
+      }
+      // A guest's room comes only the way it was joined.
+      if (from === "lanGuest" && s.via !== "lan") break;
+      if (from === "server" && s.via === "lan") break;
       const before = s.room;
-      // Someone new asks to join: the host hears it wherever it is in the app.
-      if (room?.role === "host") {
-        const known = new Set((before?.requests ?? []).map((r) => r.id));
-        for (const r of room.requests ?? []) {
-          if (known.has(r.id)) continue;
-          toast(getT().rooms.asks(r.who), "info", { label: getT().rooms.accept, run: () => useRooms.getState().answer(r.id, true) });
-        }
-      }
+      newRequests(before, room);
       if (before?.role === "asking" && room?.role === "guest") toast(getT().rooms.accepted(room.name));
-      if (!room && before) {
-        const reason = m.reason as RoomEnd | undefined;
-        if (reason && reason in ENDED) toast(ENDED[reason]());
-      } else if (!room && m.reason === "full") {
-        toast(ENDED.full());
-      }
-      useRooms.setState({ room });
+      const reason = m.reason as RoomEnd | undefined;
+      if (!room && reason && reason in ENDED && (before || reason === "full")) toast(ENDED[reason]());
+      useRooms.setState({ room, via: room ? (room.role === "host" ? null : (s.via ?? "server")) : null });
       break;
     }
     case "room.add":
-      if (s.room?.role === "host" && m.track && typeof m.guest === "string") hostAdd(m.track as Track, m.guest, String(m.who ?? ""));
+      if (m.track && typeof m.guest === "string") hostAdd(m.track as Track, m.guest, String(m.who ?? ""));
       break;
     case "room.skip":
-      if (s.room?.role === "host") {
-        locally(() => usePlayer.getState().next());
-        toast(getT().rooms.skipped);
-      }
+      locally(() => usePlayer.getState().next());
+      toast(getT().rooms.skipped);
       break;
     case "room.slow":
       toast(getT().rooms.slow);
       break;
     case "rooms.off":
       // Connected again, the server sends the room back.
-      useRooms.setState({ rooms: [], room: null });
+      useRooms.setState({ rooms: [], ...(s.via !== "lan" ? { room: null } : {}) });
       break;
   }
-});
+}
+
+onRoomMessage((m) => handle(m, "server"));
+
+// ---- The local network (desktop app) ----
+
+let stateOff: (() => void) | null = null;
+
+/** Hosting on the local network: what plays here goes to the room (lan.ts keeps it for the guests). */
+function hostStateOn() {
+  if (!lan || stateOff) return;
+  const push = () => {
+    const p = usePlayer.getState();
+    const track = p.queue[p.index] ?? null;
+    void lan.host({
+      type: "state",
+      state: {
+        track,
+        playing: !!track && (p.status === "playing" || p.status === "loading"),
+        index: p.index,
+        queue: { tracks: p.queue.slice(p.index, p.index + 51), offset: p.index },
+      },
+    });
+  };
+  push();
+  stateOff = usePlayer.subscribe((s, prev) => {
+    if (s.queue !== prev.queue || s.index !== prev.index || s.status !== prev.status) push();
+  });
+}
+
+if (lan) {
+  lan.start(deviceId());
+  lan.on("rooms", (list) => {
+    if (!Array.isArray(list)) return;
+    const lanRooms = (list as { id: string; name: string; who: string }[]).map((r) => ({
+      id: r.id,
+      name: r.name,
+      who: r.who,
+      track: null,
+      playing: false,
+      guests: 0,
+      lan: true,
+    }));
+    useRooms.setState({ lanRooms });
+  });
+  lan.on("host", (m) => {
+    if (!m || typeof m !== "object") return;
+    handle(m as Message, "lanHost");
+    // The room closed: what plays here no longer goes there.
+    if ((m as Message).type === "room" && !(m as Message).room) {
+      stateOff?.();
+      stateOff = null;
+    }
+  });
+  lan.on("guest", (m) => {
+    if (m && typeof m === "object") handle(m as Message, "lanGuest");
+  });
+}
