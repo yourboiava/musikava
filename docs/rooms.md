@@ -69,8 +69,10 @@ sees the same room both ways uses the local network (faster, works if the server
 3. Android: NSD and the HTTP server, native plugin; tried on two phones on the same Wi-Fi.
 4. iPhone: Bonjour, only checked by CI (no device to try it on).
 
-## Open questions
+## Decided (5 December 2026)
 
-- Do guests also hear the music on their own device (playback in step), or only the host plays? Designed for the
-  host only: playback in step across devices is a much larger job.
-- Can guests skip or vote, or only add?
+- **Only the host plays.** Guests don't hear the music on their own device.
+- **Guests add freely:** no approval per track once they're in (only a cap against floods, e.g. 50 queued per guest).
+- **Guests vote to skip:** the track playing is skipped when more than half of the guests in the room vote for it
+  (the host's skip always works). Votes reset on every track. New messages: `room.vote` (guest) and the vote count in
+  the room's state (server relay and `GET /room/events`); on the local network `POST /room/vote`.
