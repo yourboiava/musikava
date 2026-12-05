@@ -356,6 +356,7 @@ export const vi: Translation = {
     accent: "Màu nhấn",
     customColor: "Màu tùy chọn",
     colors: {
+      rainbow: "Cầu vồng",
       red: "Đỏ",
       volt: "Volt",
       mint: "Bạc hà",

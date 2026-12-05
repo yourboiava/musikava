@@ -29,8 +29,9 @@ const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 
 /** The ready-made colour closest to `hex` (the icons the Android and iPhone apps carry). */
 export function closestAccent(hex: string): string {
   const [r, g, b] = rgb(hex);
-  let best: { id: string; d: number } = { id: ACCENTS[0].id, d: Infinity };
+  let best: { id: string; d: number } = { id: "red", d: Infinity };
   for (const a of ACCENTS) {
+    if (a.id === "rainbow") continue;
     const [ar, ag, ab] = rgb(a.color);
     // "Redmean": closer to how different two colours look than plain RGB distance.
     const mean = (r! + ar!) / 2;

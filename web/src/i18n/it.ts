@@ -657,6 +657,7 @@ export const it: Messages = {
     saveColor: "Salva colore",
     unsaveColor: "Togli dai salvati",
     colors: {
+      rainbow: "Arcobaleno",
       red: "Rosso",
       volt: "Volt",
       mint: "Menta",

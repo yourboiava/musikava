@@ -665,6 +665,7 @@ export const en = {
     saveColor: "Save color",
     unsaveColor: "Remove from saved",
     colors: {
+      rainbow: "Rainbow",
       red: "Red",
       volt: "Volt",
       mint: "Mint",

@@ -11,8 +11,13 @@ const LIGHT_SURFACE: Rgb = [0xf2, 0xf3, 0xf6]; // --surface-2, light theme
 const WHITE: Rgb = [255, 255, 255];
 const BLACK: Rgb = [0, 0, 0];
 
-/** Musikava's red. */
-export const DEFAULT_ACCENT = "#e11d2a";
+/**
+ * The default accent, the rainbow (styles.css draws it): this is its purple, standing in where one colour is needed.
+ * shortcut: the same colour picked by hand also means the rainbow; harmless, it's the rainbow's own purple.
+ */
+export const DEFAULT_ACCENT = "#af52de";
+/** Musikava's red, the default before the rainbow: still one of the colours to pick. */
+export const RED = "#e11d2a";
 /** Musike's lime, the default before: still one of the colours to pick. */
 export const VOLT = "#c3ec52";
 
@@ -62,8 +67,8 @@ export function accentCss(hex: string): string {
   const lightText = readable(base, BLACK, LIGHT_SURFACE);
   const rgb = (c: Rgb) => c.map(Math.round).join(" ");
   return (
-    `html:root,html[data-theme="dark"],html [data-theme="dark"]{--accent:${hex};--accent-ink:${ink};--accent-text:${toHex(darkText)};--accent-soft:rgb(${rgb(base)} / 0.13)}` +
-    `html[data-theme="light"],html [data-theme="light"]{--accent:${hex};--accent-ink:${ink};--accent-text:${toHex(lightText)};--accent-soft:rgb(${rgb(lightText)} / 0.12)}`
+    `html:root,html[data-theme="dark"],html [data-theme="dark"]{--accent:${hex};--accent-ink:${ink};--accent-text:${toHex(darkText)};--accent-soft:rgb(${rgb(base)} / 0.13);--accent-fill:none}` +
+    `html[data-theme="light"],html [data-theme="light"]{--accent:${hex};--accent-ink:${ink};--accent-text:${toHex(lightText)};--accent-soft:rgb(${rgb(lightText)} / 0.12);--accent-fill:none}`
   );
 }
 

@@ -1,13 +1,15 @@
 import { CheckIcon, PaletteIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useT } from "../i18n";
-import { inkFor } from "../lib/accent";
+import { DEFAULT_ACCENT, inkFor } from "../lib/accent";
 import { cn } from "../lib/format";
 import { ACCENTS, GREET_NAME_MAX, SAVED_COLORS_MAX, useAppearance } from "../stores/appearance";
 import { useAuth } from "../stores/auth";
 import { useUi } from "../stores/ui";
 
 const hexOf = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+/** The default accent's swatch: the rainbow styles.css fills with. */
+const RAINBOW = "linear-gradient(135deg, #ff3b30, #ff9500, #ffcc00, #34c759, #007aff, #af52de)";
 const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 /**
@@ -34,7 +36,7 @@ export function AccentPicker() {
         title={label}
         onClick={() => set({ accent: color })}
         className={cn(swatch, on && "ring-2 ring-fg")}
-        style={{ background: color }}
+        style={{ background: color === DEFAULT_ACCENT ? RAINBOW : color }}
       >
         {on && <CheckIcon size={15} weight="bold" style={{ color: inkFor(color) }} />}
       </button>
