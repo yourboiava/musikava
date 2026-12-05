@@ -8,6 +8,7 @@ import App from "./App";
 import { AuthGate } from "./components/AuthScreens";
 import { followAccent } from "./lib/appIcon";
 import { desktop } from "./lib/desktop";
+import { startRainbow } from "./lib/rainbow";
 import "./styles.css";
 import "./tv/tv.css";
 import { installTvMode } from "./tv/tvMode";
@@ -20,6 +21,9 @@ installTvMode();
 
 // The app's icon in the accent colour: the tab's, the taskbar's, the launcher's.
 followAccent();
+
+// The rainbow accent's field, and the accent icons as windows onto it.
+startRainbow();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
