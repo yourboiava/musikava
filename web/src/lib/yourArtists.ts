@@ -3,14 +3,13 @@ import { getT } from "../i18n";
 import { useLibrary } from "../stores/library";
 import { api } from "./api";
 import { shuffled } from "./format";
-import type { ArtistCard, ArtistPage, Track } from "./types";
+import type { ArtistPage, Track } from "./types";
 
 /**
- * Discover's two shelves of one's own artists: the most played of all time, and a mix of their songs, heard and not
- * yet heard, with the famous ones never heard of artists followed but little played.
+ * Discover your artists: songs of one's most played artists (mostly not heard yet), with the famous songs never
+ * heard of artists followed but little played.
  */
 
-const TOP_ARTISTS = 20;
 /** Artists whose pages the mix reads: the most played, then followed ones played little. */
 const MIX_TOP = 5;
 const MIX_FOLLOWED = 5;
@@ -21,9 +20,7 @@ const PAGES_AT_ONCE = 3;
 
 interface Played {
   id: string;
-  name: string;
   plays: number;
-  art: string;
 }
 
 async function pagesOf(ids: string[], signal: AbortSignal): Promise<Map<string, ArtistPage>> {
@@ -54,7 +51,7 @@ export async function yourArtists(signal: AbortSignal): Promise<TileSection[]> {
   for (const p of plays) {
     const id = p.track.artistId;
     if (!id) continue;
-    const a = byArtist.get(id) ?? { id, name: p.track.artist, plays: 0, art: p.track.art || p.track.thumb };
+    const a = byArtist.get(id) ?? { id, plays: 0 };
     a.plays += p.count;
     byArtist.set(id, a);
   }
@@ -64,13 +61,6 @@ export async function yourArtists(signal: AbortSignal): Promise<TileSection[]> {
   const pages = await pagesOf([...new Set([...mixTop, ...little].map((a) => a.id))], signal);
 
   const sections: TileSection[] = [];
-  const cards: ArtistCard[] = top.slice(0, TOP_ARTISTS).map((a) => {
-    const own = followed.find((f) => f.id === a.id);
-    const picture = own?.thumb || pages.get(a.id)?.banner || a.art;
-    return { id: a.id, name: a.name, info: getT().artist.yourPlays(a.plays), thumb: picture, art: own?.art || picture };
-  });
-  if (cards.length) sections.push({ title: t.yourTopArtists, kind: "artists", items: cards });
-
   const heard = new Set([...plays.map((p) => p.track.id), ...history.map((h) => h.id)]);
   const lists = [
     ...mixTop.map((a) => pick(pages.get(a.id)?.tracks ?? [], heard, 2, 1)),

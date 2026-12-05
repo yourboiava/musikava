@@ -789,6 +789,22 @@ async function moodSections(lang: Lang): Promise<HomeSection[]> {
  * (quick picks, curated playlists), new albums, a few moods, and the charts (top artists, video charts) for the
  * server's region (MUSIKE_LOCATION) and the world. Each source fails on its own: only its shelf goes missing.
  */
+/** Artists of a chart, at most this many, as their first songs (SONGS_EACH each). */
+const CHART_ARTISTS = 12;
+const SONGS_EACH = 3;
+
+/** The most played songs of these artists, in their order: every artist's first song, then their second... */
+async function songsOfArtists(cards: ArtistCard[], lang: Lang): Promise<Track[]> {
+  const lists: Track[][] = [];
+  const top = cards.slice(0, CHART_ARTISTS);
+  // A few pages at a time: YouTube doesn't like a burst.
+  for (let i = 0; i < top.length; i += 4) {
+    const got = await Promise.allSettled(top.slice(i, i + 4).map((c) => artist(c.id, lang)));
+    lists.push(...got.map((r) => (r.status === "fulfilled" ? r.value.tracks.slice(0, SONGS_EACH) : [])));
+  }
+  return uniqueTracks(roundRobin(lists));
+}
+
 const homeFeed = cached(15 * MINUTE, async (lang): Promise<HomeFeed> => {
   const l = lang as Lang;
   const sections: HomeSection[] = [];
@@ -834,12 +850,19 @@ const homeFeed = cached(15 * MINUTE, async (lang): Promise<HomeFeed> => {
 
   sections.push(...moodShelves);
 
+  // The charts' artists as their songs (this country's, the world's), both at once.
+  const chartArtists = (charts: typeof ownCharts) =>
+    charts.artists ? itemsOf(charts.artists).map(chartArtist).filter((c: ArtistCard | null): c is ArtistCard => !!c) : [];
+  const [ownSongs, worldSongs] = await Promise.all([songsOfArtists(chartArtists(ownCharts), l), songsOfArtists(chartArtists(worldCharts), l)]);
+
   // YouTube's own titles ("Top artists", "Video charts") say what the chart is, not where: the region is added.
-  for (const [code, charts] of [
-    [config.location, ownCharts],
-    [WORLD_CHART, worldCharts],
+  for (const [code, charts, songs] of [
+    [config.location, ownCharts, ownSongs],
+    [WORLD_CHART, worldCharts, worldSongs],
   ] as const) {
     const region = regionName(code, l);
+    const artistsTitle = charts.artists ? text(charts.artists.header?.title ?? charts.artists.title) : "";
+    if (artistsTitle && songs.length) sections.push({ title: `${artistsTitle} · ${region}`, kind: "tracks", items: songs });
     if (charts.videos) {
       const base = text(charts.videos.header?.title ?? charts.videos.title);
       const cards = itemsOf(charts.videos).map(playlistCard).filter((c: PlaylistCard | null): c is PlaylistCard => !!c);
