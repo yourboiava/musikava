@@ -66,6 +66,8 @@ export type RoomEnd = "closed" | "refused" | "removed" | "full";
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const newId = () => randomBytes(9).toString("base64url");
+/** The account part of a peer's key ("<account>:<device>"). */
+const accountOf = (key: string) => key.slice(0, key.indexOf(":"));
 
 export function roomsHub() {
   const rooms = new Map<string, Room>();
@@ -98,7 +100,7 @@ export function roomsHub() {
     const base = { ...info(r), hostHere: !!r.host, upcoming: upcoming(r), votes: r.votes.size, needed: needed(r) };
     const guests = [...r.guests.values()].filter((g) => g.in).map((g) => ({ id: g.id, who: g.who, online: !!g.peer }));
     const requests = [...r.guests.values()].filter((g) => !g.in).map((g) => ({ id: g.id, who: g.who }));
-    r.host?.send({ type: "room", room: { ...base, role: "host", guests, requests } });
+    for (const p of own(r)) p.send({ type: "room", room: { ...base, role: "host", guests, requests } });
     for (const g of r.guests.values()) {
       g.peer?.send({ type: "room", room: { ...base, role: g.in ? "guest" : "asking", guests, voted: r.votes.has(g.id) } });
     }
@@ -109,12 +111,15 @@ export function roomsHub() {
   const close = (r: Room) => {
     if (r.closing) clearTimeout(r.closing);
     rooms.delete(r.id);
-    end(r.host, "closed");
+    for (const p of own(r)) end(p, "closed");
     for (const g of r.guests.values()) end(g.peer, "closed");
     announce();
   };
 
-  const hostedBy = (key: string) => [...rooms.values()].find((r) => r.hostKey === key);
+  /** The account's room, whichever of its devices opened it: every device of the account is its host. */
+  const hostedBy = (key: string) => [...rooms.values()].find((r) => accountOf(r.hostKey) === accountOf(key));
+  /** The account's devices connected now (the one playing among them). */
+  const own = (r: Room) => [...peers.values()].filter((p) => accountOf(p.key) === accountOf(r.hostKey));
   const guestOf = (key: string) => {
     for (const r of rooms.values()) for (const g of r.guests.values()) if (g.key === key) return { r, g };
     return null;
@@ -144,11 +149,14 @@ export function roomsHub() {
       peer.send({ type: "rooms", rooms: list() });
       const mine = hostedBy(peer.key);
       if (mine) {
-        if (mine.closing) clearTimeout(mine.closing);
-        mine.closing = null;
-        mine.host = peer;
+        // The device that plays for the room is back; another device of the account only sees it.
+        if (mine.hostKey === peer.key) {
+          if (mine.closing) clearTimeout(mine.closing);
+          mine.closing = null;
+          mine.host = peer;
+          announce();
+        }
         update(mine);
-        announce();
         return;
       }
       const at = guestOf(peer.key);
@@ -236,7 +244,12 @@ export function roomsHub() {
         case "room.join": {
           const id = text(m.room, 12);
           const r = ROOM_ID.test(id) ? rooms.get(id) : undefined;
-          if (!r || !r.host || r.hostKey === peer.key) return true;
+          if (!r || !r.host) return true;
+          // The account's own room: its devices are already in it, as hosts.
+          if (accountOf(r.hostKey) === accountOf(peer.key)) {
+            update(r);
+            return true;
+          }
           const at = guestOf(peer.key);
           if (at?.r === r) {
             update(r);

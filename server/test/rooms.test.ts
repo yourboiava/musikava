@@ -177,3 +177,28 @@ test("guests don't see the host's device id, nor each other's", () => {
   const seen = JSON.stringify([...s.g1.inbox, ...s.g2.inbox]);
   assert.ok(!seen.includes("1:host") && !seen.includes("2:g1") && !seen.includes("3:g2"));
 });
+
+test("another device of the host's account is in the room as a host, without asking", () => {
+  const s = setup();
+  const phone = peer("1:phone", "ava");
+  s.hub.joined(phone);
+  assert.equal(roomOf(phone)!.role, "host");
+  s.hub.message(phone, { type: "room.join", room: s.id });
+  assert.equal(roomOf(phone)!.role, "host");
+  assert.equal((roomOf(phone)!.requests as unknown[]).length, 0);
+  // It answers requests; tracks still go to the device that plays.
+  s.hub.message(s.g1, { type: "room.join", room: s.id });
+  const req = (roomOf(phone)!.requests as { id: string }[])[0];
+  s.hub.message(phone, { type: "room.answer", guest: req.id, accept: true });
+  s.hub.message(s.g1, { type: "room.add", track: song("x") });
+  assert.ok(s.host.last("room.add"));
+  assert.equal(phone.last("room.add"), undefined);
+  // Its leaving doesn't close the room; closing from it does, for every device.
+  s.hub.left(phone);
+  assert.equal((s.g2.last("rooms")!.rooms as unknown[]).length, 1);
+  const back = peer("1:phone", "ava");
+  s.hub.joined(back);
+  s.hub.message(back, { type: "room.close" });
+  assert.equal(s.host.last("room")!.reason, "closed");
+  assert.equal(s.g1.last("room")!.reason, "closed");
+});
