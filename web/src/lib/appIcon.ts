@@ -25,7 +25,9 @@ export function closestAccent(hex: string): string {
   let best: { id: string; d: number } = { id: ACCENTS[0].id, d: Infinity };
   for (const a of ACCENTS) {
     const [ar, ag, ab] = rgb(a.color);
-    const d = (r! - ar!) ** 2 + (g! - ag!) ** 2 + (b! - ab!) ** 2;
+    // "Redmean": closer to how different two colours look than plain RGB distance.
+    const mean = (r! + ar!) / 2;
+    const d = (2 + mean / 256) * (r! - ar!) ** 2 + 4 * (g! - ag!) ** 2 + (2 + (255 - mean) / 256) * (b! - ab!) ** 2;
     if (d < best.d) best = { id: a.id, d };
   }
   return best.id;

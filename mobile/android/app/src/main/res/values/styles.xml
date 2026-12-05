@@ -19,10 +19,11 @@
 
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
-        <!-- Android 12+ draws its own launch screen: the logo on Musike's background. -->
+        <item name="android:background">@color/ic_launcher_background</item>
+        <!-- Android 12+ draws its own launch screen: the logo in white on Musike's background (white, not red: the
+             accent is picked in the app, which the launch screen can't know yet). -->
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_monochrome</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

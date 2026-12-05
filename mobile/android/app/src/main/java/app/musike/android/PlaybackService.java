@@ -820,7 +820,7 @@ public class PlaybackService extends MediaBrowserService {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setShowWhen(false)
             .setOngoing(state.playing)
-            .setColor(0xFFE11D2A)
+            // No colour of its own: a red one tinted the lock screen's player and glowed over it.
             .addAction(action(R.drawable.ic_media_previous, R.string.playback_previous, "previous"))
             .addAction(
                 state.playing

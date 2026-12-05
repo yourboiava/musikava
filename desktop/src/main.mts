@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -262,7 +262,8 @@ function createMainWindow(url: string): BrowserWindow {
     minHeight: 560,
     show: false,
     title: "Musikava",
-    icon: path.join(here, "icon.png"),
+    // The accent's icon from last time (written by "musike:icon"), so it doesn't start red.
+    icon: existsSync(accentIcon()) ? accentIcon() : path.join(here, "icon.png"),
     backgroundColor: THEME.dark.color,
     // Our own title bar (drawn by the web app) with the native window buttons on top of it:
     // macOS traffic lights on the left, centred in the bar; Windows and Linux controls on the right.
@@ -387,11 +388,46 @@ ipcMain.on("musike:theme", (event, theme: "dark" | "light") => {
   win?.setBackgroundColor(colors.color);
 });
 
-// The taskbar's icon in the accent colour; a shortcut pinned to the taskbar keeps the installed one until the app opens.
+/** The window's icon in the accent colour, kept for the next start. */
+const accentIcon = () => path.join(app.getPath("userData"), "accent-icon.ico");
+
+/** A PNG as a one-image .ico (Windows takes PNG inside an icon file). */
+function icoOf(png: Buffer): Buffer {
+  const head = Buffer.alloc(22);
+  head.writeUInt16LE(1, 2); // an icon
+  head.writeUInt16LE(1, 4); // one image
+  // Width and height 0: 256 pixels.
+  head.writeUInt16LE(1, 10); // planes
+  head.writeUInt16LE(32, 12); // bits per pixel
+  head.writeUInt32LE(png.length, 14);
+  head.writeUInt32LE(22, 18);
+  return Buffer.concat([head, png]);
+}
+
+/**
+ * The taskbar's icon in the accent colour. On Windows the taskbar shows the icon of the shortcut the app was started
+ * from, not the window's: the window gets an app id of its own, with this icon (pinned, it keeps it).
+ */
 ipcMain.on("musike:icon", (event, png: unknown) => {
   if (!(png instanceof Uint8Array)) return;
   const icon = nativeImage.createFromBuffer(Buffer.from(png));
-  if (!icon.isEmpty()) BrowserWindow.fromWebContents(event.sender)?.setIcon(icon);
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (icon.isEmpty() || !win) return;
+  win.setIcon(icon);
+  if (process.platform !== "win32") return;
+  try {
+    const file = accentIcon();
+    writeFileSync(file, icoOf(icon.resize({ width: 256, height: 256 }).toPNG()));
+    win.setAppDetails({
+      appId: "app.musike.desktop.window",
+      appIconPath: file,
+      appIconIndex: 0,
+      relaunchCommand: `"${process.execPath}"`,
+      relaunchDisplayName: "Musikava",
+    });
+  } catch {
+    /* the window keeps the installed icon */
+  }
 });
 
 ipcMain.on("musike:lang", (_event, next: unknown) => {
