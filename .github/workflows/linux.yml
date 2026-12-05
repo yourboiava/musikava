@@ -1,0 +1,76 @@
+# The Linux app alone, for this fork: on every push to the "local" or "community" branch that touches the app, or by hand
+# (Actions > Linux app > Run workflow). AppImage and .deb, x64 and arm64, in the run's artifacts. The same build as
+# upstream's release.yml (pnpm --filter musike-desktop dist:linux). Not tried on a Linux PC by this fork.
+name: Linux app
+
+on:
+  push:
+    branches: [local, community]
+    paths: ["web/**", "server/src/**", "desktop/**", "pnpm-lock.yaml", ".github/workflows/linux.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    outputs:
+      artifact: musike-linux-${{ github.ref_name }}-${{ github.run_number }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # AppImage and .deb, for x64 and arm64 (the arm64 ones are packaged here too: nothing is compiled).
+      - run: pnpm --filter musike-desktop dist:linux
+      - name: Summary
+        run: |
+          { echo "### Linux (not tried on a Linux PC by this fork)"; ls release | sed 's/^/- /'; echo "- commit: ${GITHUB_SHA::7}"; } >> "$GITHUB_STEP_SUMMARY"
+          found=$(ls release/*-Linux-* 2>/dev/null | wc -l)
+          [ "$found" -eq 4 ] || { echo "::error::Expected 4 files matching *-Linux-*, found $found"; ls -l release; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: musike-linux-${{ github.ref_name }}-${{ github.run_number }}
+          path: release/*-Linux-*
+          if-no-files-found: error
+          retention-days: 14
+
+  # On the community branch: the file also goes to the community-build prerelease (never "latest"), which a test
+  # server with MUSIKE_UPDATE_CHANNEL=community hands to its apps (Settings > Update the app).
+  community:
+    needs: installer
+    if: github.ref == 'refs/heads/community'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.installer.outputs.artifact }}
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          set -eu
+          if ! gh release view community-build -R "$R" > /dev/null 2>&1; then
+            # Two builds may get here at once: the second one's create fails, the release is there all the same.
+            gh release create community-build -R "$R" --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "Community build" --notes "The community branch's latest builds, for testing. Not a release." \
+              || gh release view community-build -R "$R" > /dev/null
+          fi
+          # The one before it goes first: its name may differ (another version), and the server takes the first match.
+          for old in $(gh release view community-build -R "$R" --json assets -q '.assets[].name | select(test("-Linux-"))'); do
+            gh release delete-asset community-build "$old" -R "$R" -y
+          done
+          gh release upload community-build out/* --clobber -R "$R"
+          echo "- in the community-build prerelease (commit ${GITHUB_SHA::7})" >> "$GITHUB_STEP_SUMMARY"

@@ -6,12 +6,12 @@ import type { ReadableStream as WebReadableStream } from "node:stream/web";
 
 /**
  * The apps' latest builds, kept by the server for its devices (Settings > Update the app): the Android APK, the
- * Windows installer and the iPhone IPA of the repository's latest release on GitHub, fetched at start and every few
+ * Windows installer, the Linux AppImage and the iPhone IPA of the repository's latest release on GitHub, fetched at start and every few
  * hours into data/updates (or, with the "community" channel, the community-build prerelease the CI refreshes on
  * every push to the community branch), one file per platform (the one before it removed once the new one is whole).
  */
 
-export const PLATFORMS = ["android", "windows", "ios"] as const;
+export const PLATFORMS = ["android", "windows", "linux", "ios"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export interface AppFile {
@@ -28,6 +28,8 @@ export type AppFiles = Record<Platform, AppFile | null>;
 const ASSET: Record<Platform, RegExp> = {
   android: /\.apk$/i,
   windows: /\.exe$/i,
+  // One file for Linux: the x64 AppImage (runs on any distribution; the .deb and arm64 builds stay on GitHub).
+  linux: /-Linux-x64\.AppImage$/i,
   ios: /\.ipa$/i,
 };
 const CHECK_MS = 3 * 3600_000;
@@ -61,7 +63,7 @@ export function assetsOf(release: Release): Partial<Record<Platform, AppFile & {
 
 export function appUpdates(dataDir: string, repo: string, channel: "release" | "community", log: { warn: (o: object, m: string) => void }) {
   const dir = path.join(dataDir, "updates");
-  const empty = (): AppFiles => ({ android: null, windows: null, ios: null });
+  const empty = (): AppFiles => ({ android: null, windows: null, linux: null, ios: null });
 
   const read = (): AppFiles => {
     try {

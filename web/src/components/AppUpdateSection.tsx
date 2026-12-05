@@ -5,11 +5,11 @@ import { getLang, useT } from "../i18n";
 import { api, type AppFiles, type AppPlatform } from "../lib/api";
 import { desktop } from "../lib/desktop";
 
-const NAMES: Record<AppPlatform, string> = { android: "Android", windows: "Windows", ios: "iPhone" };
+const NAMES: Record<AppPlatform, string> = { android: "Android", windows: "Windows", linux: "Linux", ios: "iPhone" };
 
 /** The app this is, if it's one: its update comes first. */
 function thisApp(): AppPlatform | null {
-  if (desktop) return desktop.platform === "win32" ? "windows" : null;
+  if (desktop) return desktop.platform === "win32" ? "windows" : desktop.platform === "linux" ? "linux" : null;
   const p = Capacitor.getPlatform();
   return p === "android" || p === "ios" ? p : null;
 }
@@ -32,7 +32,8 @@ export function AppUpdateSection() {
   if (!files) return null;
 
   const mine = thisApp();
-  const order: AppPlatform[] = mine ? [mine, ...(["android", "windows", "ios"] as const).filter((p) => p !== mine)] : ["android", "windows", "ios"];
+  const all: AppPlatform[] = ["android", "windows", "linux", "ios"];
+  const order = mine ? [mine, ...all.filter((p) => p !== mine)] : all;
   const download = async (p: AppPlatform) => {
     setBusy(p);
     setError(null);

@@ -8,10 +8,18 @@ test("each platform gets its own asset from the release", () => {
   const out = assetsOf({
     tag_name: "fork-20261205-1400",
     published_at: "2026-12-05T13:00:00Z",
-    assets: [asset("Musike-Setup-1.5.1-Android.apk"), asset("Musike-Setup-1.5.1-Windows.exe"), asset("Musikava.ipa")],
+    assets: [
+      asset("Musike-Setup-1.5.1-Android.apk"),
+      asset("Musike-Setup-1.5.1-Windows.exe"),
+      asset("Musike-Setup-1.5.1-Linux-arm64.AppImage"),
+      asset("Musike-Setup-1.5.1-Linux-x64.deb"),
+      asset("Musike-Setup-1.5.1-Linux-x64.AppImage"),
+      asset("Musikava.ipa"),
+    ],
   });
   assert.equal(out.android?.name, "Musike-Setup-1.5.1-Android.apk");
   assert.equal(out.windows?.name, "Musike-Setup-1.5.1-Windows.exe");
+  assert.equal(out.linux?.name, "Musike-Setup-1.5.1-Linux-x64.AppImage");
   assert.equal(out.ios?.name, "Musikava.ipa");
   assert.equal(out.android?.tag, "fork-20261205-1400");
   assert.equal(out.android?.date, Date.parse("2026-12-05T13:00:00Z"));

@@ -441,7 +441,7 @@ export interface ProfileSettings {
   savedColors?: string[] | null;
 }
 
-export type AppPlatform = "android" | "windows" | "ios";
+export type AppPlatform = "android" | "windows" | "linux" | "ios";
 export interface AppFile {
   name: string;
   size: number;
