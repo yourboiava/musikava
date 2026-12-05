@@ -24,12 +24,11 @@
   --fg: #eceef2;
   --fg-2: #9ba1ad;
   --fg-3: #6b717d;
-  /* The default accent is the rainbow (drawn below); text, rings and outlines take one colour, its purple. */
+  /* The default accent is the rainbow (drawn below): these stand in where it can't be drawn. */
   --accent: #af52de;
   --accent-ink: #0b0c0f;
   --accent-text: #b560e1;
   --accent-soft: rgb(175 82 222 / 0.13);
-  --rainbow: #ff3b30, #ff9500, #ffcc00, #34c759, #007aff, #af52de;
   --highlight: rgb(255 255 255 / 0.06);
   --scrim: rgb(5 6 8 / 0.72);
   --danger: #ff7a6b;
@@ -82,29 +81,66 @@
 }
 
 /*
- * Accent fills in the rainbow while it's the accent: a colour of one's own comes with the #musike-accent style
- * (stores/appearance.ts, index.html). The faded fills fade every colour of the rainbow by their --a.
+ * The default accent, the rainbow: one field of colour under the whole screen, each fill showing its own part of it
+ * (background-attachment: fixed; where that's ignored, as on the iPhone, each fill holds the whole field). Where the
+ * field's colours sit is drawn at random at each start (--seed, --tilt, --x1...: index.html), and its hues drift
+ * slowly round the wheel. Text, rings and outlines take the field's hue of the moment. A colour of one's own comes
+ * with the #musike-accent style (stores/appearance.ts, index.html), and all of this stops.
  */
-html:not(:has(#musike-accent)) :is(.bg-accent, .group:hover .group-hover\:bg-accent) {
-  background-image: linear-gradient(90deg, var(--rainbow));
+@property --spin {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
 }
+@keyframes rainbow-drift {
+  to {
+    --spin: 360;
+  }
+}
+html:not(:has(#musike-accent)) {
+  --hue: calc(var(--seed, 0) + var(--spin));
+  --rainbow: radial-gradient(70vmax 70vmax at var(--x1, 15%) var(--y1, 20%), oklch(74% 0.17 calc(var(--hue) + 0)), transparent), radial-gradient(70vmax 70vmax at var(--x2, 85%) var(--y2, 45%), oklch(74% 0.17 calc(var(--hue) + 120)), transparent), radial-gradient(70vmax 70vmax at var(--x3, 35%) var(--y3, 90%), oklch(74% 0.17 calc(var(--hue) + 240)), transparent), linear-gradient(in oklch var(--tilt, 120deg), oklch(74% 0.17 calc(var(--hue) + 60)), oklch(74% 0.17 calc(var(--hue) + 180)), oklch(74% 0.17 calc(var(--hue) + 300)));
+  /* A step a second: the whole page restyles at each, so not at every frame. */
+  animation: rainbow-drift 360s steps(360) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not(:has(#musike-accent)) {
+    animation: none;
+  }
+}
+html:not(:has(#musike-accent)),
+html:not(:has(#musike-accent)) [data-theme="dark"] {
+  --accent: oklch(74% 0.17 calc(var(--hue) + 0));
+  --accent-ink: #0b0c0f;
+  --accent-text: oklch(78% 0.15 var(--hue));
+  --accent-soft: oklch(74% 0.17 calc(var(--hue) + 0) / 0.13);
+}
+html:not(:has(#musike-accent))[data-theme="light"],
+html:not(:has(#musike-accent)) [data-theme="light"] {
+  --accent: oklch(74% 0.17 calc(var(--hue) + 0));
+  --accent-ink: #0b0c0f;
+  --accent-text: oklch(48% 0.17 var(--hue));
+  --accent-soft: oklch(48% 0.17 var(--hue) / 0.12);
+}
+:is(html:not(:has(#musike-accent)) :is(.bg-accent, .group:hover .group-hover\:bg-accent, .from-accent.to-accent\/60)) {
+  background-image: var(--rainbow);
+  background-attachment: fixed;
+}
+/* Faded fills: the field's colours faded by their --a (the Replay card above, the profile picture, a glow below). */
 html:not(:has(#musike-accent)) .bg-accent\/15 { --a: 0.15; }
 html:not(:has(#musike-accent)) .bg-accent\/50 { --a: 0.5; }
 html:not(:has(#musike-accent)) .bg-accent\/70 { --a: 0.7; }
-html:not(:has(#musike-accent)) .bg-accent\/80 { --a: 0.8; }
-html:not(:has(#musike-accent)) :is(.bg-accent\/15, .bg-accent\/50, .bg-accent\/70, .bg-accent\/80) {
+html:not(:has(#musike-accent)) :is(.bg-accent\/80, .from-accent\/80) { --a: 0.8; }
+html:not(:has(#musike-accent)) .from-accent-soft { --a: 0.18; }
+html:not(:has(#musike-accent)) :is(.bg-accent\/15, .bg-accent\/50, .bg-accent\/70, .bg-accent\/80, .from-accent\/80, .from-accent-soft) {
   background-color: transparent;
-  background-image: linear-gradient(90deg, rgb(255 59 48 / var(--a)), rgb(255 149 0 / var(--a)), rgb(255 204 0 / var(--a)), rgb(52 199 89 / var(--a)), rgb(0 122 255 / var(--a)), rgb(175 82 222 / var(--a)));
-}
-/* The Replay card, the profile picture's background, the glow at the top of albums and playlists. */
-html:not(:has(#musike-accent)) .from-accent.to-accent\/60 {
-  background-image: linear-gradient(to bottom right, var(--rainbow));
+  background-image: linear-gradient(in oklch var(--tilt, 120deg), oklch(74% 0.17 calc(var(--hue) + 60) / var(--a)), oklch(74% 0.17 calc(var(--hue) + 180) / var(--a)), oklch(74% 0.17 calc(var(--hue) + 300) / var(--a)));
+  background-attachment: fixed;
 }
 html:not(:has(#musike-accent)) .from-accent\/80 {
-  background-image: linear-gradient(to bottom right, rgb(255 59 48 / 0.8), rgb(255 149 0 / 0.8), rgb(255 204 0 / 0.8), rgb(52 199 89 / 0.8), rgb(0 122 255 / 0.8), rgb(175 82 222 / 0.8), var(--surface-3));
+  background-color: var(--surface-3);
 }
 html:not(:has(#musike-accent)) .from-accent-soft {
-  background-image: linear-gradient(90deg, rgb(255 59 48 / 0.16), rgb(255 149 0 / 0.16), rgb(255 204 0 / 0.16), rgb(52 199 89 / 0.16), rgb(0 122 255 / 0.16), rgb(175 82 222 / 0.16));
   mask-image: linear-gradient(to bottom, #000, transparent);
 }
 
@@ -113,9 +149,7 @@ html:not(:has(#musike-accent)) .from-accent-soft {
   background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 38%, var(--bg)), var(--bg) 60%);
 }
 html:not(:has(#musike-accent)) .rewind-backdrop {
-  background:
-    linear-gradient(to bottom, transparent, var(--bg) 60%),
-    linear-gradient(90deg, color-mix(in srgb, #ff3b30 38%, var(--bg)), color-mix(in srgb, #ff9500 38%, var(--bg)), color-mix(in srgb, #ffcc00 38%, var(--bg)), color-mix(in srgb, #34c759 38%, var(--bg)), color-mix(in srgb, #007aff 38%, var(--bg)), color-mix(in srgb, #af52de 38%, var(--bg)));
+  background: linear-gradient(to bottom, transparent, var(--bg) 60%), linear-gradient(in oklch var(--tilt, 120deg), oklch(74% 0.17 calc(var(--hue) + 60) / 0.4), oklch(74% 0.17 calc(var(--hue) + 180) / 0.4), oklch(74% 0.17 calc(var(--hue) + 300) / 0.4)), var(--bg);
 }
 
 @layer base {
