@@ -85,7 +85,8 @@ export default function Offline() {
   // The person's own files, and downloads deleted by hand: read from the folder each time the page opens.
   useEffect(() => void useDownloads.getState().refresh(), []);
 
-  const all = useMemo(() => inOrder(Object.values(entries)).map((e) => e.track), [entries]);
+  // Podcast episodes have their own page (Podcasts): the music's Offline lists only music.
+  const all = useMemo(() => inOrder(Object.values(entries)).map((e) => e.track).filter((x) => x.kind !== "episode"), [entries]);
   const artists = useMemo(() => artistsOf(entries), [entries]);
   const albums = useMemo(() => albumsOf(entries), [entries]);
   const playlists = useMemo(

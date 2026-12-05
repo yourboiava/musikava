@@ -20,7 +20,7 @@ import {
   type TopRange,
   type UserInfo,
 } from "./apiTypes";
-import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, DailyMixSection, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, MoreLink, PlayEntry, Playlist, PlaylistCard, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
+import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, DailyMixSection, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, MoreLink, PlayEntry, Playlist, PlaylistCard, PodcastCard, PodcastPage, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Station, Track, YtPlaylistPage } from "./types";
 
 /**
  * The Musike server over HTTP, as a backend for the app: the web and desktop apps talk to the server they were
@@ -126,6 +126,12 @@ export function httpBackend(opts: HttpBackendOptions) {
     searchPlaylists: (q: string, signal?: AbortSignal) =>
       request<{ playlists: PlaylistCard[] }>(`/api/search/playlists?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.playlists),
     ytPlaylist: (id: string, signal?: AbortSignal) => request<YtPlaylistPage>(`/api/yt-playlists/${encodeURIComponent(id)}`, { signal }),
+    searchPodcasts: (q: string, signal?: AbortSignal) =>
+      request<{ podcasts: PodcastCard[] }>(`/api/podcasts/search?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.podcasts),
+    podcast: (id: string, more?: string, signal?: AbortSignal) =>
+      request<PodcastPage>(`/api/podcasts/${encodeURIComponent(id)}${more ? `?more=${encodeURIComponent(more)}` : ""}`, { signal }),
+    searchLive: (q: string, signal?: AbortSignal) =>
+      request<{ stations: Station[] }>(`/api/live/search?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.stations),
     searchArtists: (q: string, signal?: AbortSignal) =>
       request<{ artists: ArtistCard[] }>(`/api/search/artists?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.artists),
     /** The music video matching a song, or null when YouTube has none. */
@@ -254,8 +260,8 @@ export function httpBackend(opts: HttpBackendOptions) {
 
   /** The server's stream proxy for a track. */
   /** `height`: the video's quality line (360 is the ready-made SD stream). */
-  const streamPath = (id: string, kind: "audio" | "video", height: number) =>
-    kind === "audio" ? `/api/stream/${id}/audio` : `/api/stream/${id}/video?h=${height}`;
+  const streamPath = (id: string, kind: "audio" | "video" | "live", height: number) =>
+    kind === "video" ? `/api/stream/${id}/video?h=${height}` : `/api/stream/${id}/${kind}`;
 
   /** Media elements hide the HTTP error body; fetch it to show the real reason. */
   async function explain(url: string): Promise<{ message: string; code?: ErrorCode }> {

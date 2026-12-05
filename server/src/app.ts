@@ -65,6 +65,9 @@ import { openServerLibrary } from "./storage.js";
 import { proxyStream, serveFile, serveHead } from "./stream.js";
 import { syncHub, type LibraryPart } from "./sync.js";
 import { langOf, msg, tr } from "./i18n.js";
+import { searchLive } from "./live.js";
+import { serveLive } from "./liveStream.js";
+import { podcast, searchPodcasts } from "./podcasts.js";
 import { lyricsFor } from "./lyrics.js";
 import { keepChannel, presentJob, startJob, systemInfo, type Channel } from "./system.js";
 import { refreshTools, type Tools } from "./tools.js";
@@ -456,6 +459,18 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   app.get("/api/radio/:id", async (req) => ({ tracks: await radio(videoId(req.params)) }));
 
+  // Podcasts and live streams: apart from the music (no stats, no history), see podcasts.ts and live.ts.
+
+  app.get("/api/podcasts/search", async (req) => ({ podcasts: await searchPodcasts(query((req.query as { q?: string }).q), langOf(req)) }));
+
+  /** A show and its newest episodes; ?more= the next (older) ones. */
+  app.get("/api/podcasts/:id", async (req) => {
+    const { more } = req.query as { more?: string };
+    return podcast((req.params as { id: string }).id, langOf(req), typeof more === "string" && more ? more : undefined);
+  });
+
+  app.get("/api/live/search", async (req) => ({ stations: await searchLive(query((req.query as { q?: string }).q), langOf(req)) }));
+
   // Browse by genre: genre → its artists or all its songs → an artist's top songs
 
   app.get("/api/genres", async (req) => ({ genres: await genres(langOf(req)) }));
@@ -833,6 +848,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const head = await headOf(id);
     return head ? serveHead(req, reply, id, head) : proxyStream(req, reply, id, "audio");
   });
+
+  /** A live stream's audio, endless, through FFmpeg (liveStream.ts). */
+  app.get("/api/stream/:id/live", async (req, reply) => serveLive(reply, videoId(req.params)));
 
   /** ?h= a quality (e.g. 1080), downloaded first; none (or 360) the ready-made SD stream, when YouTube has one. */
   app.get("/api/stream/:id/video", async (req, reply) => {

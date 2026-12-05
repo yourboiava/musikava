@@ -44,7 +44,10 @@ import {
   useLastfmShelf,
   youtubeFinder,
 } from "../../../server/src/lastfm";
+import { liveManifest } from "../../../server/src/directAudio";
+import { searchLive } from "../../../server/src/live";
 import { lyricsFor } from "../../../server/src/lyrics";
+import { podcast, searchPodcasts } from "../../../server/src/podcasts";
 import { discover } from "../../../server/src/profile";
 import { findVideoFor, radio, search, suggestions } from "../../../server/src/search";
 import { HttpError, VIDEO_ID } from "../../../server/src/types";
@@ -254,6 +257,9 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
       if (!YT_PLAYLIST_ID.test(id)) throw fail(400, "invalidYtPlaylist");
       return ytPlaylistPage(id, getLang());
     }, signal),
+  searchPodcasts: (q, signal) => call(() => searchPodcasts(q.trim().slice(0, 200), getLang()), signal),
+  podcast: (id, more, signal) => call(() => podcast(id, getLang(), more), signal),
+  searchLive: (q, signal) => call(() => searchLive(q.trim().slice(0, 200), getLang()), signal),
   videoFor: (t) => call(() => findVideoFor(t.id, t.title, t.artist, t.duration)),
   lyrics: (t, signal) =>
     call(() => lyricsFor({ id: t.id, title: t.title, artist: t.artist, album: t.album, duration: t.duration }), signal),
@@ -432,6 +438,20 @@ export const streamSource = (id: string, kind: "audio" | "video" = "audio", heig
   server && offline
     ? offline.streamSource(id, () => server.streamUrl(id, kind, height), () => phoneStream(id))
     : phoneStream(id);
+
+/**
+ * A live stream: connected, the server's (one AAC stream through FFmpeg); on its own, or with the server out of reach,
+ * YouTube's HLS playlist, which the phones' players play themselves.
+ */
+export const liveSource = (id: string): Promise<string> =>
+  server && offline ? offline.streamSource(id, () => server.streamUrl(id, "live"), () => phoneLive(id)) : phoneLive(id);
+
+const phoneLive = (id: string): Promise<string> =>
+  liveManifest(id, LIVE_CLIENTS, getLang()).catch(() => {
+    throw new ApiError(404, tr(getLang(), msg("liveUnavailable")));
+  });
+/** The clients that give a live stream's HLS playlist (tried in 12/2026: VISIONOS and ANDROID do, IOS doesn't). */
+const LIVE_CLIENTS = ["VISIONOS", "ANDROID"];
 
 export async function explainStreamError(url: string, error?: MediaError | null): Promise<{ message: string }> {
   // The server's stream: the server says why, if it's still there.

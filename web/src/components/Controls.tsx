@@ -29,6 +29,7 @@ import {
   selectShownPosition,
   selectShownStatus,
   usePlayer,
+  selectShown,
 } from "../player/player";
 import { useLibrary } from "../stores/library";
 import { IconButton, PlayDisc } from "./IconButton";
@@ -118,6 +119,16 @@ export function Scrubber({ touch = false, className }: { touch?: boolean; classN
   const seek = usePlayer((s) => s.seek);
   const [scrub, setScrub] = useState<number | null>(null);
   const shown = scrub ?? position;
+  // A live stream has no length and no "where": "Live" in place of the bar.
+  const live = usePlayer((s) => selectShown(s)?.kind === "live");
+  if (live) {
+    return (
+      <div className={cn("flex h-5 items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-danger", className)}>
+        <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-danger" />
+        {t.live.onAir}
+      </div>
+    );
+  }
 
   const time = <span className="w-10 shrink-0 font-mono text-[11px] text-fg-3 tabular-nums">{formatTime(shown)}</span>;
   const total = <span className="w-10 shrink-0 text-right font-mono text-[11px] text-fg-3 tabular-nums">{formatTime(duration)}</span>;

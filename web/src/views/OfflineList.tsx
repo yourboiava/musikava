@@ -34,7 +34,7 @@ export default function OfflineList() {
 
   const { title, sub, art, tracks, collection } = useMemo(() => {
     const none = { title: "", sub: "", art: "", tracks: [] as Track[], collection: null as string | null };
-    if (kind === "all") return { ...none, title: t.downloads.all, sub: t.downloads.allBody, tracks: inOrder(Object.values(entries)).map((e) => e.track) };
+    if (kind === "all") return { ...none, title: t.downloads.all, sub: t.downloads.allBody, tracks: inOrder(Object.values(entries)).map((e) => e.track).filter((x) => x.kind !== "episode") };
     if (kind === "files") return { ...none, title: t.downloads.yourFiles, sub: t.downloads.fileTrack, tracks: personal.map(personalTrack) };
     if (kind === "top") {
       const top = Object.values(entries)

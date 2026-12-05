@@ -12,7 +12,8 @@ export interface Track {
   duration: number;
   thumb: string;
   art: string;
-  kind: "song" | "video";
+  /** A podcast episode or a live stream: played like the music, never counted with it (stats, history, radio). */
+  kind: "song" | "video" | "episode" | "live";
 }
 
 export interface Playlist {

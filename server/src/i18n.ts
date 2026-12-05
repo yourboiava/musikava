@@ -81,6 +81,9 @@ const en = {
   ytdlpFailed: "yt-dlp failed.",
   ytdlpOutdated: "{detail} YouTube may have changed: update yt-dlp in Settings.",
   noAudio: "No audio format available for this video.",
+  podcastNotFound: "Podcast not found.",
+  podcastUnavailable: "YouTube Music didn't answer for this podcast. Try again in a moment.",
+  liveUnavailable: "This stream isn't live right now, or YouTube didn't give its audio.",
   noSdVideo: "This video has no combined SD version. Use HD.",
   streamRefused: "YouTube refused the stream (HTTP {status}). Try updating yt-dlp in Settings.",
   noWinget: "yt-dlp wasn't found and winget isn't available. Install it manually: https://github.com/yt-dlp/yt-dlp",
@@ -94,6 +97,7 @@ const en = {
   toolMissing: "{tool} wasn't found on this computer.",
   downloadFailed: "Downloading {tool} failed (HTTP {status}).",
   ffmpegPackage: "Unexpected FFmpeg package.",
+  ffmpegMissing: "FFmpeg is missing: live streams need it.",
 };
 
 export type MsgKey = keyof typeof en;
@@ -173,6 +177,9 @@ const pt: Record<MsgKey, string> = {
   ytdlpFailed: "Falha no yt-dlp.",
   ytdlpOutdated: "{detail} O YouTube pode ter mudado: atualize o yt-dlp em Ajustes.",
   noAudio: "Nenhum formato de áudio disponível para este vídeo.",
+  podcastNotFound: "Podcast não encontrado.",
+  podcastUnavailable: "O YouTube Music não respondeu para este podcast. Tente de novo daqui a pouco.",
+  liveUnavailable: "Esta transmissão não está ao vivo agora, ou o YouTube não deu o áudio dela.",
   noSdVideo: "Este vídeo não tem versão SD combinada. Use HD.",
   streamRefused: "O YouTube recusou o stream (HTTP {status}). Tente atualizar o yt-dlp em Ajustes.",
   noWinget: "yt-dlp não encontrado e o winget não está disponível. Instale manualmente: https://github.com/yt-dlp/yt-dlp",
@@ -186,6 +193,7 @@ const pt: Record<MsgKey, string> = {
   toolMissing: "{tool} não encontrado neste computador.",
   downloadFailed: "Download de {tool} falhou (HTTP {status}).",
   ffmpegPackage: "Pacote do FFmpeg inesperado.",
+  ffmpegMissing: "Falta o FFmpeg: as transmissões ao vivo precisam dele.",
 };
 
 const it: Record<MsgKey, string> = {
@@ -263,6 +271,9 @@ const it: Record<MsgKey, string> = {
   ytdlpFailed: "yt-dlp ha riscontrato un errore.",
   ytdlpOutdated: "{detail} YouTube potrebbe essere cambiato: aggiorna yt-dlp in Impostazioni.",
   noAudio: "Nessun formato audio disponibile per questo video.",
+  podcastNotFound: "Podcast non trovato.",
+  podcastUnavailable: "YouTube Music non ha risposto per questo podcast. Riprova tra poco.",
+  liveUnavailable: "Questo stream non è in diretta adesso, oppure YouTube non ne ha dato l'audio.",
   noSdVideo: "Questo video non ha una versione SD combinata. Usa HD.",
   streamRefused: "YouTube ha rifiutato lo stream (HTTP {status}). Prova ad aggiornare yt-dlp in Impostazioni.",
   noWinget: "yt-dlp non trovato e winget non è disponibile. Installalo manualmente: https://github.com/yt-dlp/yt-dlp",
@@ -276,6 +287,7 @@ const it: Record<MsgKey, string> = {
   toolMissing: "{tool} non è stato trovato su questo computer.",
   downloadFailed: "Download di {tool} non riuscito (HTTP {status}).",
   ffmpegPackage: "Pacchetto FFmpeg imprevisto.",
+  ffmpegMissing: "Manca FFmpeg: serve per gli stream live.",
 };
 
 // Not every message is translated yet: the missing ones are said in English.
@@ -313,6 +325,9 @@ const vi: Partial<Record<MsgKey, string>> = {
   ytdlpFailed: "yt-dlp thất bại.",
   ytdlpOutdated: "{detail} YouTube có thể đã thay đổi: cập nhật yt-dlp trong Cài đặt.",
   noAudio: "Không có định dạng âm thanh nào cho video này.",
+  podcastNotFound: "Không tìm thấy podcast.",
+  podcastUnavailable: "YouTube Music không phản hồi cho podcast này. Hãy thử lại sau.",
+  liveUnavailable: "Luồng này hiện không phát trực tiếp, hoặc YouTube không cung cấp âm thanh.",
   noSdVideo: "Video này không có bản SD ghép sẵn. Dùng HD.",
   streamRefused: "YouTube từ chối luồng phát (HTTP {status}). Thử cập nhật yt-dlp trong Cài đặt.",
   noWinget: "Không tìm thấy yt-dlp và winget không khả dụng. Cài thủ công: https://github.com/yt-dlp/yt-dlp",

@@ -48,7 +48,9 @@ import LibraryAll from "./views/LibraryAll";
 import Profile from "./views/Profile";
 import Stats from "./views/Stats";
 import Rewind from "./views/Rewind";
+import Live from "./views/Live";
 import Offline from "./views/Offline";
+import Podcasts, { PodcastShow } from "./views/Podcasts";
 import Room from "./views/Room";
 import OfflineList from "./views/OfflineList";
 import Search from "./views/Search";
@@ -244,6 +246,9 @@ export default function App() {
               <Route path="/playlist/:id" element={<Collection kind="playlist" />} />
               <Route path={paths.offline} element={<Offline />} />
               <Route path={paths.room} element={<Room />} />
+              <Route path={paths.podcasts} element={<Podcasts />} />
+              <Route path="/podcasts/:id" element={<PodcastShow />} />
+              <Route path={paths.live} element={<Live />} />
               <Route path="/offline/:kind/:key?" element={<OfflineList />} />
               <Route path="*" element={<Home />} />
             </Routes>

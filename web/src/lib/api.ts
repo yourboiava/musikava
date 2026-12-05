@@ -26,6 +26,9 @@ if (setKey) {
 export const streamSource = (id: string, kind: "audio" | "video", height: number): string | Promise<string> =>
   http.streamPath(id, kind, height);
 
+/** A live stream's audio: the server's, one endless AAC stream through FFmpeg (server/src/liveStream.ts). */
+export const liveSource = (id: string): string | Promise<string> => http.streamPath(id, "live", 0);
+
 // Saving and sharing the way a browser (and the desktop app) does it: see webShare.ts.
 export { saveFile, shareFile, shareImage, shareLink, shareNeedsTap, type ShareResult } from "./webShare";
 

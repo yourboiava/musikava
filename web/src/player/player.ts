@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { getT, useT } from "../i18n";
-import { api, capabilities, explainStreamError, link, streamSource, systemMedia, type ApiError, type ErrorCode } from "../lib/api";
+import { api, capabilities, explainStreamError, link, liveSource, streamSource, systemMedia, type ApiError, type ErrorCode } from "../lib/api";
 import { createAudio } from "../lib/audio";
 import { APP_NAME } from "../lib/brand";
 import { desktop } from "../lib/desktop";
@@ -389,6 +389,9 @@ const videoWanted = (preferVideo: boolean) => preferVideo && capabilities.video 
 const needsClipLookup = (track: Track, preferVideo: boolean) =>
   videoWanted(preferVideo) && track.kind === "song" && !clipFor.has(track.id) && !isPersonal(track.id);
 
+/** Music, as opposed to a podcast episode or a live stream: only music counts (stats, history) and goes on as a radio. */
+export const isMusic = (track: Track | undefined): boolean => track?.kind === "song" || track?.kind === "video";
+
 /** No progress for this long while it should play: treated like a stream error. */
 const STALL_MS = 20_000;
 /** Connected to a server, after this long the server is checked: gone, the stream comes from the phone at once. */
@@ -552,7 +555,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const live = () => loaded === mine;
     // The server downloads the quality first (and SD too, for a video without YouTube's ready-made SD stream).
     const download = kind === "video" && (height !== SD || sdFor.get(id) === false);
-    pendingSeek = opts.startAt ?? 0;
+    // A live stream has no "where it was": it plays from now.
+    pendingSeek = track.kind === "live" ? 0 : (opts.startAt ?? 0);
     // The same track again from where it was (a retry, Audio/Video switched): the same play. Anything else is a new one.
     const key = `${index}:${track.id}`;
     if (key !== listening.key || !(pendingSeek > 0)) listening = { key, seconds: 0, last: -1, counted: false };
@@ -580,7 +584,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const begin = (h: number) => {
       // Downloaded on this device (or a file of your own): played from the file, no connection needed. Otherwise
       // the server's proxy URL is known right away; on Android the stream is first resolved on the phone.
-      const source = (kind === "audio" && localSource(track.id)) || streamSource(mediaIdFor(track, kind), kind, h);
+      const source =
+        (kind === "audio" && localSource(track.id)) ||
+        (track.kind === "live" ? liveSource(track.id) : streamSource(mediaIdFor(track, kind), kind, h));
       if (typeof source === "string") start(source);
       else
         source.then(
@@ -884,7 +890,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   function warmAudio(track: Track) {
-    if (isPersonal(track.id)) return;
+    if (isPersonal(track.id) || track.kind === "live") return;
     // An older server without the cache: the stream at least resolved ahead. Downloaded: nothing to fetch.
     if (!localSource(track.id)) api.prefetchAudio(track.id).catch(() => api.prepare(track.id).catch(() => {}));
     learnGain(track.id);
@@ -941,13 +947,16 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const length = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : track.duration;
     if (listening.seconds < (length > 0 ? Math.min(PLAY_COUNTS_AFTER, length / 2) : PLAY_COUNTS_AFTER)) return;
     listening.counted = true;
-    // Your own files aren't counted: they're not YouTube's, and they stay on this device.
-    if (!isPersonal(track.id)) useLibrary.getState().recordPlay(track);
+    // Your own files aren't counted: they're not YouTube's, and they stay on this device. Nor are podcasts and live
+    // streams: they're kept apart from the music (stats, history, Replay).
+    if (!isPersonal(track.id) && isMusic(track)) useLibrary.getState().recordPlay(track);
   }
 
   function onEnded() {
     const s = get();
     if (s.sleep === "track") return asleep();
+    // A live stream that stopped (the connection dropped, YouTube moved it on): tuned in again, like a radio.
+    if (s.queue[s.index]?.kind === "live") return load(s.index, { autoplay: true });
     if (s.repeat === "one") {
       const media = activeMedia();
       if (media) {
@@ -958,7 +967,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     }
     if (s.index < s.queue.length - 1) return load(s.index + 1);
     if (s.repeat === "all" && s.queue.length) return load(0);
-    if (s.autoRadio) return void continueWithRadio();
+    // A radio follows music only: the end of an episode is the end.
+    if (s.autoRadio && isMusic(s.queue[s.index])) return void continueWithRadio();
     set({ status: "paused", position: 0 });
   }
 

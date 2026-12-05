@@ -86,3 +86,22 @@ export async function directAudio(id: string, clients: string[], lang?: Lang): P
   }
   throw new Error(reason);
 }
+
+/**
+ * A live stream's HLS playlist, for the phones' players (Android's web view and iOS play HLS themselves). youtubei.js
+ * doesn't keep it: the raw answer does. Throws when no client gives one (not live, or refused).
+ */
+export async function liveManifest(id: string, clients: string[], lang?: Lang): Promise<string> {
+  let reason = "";
+  for (const client of clients) {
+    try {
+      const r: any = await withClient((yt) => yt.actions.execute("/player", { videoId: id, client: client as never }), lang);
+      const url = r?.data?.streamingData?.hlsManifestUrl;
+      if (typeof url === "string" && url.startsWith("https://")) return url;
+      reason = text(r?.data?.playabilityStatus?.reason) || reason;
+    } catch (e) {
+      reason = (e as Error).message || reason;
+    }
+  }
+  throw new Error(reason);
+}

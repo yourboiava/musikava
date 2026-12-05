@@ -115,7 +115,7 @@ export function serverBackend(url: string) {
       const path = http.streamPath(id, "audio", 0);
       return { url: url + path + (st ? `?st=${encodeURIComponent(st)}` : ""), headers: { ...HEADERS } };
     },
-    async streamUrl(id: string, kind: "audio" | "video" = "audio", height = 360): Promise<string> {
+    async streamUrl(id: string, kind: "audio" | "video" | "live" = "audio", height = 360): Promise<string> {
       const st = await linkToken(`${id}/${kind}`);
       const path = http.streamPath(id, kind, height);
       const direct = url + path + (st ? `${path.includes("?") ? "&" : "?"}st=${encodeURIComponent(st)}` : "");

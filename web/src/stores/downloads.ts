@@ -142,6 +142,13 @@ export function cleanName(name: string): string {
 
 export const estimateBytes = (track: Track) => (track.duration > 0 ? track.duration : UNKNOWN_SECONDS) * BYTES_PER_SECOND;
 export const toMb = (bytes: number) => Math.max(0, Math.round(bytes / MB));
+/** Downloaded episodes, newest first: the Podcasts page lists them, apart from the music. */
+export const downloadedEpisodes = (entries: Record<string, DownloadEntry>): Track[] =>
+  Object.values(entries)
+    .filter((e) => e.track.kind === "episode")
+    .sort((a, b) => b.at - a.at)
+    .map((e) => e.track);
+
 export const usedBytes = (entries: Record<string, DownloadEntry>) => Object.values(entries).reduce((n, e) => n + (e.bytes || 0), 0);
 export const isPersonal = (id: string) => id.startsWith(PERSONAL);
 export const collectionKey = (kind: OfflineCollection["kind"], id: string) => `${kind}:${id}`;

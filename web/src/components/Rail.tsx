@@ -1,5 +1,7 @@
 import {
   BooksIcon,
+  BroadcastIcon,
+  MicrophoneStageIcon,
   CloudArrowDownIcon,
   UserCircleIcon,
   ClockCounterClockwiseIcon,
@@ -28,6 +30,8 @@ const nav = [
   { to: paths.home, key: "home", Icon: HouseIcon, end: true },
   { to: paths.search, key: "search", Icon: MagnifyingGlassIcon, end: false },
   { to: paths.library, key: "library", Icon: BooksIcon, end: false },
+  { to: paths.podcasts, key: "podcasts", Icon: MicrophoneStageIcon, end: false },
+  { to: paths.live, key: "live", Icon: BroadcastIcon, end: false },
   { to: paths.offline, key: "offline", Icon: CloudArrowDownIcon, end: false },
   { to: paths.profile, key: "profile", Icon: UserCircleIcon, end: false },
 ] as const;

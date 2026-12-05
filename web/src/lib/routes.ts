@@ -32,6 +32,10 @@ export const paths = {
   offline: "/offline",
   /** The room this device is in (hosting or a guest): what plays, what's next, who's there. */
   room: "/room",
+  /** Podcasts and live streams: sections of their own, apart from the music. */
+  podcasts: "/podcasts",
+  podcast: (id: string) => `/podcasts/${encodeURIComponent(id)}`,
+  live: "/live",
   offlineList: (kind: OfflineKind, key = "") => `/offline/${kind}${key ? `/${encodeURIComponent(key)}` : ""}`,
 };
 

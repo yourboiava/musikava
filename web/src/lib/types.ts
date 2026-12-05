@@ -12,8 +12,31 @@ export interface Track {
   duration: number;
   thumb: string;
   art: string;
-  kind: "song" | "video";
+  /** A podcast episode or a live stream: played like the music, never counted with it (stats, history, radio). */
+  kind: "song" | "video" | "episode" | "live";
 }
+
+/** A podcast show (server/src/podcasts.ts). */
+export interface PodcastCard {
+  id: string;
+  title: string;
+  author: string;
+  thumb: string;
+  art: string;
+}
+
+/** An episode: a track, with when it came out as YouTube words it. */
+export type Episode = Track & { kind: "episode"; published: string };
+
+export interface PodcastPage extends PodcastCard {
+  description: string;
+  episodes: Episode[];
+  /** Where the next (older) episodes are, when there are more. */
+  more?: string;
+}
+
+/** A live stream (server/src/live.ts): a station, with how many watch it. */
+export type Station = Track & { kind: "live"; watching: string };
 
 export interface Playlist {
   id: string;

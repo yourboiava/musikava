@@ -1,4 +1,4 @@
-import { BooksIcon, CloudArrowDownIcon, HouseIcon, MagnifyingGlassIcon, UserCircleIcon } from "@phosphor-icons/react";
+import { BooksIcon, BroadcastIcon, MicrophoneStageIcon, CloudArrowDownIcon, HouseIcon, MagnifyingGlassIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { cn } from "../lib/format";
 import { useT } from "../i18n";
@@ -13,6 +13,8 @@ const tabs = [
   { to: paths.home, key: "home", Icon: HouseIcon, end: true },
   { to: paths.search, key: "search", Icon: MagnifyingGlassIcon, end: false },
   { to: paths.library, key: "library", Icon: BooksIcon, end: false },
+  { to: paths.podcasts, key: "podcasts", Icon: MicrophoneStageIcon, end: false },
+  { to: paths.live, key: "live", Icon: BroadcastIcon, end: false },
   { to: paths.offline, key: "offline", Icon: CloudArrowDownIcon, end: false },
   { to: paths.profile, key: "profile", Icon: UserCircleIcon, end: false },
 ] as const;
@@ -27,7 +29,8 @@ export function TabBar() {
       aria-label={t.nav.main}
       className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/85 backdrop-blur-xl"
     >
-      <ul className={cn("mx-auto grid h-16 max-w-md", shown.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
+      {/* Music, podcasts and live streams side by side: as many columns as tabs, labels smaller past five. */}
+      <ul className={cn("mx-auto grid h-16 max-w-xl", shown.length > 5 && "[&_a]:text-[10px]")} style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
         {shown.map(({ to, key, Icon, end }) => (
           <li key={to}>
             <NavLink

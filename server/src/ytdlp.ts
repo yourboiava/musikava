@@ -615,3 +615,11 @@ export async function ytdlpSearch(query: string, limit = 20) {
   };
   return data.entries ?? [];
 }
+
+/** A live stream's audio-only HLS playlist (YouTube's formats 234 and 233), for FFmpeg to read (liveStream.ts). */
+export async function liveAudioUrl(id: string): Promise<string> {
+  const out = await run(["-g", "--no-playlist", "--no-warnings", "-f", "234/233/bestaudio/best", `https://www.youtube.com/watch?v=${id}`], RESOLVE_TIMEOUT_MS);
+  const url = out.trim().split("\n")[0];
+  if (!url?.startsWith("https://")) throw new HttpError(404, msg("liveUnavailable"));
+  return url;
+}
