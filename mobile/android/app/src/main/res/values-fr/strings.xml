@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="playback_channel">Lecture</string>
+    <string name="playback_play">Lire</string>
+    <string name="playback_pause">Pause</string>
+    <string name="playback_next">Suivant</string>
+    <string name="playback_previous">Précédent</string>
+    <string name="car_open_app">Ouvre Musikava sur ton téléphone</string>
+    <string name="car_open_app_hint">L\'app s\'ouvre toute seule si c\'est autorisé dans Paramètres > Android Auto, ou dès que le téléphone est déverrouillé</string>
+    <string name="downloads_channel">Téléchargements</string>
+    <string name="downloads_title">Téléchargement pour l\'écoute hors ligne</string>
+    <string name="car_favorite">Ajouter aux favoris</string>
+    <string name="car_unfavorite">Retirer des favoris</string>
+    <string name="car_radio">Radio à partir de ce titre</string>
+    <string name="car_lyrics_on">Afficher les paroles</string>
+    <string name="car_lyrics_off">Masquer les paroles</string>
+    <string name="car_shuffle_on">Activer la lecture aléatoire</string>
+    <string name="car_shuffle_off">Désactiver la lecture aléatoire</string>
+    <string name="car_repeat_all">Tout répéter</string>
+    <string name="car_repeat_one">Répéter ce titre</string>
+    <string name="car_repeat_off">Ne pas répéter</string>
+</resources>

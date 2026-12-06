@@ -90,11 +90,11 @@ function trustProxy(v: string): boolean | string[] {
 }
 
 /** "it", "IT", "it-IT", "it_IT.UTF-8" -> "it"; "pt", "pt-BR" -> "pt-BR"; unknown or unset -> "en". */
-export function appLangOf(v: string | undefined): "en" | "pt-BR" | "it" | "vi" {
+export function appLangOf(v: string | undefined): "en" | "pt-BR" | "it" | "vi" | "de" | "fr" | "es" {
   const code = (v ?? "").trim().toLowerCase().split(/[-_.]/)[0];
-  return code === "it" ? "it" : code === "pt" ? "pt-BR" : code === "vi" ? "vi" : "en";
+  return code === "it" ? "it" : code === "pt" ? "pt-BR" : code === "vi" ? "vi" : code === "de" ? "de" : code === "fr" ? "fr" : code === "es" ? "es" : "en";
 }
 
-function youtubeHl(lang: "en" | "pt-BR" | "it" | "vi") {
+function youtubeHl(lang: "en" | "pt-BR" | "it" | "vi" | "de" | "fr" | "es") {
   return lang === "pt-BR" ? "pt" : lang;
 }

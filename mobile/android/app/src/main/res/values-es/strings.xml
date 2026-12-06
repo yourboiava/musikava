@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="playback_channel">Reproducción</string>
+    <string name="playback_play">Reproducir</string>
+    <string name="playback_pause">Pausa</string>
+    <string name="playback_next">Siguiente</string>
+    <string name="playback_previous">Anterior</string>
+    <string name="car_open_app">Abre Musikava en tu teléfono</string>
+    <string name="car_open_app_hint">Se abre solo si lo permites en Ajustes, Android Auto, o en cuanto se desbloquee el teléfono</string>
+    <string name="downloads_channel">Descargas</string>
+    <string name="downloads_title">Descargando para escuchar sin conexión</string>
+    <string name="car_favorite">Añadir a favoritos</string>
+    <string name="car_unfavorite">Quitar de favoritos</string>
+    <string name="car_radio">Radio de esta canción</string>
+    <string name="car_lyrics_on">Mostrar la letra</string>
+    <string name="car_lyrics_off">Ocultar la letra</string>
+    <string name="car_shuffle_on">Aleatorio activado</string>
+    <string name="car_shuffle_off">Aleatorio desactivado</string>
+    <string name="car_repeat_all">Repetir todo</string>
+    <string name="car_repeat_one">Repetir esta canción</string>
+    <string name="car_repeat_off">Repetir desactivado</string>
+</resources>

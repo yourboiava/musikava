@@ -607,6 +607,9 @@ export const it: Messages = {
 
   settings: {
     tabs: { general: "Generali", appearance: "Aspetto", listening: "Ascolto", library: "Libreria", advanced: "Avanzate" },
+    support: "Sostieni Musikava",
+    supportBody: "Musikava è gratis e senza pubblicità. Se ti piace, un caffè aiuta a mandarla avanti.",
+    supportButton: "Offrimi un caffè su Ko-fi",
     playback: "Riproduzione",
     evenVolume: "Stesso volume per ogni brano",
     evenVolumeBody: "Abbassa i brani più forti al livello di YouTube.",

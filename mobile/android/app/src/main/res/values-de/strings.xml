@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="playback_channel">Wiedergabe</string>
+    <string name="playback_play">Abspielen</string>
+    <string name="playback_pause">Pause</string>
+    <string name="playback_next">Weiter</string>
+    <string name="playback_previous">Zurück</string>
+    <string name="car_open_app">Öffne Musikava auf deinem Handy</string>
+    <string name="car_open_app_hint">Die App öffnet sich von selbst, wenn das in den Einstellungen unter Android Auto erlaubt ist, oder sobald das Handy entsperrt ist</string>
+    <string name="downloads_channel">Downloads</string>
+    <string name="downloads_title">Download für offline</string>
+    <string name="car_favorite">Zu Favoriten hinzufügen</string>
+    <string name="car_unfavorite">Aus Favoriten entfernen</string>
+    <string name="car_radio">Radio zu diesem Song</string>
+    <string name="car_lyrics_on">Songtext anzeigen</string>
+    <string name="car_lyrics_off">Songtext ausblenden</string>
+    <string name="car_shuffle_on">Zufallswiedergabe an</string>
+    <string name="car_shuffle_off">Zufallswiedergabe aus</string>
+    <string name="car_repeat_all">Alle wiederholen</string>
+    <string name="car_repeat_one">Diesen Song wiederholen</string>
+    <string name="car_repeat_off">Wiederholen aus</string>
+</resources>

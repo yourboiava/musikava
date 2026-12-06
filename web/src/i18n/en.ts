@@ -615,6 +615,9 @@ export const en = {
   settings: {
     /** The groups Settings is split in. */
     tabs: { general: "General", appearance: "Look", listening: "Listening", library: "Library", advanced: "Advanced" },
+    support: "Support Musikava",
+    supportBody: "Musikava is free and has no ads. If you like it, a coffee helps keep it going.",
+    supportButton: "Support me on Ko-fi",
     playback: "Playback",
     evenVolume: "The same volume for every track",
     evenVolumeBody: "Turns loud tracks down to YouTube's level.",

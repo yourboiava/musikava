@@ -193,7 +193,7 @@ function cleanSettings(v: Record<string, unknown>): AccountSettings {
 }
 
 const GREET_NAME_MAX = 40;
-const APP_LANGS = new Set(["en", "pt-BR", "it", "vi"]);
+const APP_LANGS = new Set(["en", "pt-BR", "it", "vi", "de", "fr", "es"]);
 
 /** The profile's "most played lately". */
 const PROFILE_RANGE_MS = 91 * 24 * 3600_000;

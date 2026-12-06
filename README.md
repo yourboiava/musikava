@@ -16,6 +16,8 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux** 
 
 **[Download](https://github.com/yourboiava/musike/releases/latest)** · [Docker](#docker) · [Configuration](#configuration)
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/M0Y222IE94)
+
 </div>
 
 > Musikava is a fork of [Musike](https://github.com/Ernani1234/musike) by Ernani Neto (MIT, see [LICENSE](LICENSE)). It adds one library shared by every device through your own server, accounts, listening statistics, remote control between devices, offline downloads and Android Auto. Releases come from the `local` branch; `community` is where changes are tried first.
@@ -76,7 +78,7 @@ The Windows and Linux apps run the same server inside themselves, with their own
 
 **Look**
 - Light and dark themes, a rainbow or any accent colour (presets, picker, saved colours on your account), configurable Home
-- English, Italian, Brazilian Portuguese, Vietnamese
+- English, Italian, German, French, Spanish, Brazilian Portuguese, Vietnamese
 
 ## Install
 
@@ -260,7 +262,7 @@ Server environment variables, all optional:
 | `MUSIKE_AUTH` | | `on`: [accounts](#accounts) |
 | `MUSIKE_TRUST_PROXY` | | Behind a reverse proxy: `true` or its addresses (`172.16.0.0/12`) |
 | `MUSIKE_ALLOWED_ORIGINS` | | Other public addresses, for proxies that rewrite `Host` |
-| `MUSIKE_LANG` | `en` | Default language: `en`, `it`, `pt-BR`, `vi` |
+| `MUSIKE_LANG` | `en` | Default language: `en`, `it`, `de`, `fr`, `es`, `pt-BR`, `vi` |
 | `MUSIKE_LOCATION` | `BR` | Country for YouTube Music results (`IT`, `US`) |
 | `MUSIKE_DIRECT_AUDIO` | `first` | `off`: yt-dlp first instead of YouTube's API (slower) |
 | `MUSIKE_DATA_DIR` | `/data` in Docker | Library folder |

@@ -4,25 +4,31 @@ import { en, type Messages } from "./en";
 import { withEnglish } from "./fallback";
 import { it } from "./it";
 import { pt } from "./pt";
+import { de } from "./de";
+import { es } from "./es";
+import { fr } from "./fr";
 import { vi } from "./vi";
 
 export type { Messages };
-export type Lang = "en" | "pt-BR" | "it" | "vi";
+export type Lang = "en" | "pt-BR" | "it" | "vi" | "de" | "fr" | "es";
 
 /** Each language named in itself, as language pickers do. */
 export const LANGUAGES: { id: Lang; name: string }[] = [
   { id: "en", name: "English" },
   { id: "pt-BR", name: "Português (Brasil)" },
   { id: "it", name: "Italiano" },
+  { id: "de", name: "Deutsch" },
+  { id: "es", name: "Español" },
+  { id: "fr", name: "Français" },
   { id: "vi", name: "Tiếng Việt" },
 ];
 
-const MESSAGES: Record<Lang, Messages> = { en, "pt-BR": pt, it, vi: withEnglish(vi) };
+const MESSAGES: Record<Lang, Messages> = { en, "pt-BR": pt, it, vi: withEnglish(vi), de, fr, es };
 const KEY = "musike:lang";
 /** The server's MUSIKE_LANG, last seen: the language until the user picks one. */
 const DEFAULT_KEY = "musike:lang-default";
 
-export const isLang = (v: unknown): v is Lang => v === "en" || v === "pt-BR" || v === "it" || v === "vi";
+export const isLang = (v: unknown): v is Lang => v === "en" || v === "pt-BR" || v === "it" || v === "vi" || v === "de" || v === "fr" || v === "es";
 
 /** The language picked on this device (or brought by the account), if any. */
 export const chosen = (): Lang | null => {

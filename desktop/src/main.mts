@@ -69,9 +69,9 @@ interface WindowState {
 const stateFile = path.join(userData, "window.json");
 
 // The language picked in the web app, kept here so the splash screen (shown before the web app loads) uses it too.
-type Lang = "en" | "pt-BR" | "it" | "vi";
+type Lang = "en" | "pt-BR" | "it" | "vi" | "de" | "fr" | "es";
 const settingsFile = path.join(userData, "settings.json");
-const isLang = (v: unknown): v is Lang => v === "en" || v === "pt-BR" || v === "it" || v === "vi";
+const isLang = (v: unknown): v is Lang => v === "en" || v === "pt-BR" || v === "it" || v === "vi" || v === "de" || v === "fr" || v === "es";
 
 /**
  * `server`: the Musike server the app shows, instead of this computer's own library (Settings > Server);
@@ -161,6 +161,9 @@ const SERVER_DOWN: Record<Lang, (url: string) => string> = {
   "pt-BR": (url) => `nenhum servidor Musikava responde em ${url}.`,
   it: (url) => `nessun server Musikava risponde a ${url}.`,
   vi: (url) => `không có máy chủ Musikava nào trả lời tại ${url}.`,
+  de: (url) => `unter ${url} antwortet kein Musikava-Server.`,
+  fr: (url) => `aucun serveur Musikava ne répond à ${url}.`,
+  es: (url) => `ningún servidor de Musikava responde en ${url}.`,
 };
 
 // Asked before a server's own page connects the app to a server.
@@ -169,6 +172,9 @@ const CONNECT: Record<Lang, { buttons: string[]; message: (url: string) => strin
   "pt-BR": { buttons: ["Conectar", "Cancelar"], message: (url) => `Conectar o Musikava a ${url}?` },
   it: { buttons: ["Connetti", "Annulla"], message: (url) => `Connettere Musikava a ${url}?` },
   vi: { buttons: ["Kết nối", "Hủy"], message: (url) => `Kết nối Musikava với ${url}?` },
+  de: { buttons: ["Verbinden", "Abbrechen"], message: (url) => `Musikava mit ${url} verbinden?` },
+  fr: { buttons: ["Connecter", "Annuler"], message: (url) => `Connecter Musikava à ${url} ?` },
+  es: { buttons: ["Conectar", "Cancelar"], message: (url) => `¿Conectar Musikava a ${url}?` },
 };
 
 function readWindowState(): WindowState {

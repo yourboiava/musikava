@@ -608,6 +608,9 @@ export const pt: Messages = {
 
   settings: {
     tabs: { general: "Geral", appearance: "Aparência", listening: "Reprodução", library: "Biblioteca", advanced: "Avançado" },
+    support: "Apoie o Musikava",
+    supportBody: "O Musikava é grátis e sem anúncios. Se você gosta, um café ajuda a mantê-lo.",
+    supportButton: "Me apoie no Ko-fi",
     playback: "Reprodução",
     evenVolume: "O mesmo volume em todas as músicas",
     evenVolumeBody: "Músicas altas são abaixadas ao nível de referência do YouTube, neste aparelho. Num servidor precisa do áudio direto (MUSIKE_DIRECT_AUDIO=first).",

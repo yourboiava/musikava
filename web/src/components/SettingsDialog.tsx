@@ -1,6 +1,7 @@
 import {
   ArrowsClockwiseIcon,
   CheckCircleIcon,
+  CoffeeIcon,
   DownloadSimpleIcon,
   CarProfileIcon,
   MoonIcon,
@@ -201,6 +202,7 @@ export function SettingsDialog() {
             </section>
             <ShareSection />
             <AppUpdateSection />
+            <SupportSection />
           </>
         )}
 
@@ -396,6 +398,33 @@ function ShareSection() {
           ["ytmusic", t.share.ytmusic],
         ]}
       />
+    </section>
+  );
+}
+
+/** Ko-fi's page for the project. */
+const KOFI_URL = "https://ko-fi.com/M0Y222IE94";
+
+/**
+ * Support on Ko-fi: a plain link in the accent, at the end of General, never anywhere else. Ko-fi's own widget would
+ * load their script into the app (blocked by its CSP, and nothing to run in the car or offline); the link does the same.
+ */
+function SupportSection() {
+  const t = useT();
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="flex items-center gap-1.5 text-xs font-medium text-fg-3">
+        <CoffeeIcon size={14} /> {t.settings.support}
+      </h3>
+      <p className="text-sm text-fg-2">{t.settings.supportBody}</p>
+      <a
+        href={KOFI_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex h-10 items-center gap-2 self-start rounded-full bg-accent px-4 text-sm font-semibold whitespace-nowrap text-accent-ink transition-transform active:scale-[0.97]"
+      >
+        <CoffeeIcon size={18} weight="fill" /> {t.settings.supportButton}
+      </a>
     </section>
   );
 }
