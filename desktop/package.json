@@ -94,7 +94,7 @@
       "category": "AudioVideo",
       "synopsis": "Your music, uninterrupted.",
       "description": "A personal music player for YouTube's catalog: songs and music videos, with no ads and no account.",
-      "maintainer": "Musikava <https://github.com/yourboiava/musike>"
+      "maintainer": "Musikava <https://github.com/yourboiava/musikava>"
     },
     "deb": {
       "packageName": "musike"

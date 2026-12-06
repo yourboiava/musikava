@@ -29,8 +29,8 @@ export const config = {
    * The GitHub repository whose latest release the server keeps for its apps to update from (Settings > Update the
    * app): its APK, Windows installer and IPA, in data/updates. MUSIKE_UPDATE_REPO="" turns it off.
    */
-  updateRepo: /^[\w.-]+\/[\w.-]+$/.test(process.env.MUSIKE_UPDATE_REPO ?? "yourboiava/musike")
-    ? (process.env.MUSIKE_UPDATE_REPO ?? "yourboiava/musike")
+  updateRepo: /^[\w.-]+\/[\w.-]+$/.test(process.env.MUSIKE_UPDATE_REPO ?? "yourboiava/musikava")
+    ? (process.env.MUSIKE_UPDATE_REPO ?? "yourboiava/musikava")
     : null,
   /**
    * Which builds the server keeps: "release" (default), the repository's latest release; "community", the

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Musikava server on the home network is often plain http (the app warns about it), or https with a certificate
+     from its own authority (Caddy's, see docker-compose.yml): one the user installed in Android's settings is trusted
+     too, by the web view and by Android's HTTP stack alike. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

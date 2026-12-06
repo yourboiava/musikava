@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, net, safeStorage, screen, session, shell } from "electron";
 import type { RunningServer } from "../../server/src/app.js";
 import { backupLibraryOnUpdate } from "./backup.js";
 import { clientDir, registerClientBridge, startClient, type Client } from "./client.js";
@@ -143,10 +143,11 @@ function serverAddress(input: unknown): string | null {
   }
 }
 
-/** Does a Musike server answer there? */
+/** Does a Musike server answer there? Chromium's stack, like the app's: it trusts the certificate authorities installed
+ * in the system (a server's own, see docker-compose.yml), Node's fetch only its own list. */
 async function reachable(url: string): Promise<boolean> {
   try {
-    const res = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(8000) });
+    const res = await net.fetch(`${url}/api/health`, { signal: AbortSignal.timeout(8000) });
     const body = res.ok ? ((await res.json()) as { ok?: unknown }) : null;
     return body?.ok === true;
   } catch {

@@ -14,7 +14,7 @@ import { text, withClient } from "./search.js";
 export const DEFAULT_CLIENTS = ["VISIONOS"];
 // This fork's list first, so it can add or swap clients itself; the original's if this fork's can't be read.
 const REMOTE_CONFIGS = [
-  "https://raw.githubusercontent.com/yourboiava/musike/local/mobile/streaming.json",
+  "https://raw.githubusercontent.com/yourboiava/musikava/local/mobile/streaming.json",
   "https://raw.githubusercontent.com/Ernani1234/musike/main/mobile/streaming.json",
 ];
 

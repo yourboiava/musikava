@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assetsOf } from "../src/appUpdates.ts";
 
-const asset = (name: string, url = `https://github.com/yourboiava/musike/releases/download/t/${name}`) => ({ name, size: 10, browser_download_url: url });
+const asset = (name: string, url = `https://github.com/yourboiava/musikava/releases/download/t/${name}`) => ({ name, size: 10, browser_download_url: url });
 
 test("each platform gets its own asset from the release", () => {
   const out = assetsOf({

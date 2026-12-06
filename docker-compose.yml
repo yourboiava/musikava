@@ -1,12 +1,15 @@
-# Musikava on any machine with Docker: docker compose up -d, then open http://<this machine>:4180
+# Musikava on any machine with Docker: docker compose up -d, then open https://<this machine> (the README's "HTTPS"
+# says how each device trusts its certificate, once).
 services:
   musike:
-    image: ghcr.io/yourboiava/musike:latest # this fork; ghcr.io/ernani1234/musike is the original
+    image: ghcr.io/yourboiava/musikava:latest # ghcr.io/ernani1234/musike is Musike, the app Musikava comes from
     # Or build it from this folder instead (then: docker compose up -d --build):
     # build: .
     container_name: musike
     ports:
-      - "4180:4180"
+      # Only Caddy, on this machine, reaches Musikava: devices come through it, over https. Plain http on the
+      # network as well: "4180:4180" (then set MUSIKE_TRUST_PROXY below to "127.0.0.1,172.16.0.0/12").
+      - "127.0.0.1:${MUSIKAVA_PORT:-4180}:4180"
     volumes:
       - musike-data:/data # library: playlists, favorites, history
       - musike-cache:/cache # HD videos already downloaded
@@ -31,7 +34,8 @@ services:
       # MUSIKE_VIDEO_MAX_HEIGHT: "2160" # offer video up to 4K (default 1080)
       # MUSIKE_BACKUPS: "14"            # daily library copies kept in /data/backups (default 7)
       # YTDLP_CHANNEL: "nightly"   # keeps yt-dlp up to date on that channel
-      # MUSIKE_TRUST_PROXY: "true" # behind a reverse proxy
+      # Caddy is the proxy in front: it says which address and protocol (https) each request came with.
+      MUSIKE_TRUST_PROXY: "true"
     depends_on: [pot]
     restart: unless-stopped
     # Nothing in Musikava needs root's powers: none are given, and none can be gained later.
@@ -49,6 +53,77 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # https in front of Musikava, with no domain needed: Caddy makes its own certificate authority and, on the first
+  # visit, a certificate for whatever address this machine is reached at (192.168.1.10, musikava.lan...). Its http
+  # port gives that authority's certificate to the devices that should trust it: http://<this machine>/musikava-ca.crt.
+  # Ports 80 and 443; if those are taken, others in a .env next to this file: MUSIKAVA_HTTP_PORT=10080,
+  # MUSIKAVA_HTTPS_PORT=10443 (and MUSIKAVA_PORT instead of Musikava's own 4180 on this machine).
+  # On the host's network: a phone reaching an IP sends no name, and Caddy then goes by the address it was reached
+  # at, which behind Docker's port mapping would be the container's own.
+  caddy:
+    image: caddy:2
+    container_name: musike-caddy
+    network_mode: host
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy-data:/data # the certificate authority: keep it, or every device must trust a new one
+      - caddy-config:/config
+      # Your own certificate (see the Caddyfile below): put cert.pem and key.pem in ./certs and uncomment.
+      # - ./certs:/certs:ro
+    depends_on: [musike]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+
+configs:
+  caddyfile:
+    content: |
+      {
+        # Caddy can't add its authority to this container's trust store, and nothing here needs it.
+        skip_install_trust
+        http_port ${MUSIKAVA_HTTP_PORT:-80}
+        https_port ${MUSIKAVA_HTTPS_PORT:-443}
+        # A certificate is made for an address the first time it's visited: Caddy asks itself (below) first.
+        on_demand_tls {
+          ask http://127.0.0.1:5571/
+        }
+      }
+
+      # Any address may have one: the certificates come from this machine's own authority, not a public one.
+      http://127.0.0.1:5571 {
+        bind 127.0.0.1
+        respond 200
+      }
+
+      http:// {
+        # The authority's certificate, for devices to trust (the README's "HTTPS").
+        handle /musikava-ca.crt {
+          root * /data/caddy/pki/authorities/local
+          rewrite * /root.crt
+          header Content-Type application/x-x509-ca-cert
+          file_server
+        }
+        handle {
+          redir https://{host}:${MUSIKAVA_HTTPS_PORT:-443}{uri}
+        }
+      }
+
+      # Your own certificate instead of this machine's:
+      # - a domain that points here, with ports 80 and 443 open to the internet: put it in place of "https://"
+      #   and delete the tls block, Caddy gets one from Let's Encrypt and renews it;
+      # - certificate files: replace the tls block with "tls /certs/cert.pem /certs/key.pem" (and mount ./certs above).
+      https:// {
+        tls internal {
+          on_demand
+        }
+        reverse_proxy 127.0.0.1:${MUSIKAVA_PORT:-4180}
+      }
+
 volumes:
   musike-data:
   musike-cache:
+  caddy-data:
+  caddy-config:

@@ -14,7 +14,7 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux** 
 ![Windows and Linux](https://img.shields.io/badge/desktop-Windows%20%7C%20Linux-e11d2a?style=flat-square&labelColor=121318)
 ![Docker](https://img.shields.io/badge/docker-amd64%20%7C%20arm64-e11d2a?style=flat-square&labelColor=121318)
 
-**[Download](https://github.com/yourboiava/musike/releases/latest)** · [Docker](#docker) · [Configuration](#configuration)
+**[Download](https://github.com/yourboiava/musikava/releases/latest)** · [Docker](#docker) · [Configuration](#configuration)
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/M0Y222IE94)
 
@@ -82,7 +82,7 @@ The Windows and Linux apps run the same server inside themselves, with their own
 
 ## Install
 
-Downloads are in [the latest release](https://github.com/yourboiava/musike/releases/latest).
+Downloads are in [the latest release](https://github.com/yourboiava/musikava/releases/latest).
 
 | Platform | File | Tested |
 |---|---|---|
@@ -90,7 +90,7 @@ Downloads are in [the latest release](https://github.com/yourboiava/musike/relea
 | Windows 10/11 | `...-Windows.exe` | Yes |
 | Linux x64 / arm64 | `...-Linux-x64.AppImage`, `.deb` | **No** |
 | iPhone | `...-iOS.ipa` (not signed) | **No** |
-| Server | `ghcr.io/yourboiava/musike:latest` | Yes |
+| Server | `ghcr.io/yourboiava/musikava:latest` | Yes |
 
 macOS isn't built by this fork: `pnpm install && pnpm --filter musike-desktop dist:mac` on a Mac (untested).
 
@@ -108,7 +108,7 @@ Run the installer. It installs for your user only (no admin), and keeps the libr
 
 ### Linux
 
-> **Not tested.** Built by CI from the same code as the Windows app, never run on a Linux PC by this fork. Reports are welcome in [Issues](https://github.com/yourboiava/musike/issues).
+> **Not tested.** Built by CI from the same code as the Windows app, never run on a Linux PC by this fork. Reports are welcome in [Issues](https://github.com/yourboiava/musikava/issues).
 
 - **AppImage** (any distribution): `chmod +x Musikava-Setup-*-Linux-x64.AppImage` and run it. On Ubuntu 22.04 and later it may need FUSE 2: `sudo apt install libfuse2` (`libfuse2t64` on 24.04).
 - **.deb** (Debian, Ubuntu, Mint): `sudo apt install ./Musikava-Setup-*-Linux-x64.deb`, then **Musikava** in the app menu.
@@ -135,45 +135,24 @@ Without signing anything, a server's page can be added to the Home Screen from S
 
 ### Docker
 
-For a home server or a NAS (amd64, arm64). The image has yt-dlp, Deno and FFmpeg inside.
-
-```yaml
-services:
-  musike:
-    image: ghcr.io/yourboiava/musike:latest
-    ports: ["4180:4180"]
-    volumes:
-      - musike-data:/data    # library
-      - musike-cache:/cache  # downloaded videos
-    environment:
-      MUSIKE_AUTH: "on"        # accounts
-      MUSIKE_LOCATION: "IT"    # country for results
-      MUSIKE_LANG: "it"        # default language
-      YTDLP_EXTRA_ARGS: "--extractor-args youtubepot-bgutilhttp:base_url=http://pot:4416"
-    depends_on: [pot]
-    restart: unless-stopped
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-  pot: # proof-of-origin tokens: fewer "confirm you're not a bot"
-    image: brainicism/bgutil-ytdlp-pot-provider:2.0.2
-    init: true
-    restart: unless-stopped
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-volumes:
-  musike-data:
-  musike-cache:
-```
+For a home server or a NAS (amd64, arm64). The image has yt-dlp, Deno and FFmpeg inside. Download [docker-compose.yml](docker-compose.yml) into a folder of its own, then:
 
 ```bash
-docker compose up -d        # open http://<server>:4180 and create the admin
+docker compose up -d        # open https://<server> and create the admin
 docker logs musike          # the setup code the admin form asks for
 docker compose pull && docker compose up -d   # update
 ```
 
-The commented [docker-compose.yml](docker-compose.yml) is the same file; uncomment `build: .` in it to build the image from source (`docker compose up -d --build`).
+It starts Musikava, the proof-of-origin service for yt-dlp and [Caddy](https://caddyserver.com) in front, for **https out of the box**: no domain needed (see [HTTPS](#https)). Caddy wants ports 80 and 443 on the server; if something already uses them, put other ones in a `.env` file next to `docker-compose.yml`:
 
-**Behind a VPN:** put Musikava and `pot` in the network of a VPN container such as [gluetun](https://github.com/qdm12/gluetun), which then publishes the port (`pot` is then at `127.0.0.1:4416`). Keep the VPN key in `.env`, never in the compose file.
+```bash
+MUSIKAVA_HTTP_PORT=10080
+MUSIKAVA_HTTPS_PORT=10443
+```
+
+The file is commented; uncomment `build: .` in it to build the image from source (`docker compose up -d --build`).
+
+**Behind a VPN:** put Musikava and `pot` in the network of a VPN container such as [gluetun](https://github.com/qdm12/gluetun), which then publishes the port, `"127.0.0.1:4180:4180"` for Caddy (`pot` is then at `127.0.0.1:4416`). Keep the VPN key in `.env`, never in the compose file.
 
 ```yaml
   gluetun:
@@ -184,7 +163,7 @@ The commented [docker-compose.yml](docker-compose.yml) is the same file; uncomme
       VPN_SERVICE_PROVIDER: <your provider>
       VPN_TYPE: wireguard
       WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY}
-    ports: ["4180:4180"]
+    ports: ["127.0.0.1:4180:4180"]
   musike:
     network_mode: "service:gluetun"   # and no ports: of its own
 ```
@@ -207,7 +186,21 @@ With `MUSIKE_AUTH=on` everyone signs in and has their own library.
 
 ### HTTPS
 
-Plain `http://` works at home. With `https://` (a reverse proxy with a trusted certificate, a DNS-challenge certificate works without opening ports) you also get Devices, live changes between devices, installing the web app, and an encrypted connection. The proxy must pass WebSocket connections for `/api/sync`.
+Over https, the devices of one account stay in step (what's playing, on which device, skipping from any of them) and rooms work through the server. Caddy makes its own certificate authority and, the first time the server is visited at an address (`192.168.1.10`, `musikava.lan`...), a certificate for it. Each device trusts that authority **once**, then every certificate it makes is fine, including later ones:
+
+1. Open `http://<server>/musikava-ca.crt` on the device (port 80, or `MUSIKAVA_HTTP_PORT`) and save the file.
+2. Install it:
+   - **Android:** Settings > Security > More security settings > Encryption & credentials > Install a certificate > **CA certificate** (names vary by phone: search "CA certificate" in Settings).
+   - **iPhone:** open the downloaded profile in Settings > **Profile Downloaded** > Install, then Settings > General > About > **Certificate Trust Settings** and turn it on.
+   - **Windows:** double-click the file > Install Certificate > Current User > **Trusted Root Certification Authorities**. The Musikava app and Chrome or Edge use it; Firefox has its own list (Settings > Privacy & Security > Certificates > View Certificates > Authorities > Import).
+   - **macOS:** double-click it, then in Keychain Access set it to **Always Trust**. **Linux:** `sudo cp musikava-ca.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates`.
+3. Connect the app to `https://<server>` (Settings > Server).
+
+A browser that only needs to open the page can also just accept the warning once. The authority lives in the `caddy-data` volume: delete it and every device must trust the new one.
+
+**Your own certificate.** In `docker-compose.yml`, at the end of the Caddyfile: with a domain that points to the server and ports 80 and 443 open to the internet, put the domain in place of `https://` and delete the `tls internal` block (Caddy gets a Let's Encrypt certificate and renews it); with certificate files, replace that block with `tls /certs/cert.pem /certs/key.pem` and mount `./certs`. Then no device needs to install anything. Behind a reverse proxy of your own instead (Traefik, nginx), remove the `caddy` service and set `MUSIKE_TRUST_PROXY` to the proxy's address.
+
+The proxy must pass WebSocket connections for `/api/sync`. Plain `http://` still works at home, without devices in step.
 
 ### Radio playlist
 
@@ -272,7 +265,7 @@ Server environment variables, all optional:
 | `MUSIKE_BACKUPS` | `7` | Daily library copies kept (0: none) |
 | `MUSIKE_LIBRARY` | automatic | `sqlite` or `json` |
 | `MUSIKE_LASTFM_KEY` | | Last.fm key (Pro), optional |
-| `MUSIKE_UPDATE_REPO` | `yourboiava/musike` | Repository whose builds the server keeps for **Update the app** (empty: off) |
+| `MUSIKE_UPDATE_REPO` | `yourboiava/musikava` | Repository whose builds the server keeps for **Update the app** (empty: off) |
 | `MUSIKE_UPDATE_CHANNEL` | `release` | `community`: the `community-build` prerelease, rebuilt on every push to `community` (for a test server) |
 | `YTDLP_CHANNEL` | | `stable` or `nightly`: keeps yt-dlp updated |
 | `YTDLP_EXTRA_ARGS` | | Extra yt-dlp flags (pot provider, cookies) |
@@ -286,7 +279,7 @@ Server environment variables, all optional:
 - **Slow starts through the server:** `docker compose logs --since 1h musike | grep "slow stream start"`. High `heldMs` means YouTube holding the VPN's address back; high `resolveMs` means yt-dlp, so keep `MUSIKE_DIRECT_AUDIO` on.
 - **A browser tab doesn't start playing from another device:** browsers need one click on the page after each reload; the tab says **Click to play here**.
 - **Video mode shows the cover instead of a video:** Musikava found no official video for that song. It takes the artist's own upload, or a label's upload titled with the artist and "Official Video"; fan uploads, covers, lyric and live videos are left out, so the song keeps playing as audio.
-- **Android, iPhone and Linux issues:** open an [issue](https://github.com/yourboiava/musike/issues), with Settings > Android Auto's log for the car.
+- **Android, iPhone and Linux issues:** open an [issue](https://github.com/yourboiava/musikava/issues), with Settings > Android Auto's log for the car.
 
 ## Development
 
@@ -309,7 +302,7 @@ pnpm --filter @musike/mobile ipa          # iPhone (Mac with Xcode)
 
 CI (`.github/workflows`) builds the APK, the Windows and Linux apps and the IPA on every push to `local` and `community`; builds of `community` also go to the `community-build` prerelease. Every API route is in `server/src/app.ts`. To add a language, copy `web/src/i18n/pt.ts`, list it in `web/src/i18n/index.ts` and add the server messages in `server/src/i18n.ts`.
 
-Ideas and bugs for this fork: [Issues](https://github.com/yourboiava/musike/issues). For the original app: [Musike's](https://github.com/Ernani1234/musike/issues).
+Ideas and bugs for this fork: [Issues](https://github.com/yourboiava/musikava/issues). For the original app: [Musike's](https://github.com/Ernani1234/musike/issues).
 
 ## Legal notice
 
