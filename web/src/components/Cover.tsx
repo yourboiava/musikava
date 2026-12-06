@@ -16,8 +16,8 @@ export function Cover({ kind, tracks, className, iconSize = 40 }: { kind: CoverK
   }
   if (kind === "history") {
     return (
-      <span className={cn("grid place-items-center bg-surface-4 text-fg", className)}>
-        <ClockCounterClockwiseIcon size={iconSize} />
+      <span className={cn("grid place-items-center bg-accent text-accent-ink", className)}>
+        <ClockCounterClockwiseIcon size={iconSize} weight="bold" />
       </span>
     );
   }

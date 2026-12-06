@@ -170,7 +170,7 @@ export default function Collection({ kind }: Props) {
             </span>
             <p className="text-sm text-fg-2">{t.radio.hint}</p>
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex shrink-0 flex-wrap gap-2">
             <button
               type="button"
               onClick={() => void lib.regenerateRadio(playlist.id)}

@@ -243,8 +243,8 @@ export default function Home() {
               label={t.nav.recentlyPlayed}
               tracks={history}
               cover={
-                <span className="grid size-full place-items-center bg-surface-3 text-fg-2">
-                  <ClockCounterClockwiseIcon size={24} />
+                <span className="grid size-full place-items-center bg-accent-soft text-accent-text">
+                  <ClockCounterClockwiseIcon size={24} weight="bold" />
                 </span>
               }
             />

@@ -54,6 +54,14 @@ export function BarChart({ bars, height = 140, labelEvery = 1, title }: { bars: 
   );
 }
 
+/** A heat map row's cells as a mask: 24 rounded squares, each as opaque as that hour is busy (the same 7% sides as the cells). */
+function rowMask(row: number[], max: number): string {
+  const cells = row
+    .map((n, h) => (n ? `<rect x="${h + 0.07}" width=".86" height="1" rx=".2" fill-opacity="${(0.18 + 0.82 * (n / max)).toFixed(3)}"/>` : ""))
+    .join("");
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 1" preserveAspectRatio="none">${cells}</svg>`)}")`;
+}
+
 /** Weekdays by hours: the darker, the more you listen then. */
 export function HeatMap({ grid, rows, title, hint }: { grid: number[][]; rows: string[]; title: string; hint: (row: number, hour: number, n: number) => string }) {
   const [active, setActive] = useState<[number, number] | null>(null);
@@ -67,14 +75,16 @@ export function HeatMap({ grid, rows, title, hint }: { grid: number[][]; rows: s
         {grid.map((row, r) => (
           <div key={r} className="contents">
             <span className="text-[10px] leading-[14px] text-fg-3">{rows[r]}</span>
-            <div className="grid grid-cols-24 gap-[2px]">
+            <div className="relative grid grid-cols-24">
+              {/* The row's colour is one layer under its cells, each cell's strength a hole in its mask: one window onto
+                  the rainbow per row, not one per cell (168 of them made Replay stutter on phones). */}
+              <div className="pointer-events-none absolute inset-0 bg-accent" style={{ maskImage: rowMask(row, max), WebkitMaskImage: rowMask(row, max), maskSize: "100% 100%", WebkitMaskSize: "100% 100%" }} />
               {row.map((n, h) => (
                 <div
                   key={h}
                   onPointerEnter={() => setActive([r, h])}
                   onClick={() => setActive([r, h])}
-                  className={cn("h-[14px] rounded-[3px]", n ? "bg-accent" : "bg-surface-2", active?.[0] === r && active[1] === h && "ring-2 ring-fg")}
-                  style={n ? { opacity: 0.18 + 0.82 * (n / max) } : undefined}
+                  className={cn("relative mx-[7%] h-[14px] rounded-[3px]", !n && "bg-surface-2", active?.[0] === r && active[1] === h && "ring-2 ring-fg")}
                 />
               ))}
             </div>

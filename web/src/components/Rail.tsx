@@ -171,8 +171,8 @@ export function Rail() {
             </span>
           </RailLink>
           <RailLink to={paths.history} label={t.nav.recentlyPlayed} sub={t.nav.history}>
-            <span className="grid size-full place-items-center bg-surface-3 text-fg-2">
-              <ClockCounterClockwiseIcon size={20} />
+            <span className="grid size-full place-items-center bg-accent-soft text-accent-text">
+              <ClockCounterClockwiseIcon size={20} weight="bold" />
             </span>
           </RailLink>
           {radio && (

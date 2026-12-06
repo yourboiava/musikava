@@ -135,7 +135,7 @@ export default function Stats() {
         }
       />
 
-      <div role="radiogroup" aria-label={t.stats.period} className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-1 md:px-6">
+      <div role="radiogroup" aria-label={t.stats.period} className="no-scrollbar mt-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mt-2 md:px-6">
         {periods.map(([value, label]) => (
           <button
             key={value}

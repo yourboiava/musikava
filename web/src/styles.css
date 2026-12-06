@@ -162,6 +162,11 @@ html:not([data-accent="own"]) svg[data-rb] > * {
   visibility: hidden;
 }
 
+/* A pill button is one line high: its words never wrap (a narrow phone split "Salva playlist" mid-word). */
+button.rounded-full:is(.h-8, .h-9, .h-10, .h-11, .h-12) {
+  white-space: nowrap;
+}
+
 /*
  * While Rewind is open (Rewind.tsx sets data-rewind), the app under its opaque backdrop isn't drawn at all: every
  * rainbow window in it (the rail, the player bar, the page) would repaint each frame of the field for nothing.
