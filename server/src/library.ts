@@ -330,7 +330,7 @@ export function rankPlays(plays: PlayEntry[], artistId: string, name: string, li
     .slice(0, limit);
 }
 
-// Backup import: a library exported from any Musike instance (web, desktop, another computer).
+// Backup import: a library exported from any Musikava instance (web, desktop, another computer).
 
 const MAX_PLAYLISTS = 1000;
 const MAX_TRACKS = 5000;

@@ -6,12 +6,12 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 
 // The server with accounts on, in a data folder of its own; config.ts reads the environment when first imported.
-const dataDir = mkdtempSync(path.join(tmpdir(), "musike-test-"));
-process.env.MUSIKE_DATA_DIR = dataDir;
-process.env.MUSIKE_CACHE_DIR = path.join(dataDir, "cache");
-process.env.MUSIKE_AUTH = "on";
-process.env.MUSIKE_BACKUPS = "0";
-process.env.MUSIKE_UPDATE_REPO = "";
+const dataDir = mkdtempSync(path.join(tmpdir(), "musikava-test-"));
+process.env.MUSIKAVA_DATA_DIR = dataDir;
+process.env.MUSIKAVA_CACHE_DIR = path.join(dataDir, "cache");
+process.env.MUSIKAVA_AUTH = "on";
+process.env.MUSIKAVA_BACKUPS = "0";
+process.env.MUSIKAVA_UPDATE_REPO = "";
 // An app update the server keeps (appUpdates.ts), as if fetched from the latest release.
 mkdirSync(path.join(dataDir, "updates"));
 writeFileSync(path.join(dataDir, "updates", "android-app.apk"), "APK");
@@ -55,7 +55,7 @@ test("a percent-encoded /api/ needs a session too", async () => {
   const wipe = await fetch(`${base}/%61pi/library/import`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ backup: { format: "musike-backup", version: 1, library: {} }, mode: "replace" }),
+    body: JSON.stringify({ backup: { format: "musikava-backup", version: 1, library: {} }, mode: "replace" }),
   });
   assert.equal(wipe.status, 401);
 });

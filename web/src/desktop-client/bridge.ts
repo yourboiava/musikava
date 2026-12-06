@@ -6,6 +6,6 @@ import { desktop } from "../lib/desktop";
  */
 export function clientBridge() {
   const c = desktop?.client;
-  if (!c) throw new Error("This build runs in the Musike desktop app.");
+  if (!c) throw new Error("This build runs in the Musikava desktop app.");
   return c;
 }

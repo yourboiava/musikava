@@ -4,9 +4,9 @@ import path from "node:path";
 import { startServer } from "./app.js";
 import { accounts as accountsOf } from "./auth.js";
 import { config } from "./config.js";
-import { openDb } from "./db.js";
+import { dbFile, openDb } from "./db.js";
 
-// Command line, next to the running server (e.g. docker compose exec musike node server.mjs reset-password ava):
+// Command line, next to the running server (e.g. docker compose exec musikava node server.mjs reset-password ava):
 // a forgotten password, the owner's included, which no admin can reset from the app.
 if (process.argv[2] === "reset-password") {
   const username = process.argv[3];
@@ -14,7 +14,7 @@ if (process.argv[2] === "reset-password") {
     console.error("Usage: reset-password <username>");
     process.exit(2);
   }
-  const db = await openDb(path.join(config.dataDir, "musike.db"));
+  const db = await openDb(dbFile(config.dataDir));
   try {
     const { user, password } = await accountsOf(db).resetByName(username);
     console.log(`Temporary password for ${user.username}: ${password}`);
@@ -42,7 +42,7 @@ console.log(`  yt-dlp:  ${tools.ytdlp ?? "NOT FOUND (install it from Musikava's 
 if (!tools.deno) console.log(`  Deno:    not found (YouTube may fail without it)`);
 if (!tools.ffmpeg) console.log(`  FFmpeg:  not found (HD video unavailable)`);
 console.log(`  Data:    ${path.relative(process.cwd(), config.dataDir) || config.dataDir}`);
-console.log(`  Library: ${library === "sqlite" ? "musike.db (SQLite)" : "library.json"}`);
+console.log(`  Library: ${library === "sqlite" ? "musikava.db (SQLite)" : "library.json"}`);
 console.log(
   `  Accounts: ${accounts === "off" ? "off" : accounts === "setup" ? "on, waiting for the admin: open Musikava in a browser to choose the password" : "on"}${setupCode ? "" : "\n"}`,
 );

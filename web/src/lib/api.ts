@@ -1,16 +1,16 @@
-import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikeApi, type ServerLink, type SystemMedia } from "./apiTypes";
+import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikavaApi, type ServerLink, type SystemMedia } from "./apiTypes";
 import { desktop } from "./desktop";
 import { desktopConnection } from "./desktopConnection";
 import { desktopDownloads } from "./desktopDownloads";
 import { httpBackend } from "./httpApi";
 
-// The HTTP backend: the Musike server this page came from (web app, desktop app). The Android build swaps this module
+// The HTTP backend: the Musikava server this page came from (web app, desktop app). The Android build swaps this module
 // for native/api.ts.
 export * from "./apiTypes";
 
 const http = httpBackend({ base: "", fetch: (input, init) => fetch(input, init) });
 
-export const api: MusikeApi = http.api;
+export const api: MusikavaApi = http.api;
 
 // The desktop app with this computer's own library is its own server: the Last.fm key is set in its Settings.
 const setKey = desktop && !desktop.server ? desktop.setLastfmKey : undefined;
@@ -34,7 +34,7 @@ export { saveFile, shareFile, shareImage, shareLink, shareNeedsTap, type ShareRe
 
 /**
  * Downloads for offline listening: in the desktop app, into folders the person picks, fetched from the server this page
- * came from (this computer's own, or a Musike server's, with this page's sign-in). The browser streams only; the phone
+ * came from (this computer's own, or a Musikava server's, with this page's sign-in). The browser streams only; the phone
  * apps have their own (native/api.ts).
  */
 export const downloads: DownloadsBackend | null = desktop?.files
@@ -56,7 +56,7 @@ export const explainStreamError = (url: string, _error?: MediaError | null) => h
 
 /**
  * Where the library lives, for the apps: the Android app (native/api.ts) and the desktop app, which shows either
- * this computer's own library or a Musike server's pages. In a browser: null.
+ * this computer's own library or a Musikava server's pages. In a browser: null.
  */
 export const connection: Connection | null = desktop?.connect ? desktopConnection(desktop.connect, desktop.localLibrary, api) : null;
 

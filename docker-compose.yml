@@ -8,34 +8,34 @@ services:
     container_name: musikava
     ports:
       # Only Caddy, on this machine, reaches Musikava: devices come through it, over https. Plain http on the
-      # network as well: "4180:4180" (then set MUSIKE_TRUST_PROXY below to "127.0.0.1,172.16.0.0/12").
+      # network as well: "4180:4180" (then set MUSIKAVA_TRUST_PROXY below to "127.0.0.1,172.16.0.0/12").
       - "127.0.0.1:${MUSIKAVA_PORT:-4180}:4180"
     volumes:
-      - musike-data:/data # library: playlists, favorites, history (volume names kept from Musike: same data)
-      - musike-cache:/cache # HD videos already downloaded
+      - musikava-data:/data # library: playlists, favorites, history (from musike-data: see the 1.0 release notes)
+      - musikava-cache:/cache # HD videos already downloaded
     environment:
       # Accounts, each with its own library: open Musikava and create the admin, with the setup code from
       # "docker logs musikava".
-      MUSIKE_AUTH: "on"
+      MUSIKAVA_AUTH: "on"
       # Audio straight from YouTube, about half a second to start; yt-dlp when that's refused.
-      MUSIKE_DIRECT_AUDIO: "first"
+      MUSIKAVA_DIRECT_AUDIO: "first"
       # Your country, for search results (the default is BR).
-      MUSIKE_LOCATION: "IT"
-      MUSIKE_LANG: "it"
+      MUSIKAVA_LOCATION: "IT"
+      MUSIKAVA_LANG: "it"
       # Genres (statistics, genre pages, radio towards a genre) come from MusicBrainz and ListenBrainz, no key needed.
       # Optional: a Last.fm API key, kept in .env, used instead while it works (Last.fm wants a Pro account for keys).
-      MUSIKE_LASTFM_KEY: ${MUSIKE_LASTFM_KEY:-}
+      MUSIKAVA_LASTFM_KEY: ${MUSIKAVA_LASTFM_KEY:-}
       # yt-dlp gets YouTube's proof-of-origin tokens from the "pot" service below. Cookies, if you add them, go
       # in the same line: "--extractor-args ... --cookies /data/cookies.txt".
       YTDLP_EXTRA_ARGS: "--extractor-args youtubepot-bgutilhttp:base_url=http://pot:4416"
       # HD video cache, in MB.
-      MUSIKE_CACHE_MAX_MB: "2048"
+      MUSIKAVA_CACHE_MAX_MB: "2048"
       # More in the README's Configuration table, for example:
-      # MUSIKE_VIDEO_MAX_HEIGHT: "2160" # offer video up to 4K (default 1080)
-      # MUSIKE_BACKUPS: "14"            # daily library copies kept in /data/backups (default 7)
+      # MUSIKAVA_VIDEO_MAX_HEIGHT: "2160" # offer video up to 4K (default 1080)
+      # MUSIKAVA_BACKUPS: "14"            # daily library copies kept in /data/backups (default 7)
       # YTDLP_CHANNEL: "nightly"   # keeps yt-dlp up to date on that channel
       # Caddy is the proxy in front: it says which address and protocol (https) each request came with.
-      MUSIKE_TRUST_PROXY: "true"
+      MUSIKAVA_TRUST_PROXY: "true"
     depends_on: [pot]
     restart: unless-stopped
     # Nothing in Musikava needs root's powers: none are given, and none can be gained later.
@@ -132,7 +132,7 @@ configs:
       }
 
 volumes:
-  musike-data:
-  musike-cache:
+  musikava-data:
+  musikava-cache:
   caddy-data:
   caddy-config:

@@ -13,7 +13,7 @@
 #
 # Not signed on purpose (no Apple account needed here): whoever installs it signs it with their own Apple ID
 # (AltStore, Sideloadly and the like). Not tried on an iPhone by this fork: the run starts it in the iOS Simulator
-# waits for its page to say it's up, and keeps a screenshot and the app's output (artifact musike-ios-simulator-...):
+# waits for its page to say it's up, and keeps a screenshot and the app's output (artifact musikava-ios-simulator-...):
 # that shows it opens, not that everything works.
 name: iOS IPA
 
@@ -101,11 +101,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The web app in phone mode, synced into the Xcode project, archived and zipped as an .ipa (mobile/scripts).
-      - run: pnpm --filter @musike/mobile ipa
+      - run: pnpm --filter @musikava/mobile ipa
       # In the run's artifacts even if the Simulator check below fails (only a passing run puts it in a release).
       - uses: actions/upload-artifact@v7
         with:
-          name: musike-ios-${{ github.ref_name }}-${{ github.run_number }}
+          name: musikava-ios-${{ github.ref_name }}-${{ github.run_number }}
           path: release/*-iOS.ipa
           if-no-files-found: error
           retention-days: 14
@@ -178,13 +178,13 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: musike-ios-simulator-${{ github.ref_name }}-${{ github.run_number }}
+          name: musikava-ios-simulator-${{ github.ref_name }}-${{ github.run_number }}
           path: shots/
           if-no-files-found: ignore
           retention-days: 14
 
   # The .ipa added to the release it was built for (on "local", the musikava-* release of this commit), or on the community
-  # branch to the community-build prerelease (the test server's, MUSIKE_UPDATE_CHANNEL=community). Only this job may
+  # branch to the community-build prerelease (the test server's, MUSIKAVA_UPDATE_CHANNEL=community). Only this job may
   # write to the repository's releases.
   attach:
     needs: [pick, ipa]
@@ -196,7 +196,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: musike-ios-${{ github.ref_name }}-${{ github.run_number }}
+          name: musikava-ios-${{ github.ref_name }}-${{ github.run_number }}
           path: ipa
       - env:
           GH_TOKEN: ${{ github.token }}

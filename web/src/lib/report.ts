@@ -124,7 +124,7 @@ export async function reportImage(stats: Stats, text: ReportText, accentHex: str
   c.fillRect(0, 0, W, 900);
 
   c.font = font(30, 700);
-  accentText("musike", M, 100);
+  accentText("musikava", M, 100);
   c.fillStyle = INK;
   c.font = font(64, 800);
   c.fillText(fit(text.title, W - 2 * M), M, 190);

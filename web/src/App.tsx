@@ -168,8 +168,8 @@ export default function App() {
       if (auth.enabled && auth.user?.role !== "admin") return;
       if (info.ytdlp.updateAvailable && latest) {
         try {
-          if (sessionStorage.getItem("musike:update-notice") === latest) return;
-          sessionStorage.setItem("musike:update-notice", latest);
+          if (sessionStorage.getItem("musikava:update-notice") === latest) return;
+          sessionStorage.setItem("musikava:update-notice", latest);
         } catch {
           /* private mode */
         }

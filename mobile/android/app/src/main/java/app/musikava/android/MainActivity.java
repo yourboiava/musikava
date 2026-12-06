@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import android.content.Intent;
 import android.graphics.Color;
@@ -13,13 +13,13 @@ import java.util.regex.Pattern;
 public class MainActivity extends BridgeActivity {
 
     /** Started by PlaybackService for Android Auto: the page loads (library, player) without covering the phone. */
-    static final String EXTRA_BACKGROUND = "app.musike.android.background";
+    static final String EXTRA_BACKGROUND = "app.musikava.android.background";
 
     private static final Pattern LINK = Pattern.compile("https?://\\S+");
 
     /**
-     * Share > Musike sends text ("https://youtu.be/..." or a title and a link): turned into the same intent as a link
-     * opened with Musike, which the App plugin hands to the page (appUrlOpen, getLaunchUrl). The page plays it.
+     * Share > Musikava sends text ("https://youtu.be/..." or a title and a link): turned into the same intent as a link
+     * opened with Musikava, which the App plugin hands to the page (appUrlOpen, getLaunchUrl). The page plays it.
      */
     private static void shareAsLink(Intent intent) {
         if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
@@ -48,11 +48,11 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         shareAsLink(getIntent());
         forgetPlayedLink(getIntent(), savedInstanceState != null);
-        registerPlugin(MusikePlaybackPlugin.class);
-        registerPlugin(MusikeAudioPlugin.class);
-        registerPlugin(MusikeDevicePlugin.class);
-        registerPlugin(MusikeStoragePlugin.class);
-        registerPlugin(MusikeLanPlugin.class);
+        registerPlugin(MusikavaPlaybackPlugin.class);
+        registerPlugin(MusikavaAudioPlugin.class);
+        registerPlugin(MusikavaDevicePlugin.class);
+        registerPlugin(MusikavaStoragePlugin.class);
+        registerPlugin(MusikavaLanPlugin.class);
         super.onCreate(savedInstanceState);
         // Downloaded songs play from the folder picked for them, seekable (see MediaWebViewClient).
         bridge.setWebViewClient(new MediaWebViewClient(bridge));

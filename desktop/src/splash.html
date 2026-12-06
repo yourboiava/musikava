@@ -236,7 +236,7 @@
           .join("");
       };
 
-      // `server`: a Musike server didn't answer; it can be left for this computer's own library.
+      // `server`: a Musikava server didn't answer; it can be left for this computer's own library.
       window.fail = (message, server) => {
         const status = document.getElementById("status");
         status.className = "error";
@@ -245,13 +245,13 @@
         buttons.className = "buttons";
         const retry = document.createElement("button");
         retry.textContent = t.retry;
-        retry.onclick = () => window.musikeDesktop.retry();
+        retry.onclick = () => window.musikavaDesktop.retry();
         buttons.appendChild(retry);
         if (server) {
           const local = document.createElement("button");
           local.textContent = t.local;
           local.className = "secondary";
-          local.onclick = () => window.musikeDesktop.connect(null);
+          local.onclick = () => window.musikavaDesktop.connect(null);
           buttons.appendChild(local);
         }
         document.querySelector("main").appendChild(buttons);

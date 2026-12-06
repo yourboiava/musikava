@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  CarPlay and Siri for a signed build (MusikeCarPlay.swift). Not used by the unsigned IPA, and not set in the project:
+  CarPlay and Siri for a signed build (MusikavaCarPlay.swift). Not used by the unsigned IPA, and not set in the project:
   an account without Apple's CarPlay permission couldn't build with it. With a developer account that has it:
   xcodebuild ... CODE_SIGN_ENTITLEMENTS=App/CarPlay.entitlements, or in Xcode, Signing and Capabilities,
   Code Signing Entitlements. Re-signing the IPA, the provisioning profile must list both.

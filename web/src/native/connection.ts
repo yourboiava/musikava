@@ -1,17 +1,17 @@
 import { Capacitor } from "@capacitor/core";
 import { getT } from "../i18n";
-import { ApiError, type Connection, type ErrorCode, type MusikeApi } from "../lib/apiTypes";
+import { ApiError, type Connection, type ErrorCode, type MusikavaApi } from "../lib/apiTypes";
 import { desktop } from "../lib/desktop";
 import { httpBackend } from "../lib/httpApi";
 import { nativeFetch } from "./http";
 
-// Where the Android app gets its library and music: the phone itself, or a Musike server with an account. Read once
+// Where the Android app gets its library and music: the phone itself, or a Musikava server with an account. Read once
 // at startup; switching restarts the app, so every part of it starts on the same side.
 
-const KEY = "musike:server";
-const TOKEN_KEY = "musike:server-token";
+const KEY = "musikava:server";
+const TOKEN_KEY = "musikava:server-token";
 /** Requests to the server say they come from the app (Android's HTTP stack would send Java's own User-Agent). */
-const HEADERS = { "user-agent": "Musike Android" };
+const HEADERS = { "user-agent": "Musikava Android" };
 
 interface Saved {
   mode: "device" | "server";
@@ -76,7 +76,7 @@ async function hmac(key: string, data: string): Promise<string> {
   return btoa(String.fromCharCode(...sig)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** The Musike server as the app's backend: its API with the app's token, and its stream proxy for the audio. */
+/** The Musikava server as the app's backend: its API with the app's token, and its stream proxy for the audio. */
 export function serverBackend(url: string) {
   const http = httpBackend({ base: url, fetch: nativeFetch, token, headers: HEADERS });
 
@@ -136,7 +136,7 @@ export function serverBackend(url: string) {
   };
 }
 
-export function makeConnection(saved: Saved, current: MusikeApi, phoneLibrary: () => Promise<unknown>): Connection {
+export function makeConnection(saved: Saved, current: MusikavaApi, phoneLibrary: () => Promise<unknown>): Connection {
   return {
     mode: saved.mode,
     url: saved.url,
@@ -163,7 +163,7 @@ export function makeConnection(saved: Saved, current: MusikeApi, phoneLibrary: (
 
     async uploadLocalLibrary() {
       const library = await phoneLibrary();
-      return current.importLibrary({ format: "musike-backup", version: 1, exportedAt: new Date().toISOString(), library }, "merge");
+      return current.importLibrary({ format: "musikava-backup", version: 1, exportedAt: new Date().toISOString(), library }, "merge");
     },
   };
 }

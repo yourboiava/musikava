@@ -295,7 +295,7 @@ const PLAY_COUNTS_AFTER = 30;
 /** The track being listened to, and for how long it has actually played (seeks don't count). */
 let listening = { key: "", seconds: 0, last: -1, counted: false };
 
-const STORAGE_KEY = "musike:player";
+const STORAGE_KEY = "musikava:player";
 
 interface Saved {
   evenVolume: boolean;
@@ -1711,7 +1711,7 @@ if ("mediaSession" in navigator) {
 }
 
 // The window's title: the track playing or paused, "Title · Artist" (the taskbar's preview on Windows, the browser's tab,
-// the installed app's window); "Musike" with nothing to play. The track shown: this device's or the one it controls.
+// the installed app's window); "Musikava" with nothing to play. The track shown: this device's or the one it controls.
 if (typeof document !== "undefined") {
   let lastTitle = "";
   const syncTitle = () => {

@@ -45,7 +45,7 @@ const en = {
   chartArtistsTitle: "Top artists {region}",
   weeklyMixTitle: "Weekly Mix",
   dailyMixTitle: "Daily Mix {n}",
-  lastfmOff: "Genres need a Last.fm API key: MUSIKE_LASTFM_KEY on the server, or in Settings in the app on its own.",
+  lastfmOff: "Genres need a Last.fm API key: MUSIKAVA_LASTFM_KEY on the server, or in Settings in the app on its own.",
   lastfmBadKey: "Last.fm doesn't take this API key. Copy it again from your API account on last.fm.",
   unknownGenre: 'No songs are tagged "{genre}": not a known genre. Check the spelling, or pick one of the suggestions.',
   lastfmFailed: "Last.fm didn't answer: {detail}",
@@ -141,7 +141,7 @@ const pt: Record<MsgKey, string> = {
   chartArtistsTitle: "Top artistas {region}",
   weeklyMixTitle: "Mix Semanal",
   dailyMixTitle: "Mix Diário {n}",
-  lastfmOff: "Os gêneros precisam de uma chave da API do Last.fm: MUSIKE_LASTFM_KEY no servidor, ou nos Ajustes no app sem servidor.",
+  lastfmOff: "Os gêneros precisam de uma chave da API do Last.fm: MUSIKAVA_LASTFM_KEY no servidor, ou nos Ajustes no app sem servidor.",
   lastfmBadKey: "O Last.fm não aceita esta chave da API. Copie-a de novo da sua conta de API no last.fm.",
   unknownGenre: 'Nenhuma música tem a tag "{genre}": não é um gênero conhecido. Confira como se escreve, ou escolha uma das sugestões.',
   lastfmFailed: "O Last.fm não respondeu: {detail}",
@@ -235,7 +235,7 @@ const it: Record<MsgKey, string> = {
   chartArtistsTitle: "Top artisti {region}",
   weeklyMixTitle: "Mix settimanale",
   dailyMixTitle: "Daily Mix {n}",
-  lastfmOff: "Per i generi serve una chiave API di Last.fm: MUSIKE_LASTFM_KEY sul server, o nelle Impostazioni nell'app senza server.",
+  lastfmOff: "Per i generi serve una chiave API di Last.fm: MUSIKAVA_LASTFM_KEY sul server, o nelle Impostazioni nell'app senza server.",
   lastfmBadKey: "Last.fm non accetta questa chiave API. Ricopiala dal tuo account API su last.fm.",
   unknownGenre: 'Nessun brano ha il tag "{genre}": non è un genere conosciuto. Controlla come si scrive, o scegline uno tra i suggerimenti.',
   lastfmFailed: "Last.fm non ha risposto: {detail}",
@@ -382,7 +382,7 @@ const de: Record<MsgKey, string> = {
   chartArtistsTitle: "Top-Künstler {region}",
   weeklyMixTitle: "Weekly Mix",
   dailyMixTitle: "Daily Mix {n}",
-  lastfmOff: "Genres brauchen einen Last.fm-API-Schlüssel: MUSIKE_LASTFM_KEY auf dem Server oder in den Einstellungen der eigenständigen App.",
+  lastfmOff: "Genres brauchen einen Last.fm-API-Schlüssel: MUSIKAVA_LASTFM_KEY auf dem Server oder in den Einstellungen der eigenständigen App.",
   lastfmBadKey: "Last.fm akzeptiert diesen API-Schlüssel nicht. Kopiere ihn noch mal aus deinem API-Konto auf last.fm.",
   unknownGenre: 'Keine Songs sind mit "{genre}" getaggt: kein bekanntes Genre. Prüf die Schreibweise oder wähle einen der Vorschläge.',
   lastfmFailed: "Last.fm hat nicht geantwortet: {detail}",
@@ -476,7 +476,7 @@ const fr: Record<MsgKey, string> = {
   chartArtistsTitle: "Top artistes {region}",
   weeklyMixTitle: "Weekly Mix",
   dailyMixTitle: "Daily Mix {n}",
-  lastfmOff: "Les genres demandent une clé API Last.fm : MUSIKE_LASTFM_KEY sur le serveur, ou dans les Paramètres de l'app utilisée seule.",
+  lastfmOff: "Les genres demandent une clé API Last.fm : MUSIKAVA_LASTFM_KEY sur le serveur, ou dans les Paramètres de l'app utilisée seule.",
   lastfmBadKey: "Last.fm n'accepte pas cette clé API. Copie-la à nouveau depuis ton compte API sur last.fm.",
   unknownGenre: "Aucun morceau n'est tagué « {genre} » : ce n'est pas un genre connu. Vérifie l'orthographe ou choisis une des suggestions.",
   lastfmFailed: "Last.fm n'a pas répondu : {detail}",
@@ -570,7 +570,7 @@ const es: Record<MsgKey, string> = {
   chartArtistsTitle: "Artistas top {region}",
   weeklyMixTitle: "Weekly Mix",
   dailyMixTitle: "Daily Mix {n}",
-  lastfmOff: "Los géneros necesitan una clave API de Last.fm: MUSIKE_LASTFM_KEY en el servidor, o en Ajustes en la app por sí sola.",
+  lastfmOff: "Los géneros necesitan una clave API de Last.fm: MUSIKAVA_LASTFM_KEY en el servidor, o en Ajustes en la app por sí sola.",
   lastfmBadKey: "Last.fm no acepta esta clave API. Vuelve a copiarla desde tu cuenta API en last.fm.",
   unknownGenre: 'Ninguna canción está etiquetada como "{genre}": no es un género conocido. Revisa cómo se escribe, o elige una de las sugerencias.',
   lastfmFailed: "Last.fm no respondió: {detail}",
@@ -647,7 +647,7 @@ export const isLang = (v: unknown): v is Lang => v === "en" || v === "pt-BR" || 
 
 /** The language a request asked for. The app always says; anything else (media elements, curl) gets English. */
 export function langOf(req: { headers: Record<string, string | string[] | undefined> }): Lang {
-  const asked = req.headers["x-musike-lang"];
+  const asked = req.headers["x-musikava-lang"] ?? req.headers["x-musike-lang"]; // x-musike-*: apps from before 1.0
   return isLang(asked) ? asked : "en";
 }
 

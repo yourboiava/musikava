@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-// Built against a Musike server (MUSIKE_SERVER_URL=https://musike.example.com): the app then loads that instance.
+// Built against a Musikava server (MUSIKAVA_SERVER_URL=https://musikava.example.com): the app then loads that instance.
 // Without it, the backend runs inside the app (see web/src/native).
-const serverUrl = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.MUSIKE_SERVER_URL;
+const serverUrl = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.MUSIKAVA_SERVER_URL;
 
 const config: CapacitorConfig = {
   appId: "app.musikava.android",
@@ -23,7 +23,7 @@ const config: CapacitorConfig = {
   ...(serverUrl ? { server: { url: serverUrl, cleartext: false } } : {}),
   plugins: {
     // Android's own HTTP stack for fetch, and its proxy at https://localhost/_capacitor_http_interceptor_: connected
-    // to a Musike server at an http:// address (Settings > Server), the audio comes through it, from the app's own
+    // to a Musikava server at an http:// address (Settings > Server), the audio comes through it, from the app's own
     // https origin, so the web view never loads http content itself.
     CapacitorHttp: {
       enabled: true,

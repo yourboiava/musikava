@@ -52,7 +52,7 @@ import { discover } from "../../../server/src/profile";
 import { findVideoFor, radio, search, suggestions } from "../../../server/src/search";
 import { HttpError, VIDEO_ID } from "../../../server/src/types";
 import { getLang, getT } from "../i18n";
-import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikeApi, type ProfileSettings, type ServerLink, type SystemInfo } from "../lib/apiTypes";
+import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikavaApi, type ProfileSettings, type ServerLink, type SystemInfo } from "../lib/apiTypes";
 import type { Track } from "../lib/types";
 import { desktop } from "../lib/desktop";
 import { desktopConnection } from "../lib/desktopConnection";
@@ -67,9 +67,9 @@ import { COPY_KEYS, offlineCapable, type EngineKeys } from "./offline";
 import { nativeStorage } from "./storage";
 import { forgetUrl, resolveAudio } from "./streams";
 
-// The Android backend: the Musike server's own code (search, genres, artists, albums, library), running on the
+// The Android backend: the Musikava server's own code (search, genres, artists, albums, library), running on the
 // phone instead of behind HTTP. The build swaps lib/api.ts for this module (see vite.config.ts).
-// Connected to a Musike server instead (Settings > Server), every request goes to that server (connection.ts).
+// Connected to a Musikava server instead (Settings > Server), every request goes to that server (connection.ts).
 export * from "../lib/apiTypes";
 
 const saved = savedConnection();
@@ -82,8 +82,8 @@ const fail = (status: number, key: MsgKey) => new ApiError(status, tr(getLang(),
 
 // Genres on the phone on its own: the Last.fm API key set in Settings (a server has its own), and the artists'
 // tags kept between launches.
-const LASTFM_KEY = "musike:lastfm-key";
-const LASTFM_SHELF = "musike:lastfm-tags";
+const LASTFM_KEY = "musikava:lastfm-key";
+const LASTFM_SHELF = "musikava:lastfm-tags";
 const readLocal = (k: string) => {
   try {
     return localStorage.getItem(k);
@@ -153,10 +153,10 @@ const SYSTEM: SystemInfo = {
 
 /** Where the phone on its own keeps its settings, picture and mix (the copy of a server account has its own: COPY_KEYS). */
 const PHONE_KEYS: EngineKeys = {
-  settings: "musike:account-settings",
-  image: "musike:profile-image",
-  mix: "musike:weekly-mix",
-  daily: "musike:daily-mixes",
+  settings: "musikava:account-settings",
+  image: "musikava:profile-image",
+  mix: "musikava:weekly-mix",
+  daily: "musikava:daily-mixes",
   who: "phone",
 };
 
@@ -165,7 +165,7 @@ const PHONE_KEYS: EngineKeys = {
  * `keys`: where that library's settings, picture and mix of the week are kept, so a server account's never mix with
  * the phone's own.
  */
-function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): MusikeApi {
+function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): MusikavaApi {
   const ACCOUNT_SETTINGS = keys.settings;
   const PROFILE_IMAGE = keys.image;
   const shelf = mixShelf(keys.mix);
@@ -386,7 +386,7 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
   importLibrary: (backup, mode) =>
     call(async () => {
       const b = (backup ?? {}) as { format?: unknown; version?: unknown; library?: unknown };
-      if (b.format !== "musike-backup") throw fail(400, "notBackup");
+      if (b.format !== "musikava-backup") throw fail(400, "notBackup");
       if (typeof b.version !== "number" || b.version > 1) throw fail(400, "newerBackup");
       return lib.importLibrary(b.library, mode);
     }),
@@ -415,7 +415,7 @@ const onThePhone = phoneApi(lib);
 /** Connected to a server: the server, or the phone with the account's copy while the server is out of reach. */
 const offline = server ? offlineCapable({ url: saved.url, server: server.api, phone: (copy) => phoneApi(copy, COPY_KEYS) }) : null;
 
-export const api: MusikeApi = offline ? offline.api : onThePhone;
+export const api: MusikavaApi = offline ? offline.api : onThePhone;
 
 /** Whether the server answers (connected to one), for Settings and to reload when it's back. */
 export const link: ServerLink | null = offline?.link ?? null;
@@ -463,7 +463,7 @@ export async function explainStreamError(url: string, error?: MediaError | null)
   return { message: navigator.onLine ? getT().player.streamFailed : getT().player.offline };
 }
 
-/** Where the library and the music come from: this phone, or a Musike server (Settings > Server). */
+/** Where the library and the music come from: this phone, or a Musikava server (Settings > Server). */
 // The phone's own library, with its plays' times, copied into an account (Settings > Server).
 // In the desktop app's client: Settings > Server is the app's (this computer's library, or a server).
 export const connection: Connection = desktop?.connect
@@ -550,7 +550,7 @@ export const capabilities = {
 const onAndroid = Capacitor.getPlatform() === "android";
 const onIos = Capacitor.getPlatform() === "ios";
 
-/** The YouTube app's own User-Agent: googlevideo serves the iPhone's links to it (as AVPlayer plays them, MusikeAudio.swift). */
+/** The YouTube app's own User-Agent: googlevideo serves the iPhone's links to it (as AVPlayer plays them, MusikavaAudio.swift). */
 const IOS_YOUTUBE_UA = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)";
 
 /**
@@ -588,7 +588,7 @@ export const downloads: DownloadsBackend | null = onAndroid
 export const startCar: (() => void) | null = carBridge ? () => void import("./car").then((m) => m.startCar()) : null;
 
 /**
- * YouTube links opened with Musike, or shared to it (MainActivity turns a share into the same link). The App plugin
+ * YouTube links opened with Musikava, or shared to it (MainActivity turns a share into the same link). The App plugin
  * keeps the one the app was started with until this listener asks for it.
  */
 export const openedLinks: ((open: (url: string) => void) => () => void) | null = (open) => {
@@ -620,13 +620,13 @@ export const car: CarSettings | null = onAndroid
 export const appFullscreen: ((on: boolean, landscape: boolean) => Promise<void>) | null = androidFullscreen;
 
 /** The launcher icon in a ready-made colour: Android swaps its launcher entry, iOS its alternate icon. */
-const iosIcon = (globalThis as { webkit?: { messageHandlers?: { musikeIcon?: { postMessage(message: unknown): void } } } }).webkit
-  ?.messageHandlers?.musikeIcon;
+const iosIcon = (globalThis as { webkit?: { messageHandlers?: { musikavaIcon?: { postMessage(message: unknown): void } } } }).webkit
+  ?.messageHandlers?.musikavaIcon;
 export const appIcon: ((id: string) => void) | null = onAndroid
   ? androidIcon
   : onIos && iosIcon
     ? (id) => iosIcon.postMessage(id)
     : null;
 
-/** Devices in step: only connected to a Musike server over https (see native/connection.ts). */
+/** Devices in step: only connected to a Musikava server over https (see native/connection.ts). */
 export const syncAddress: (() => Promise<string>) | null = server?.syncAddress ?? null;

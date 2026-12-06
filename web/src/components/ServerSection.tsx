@@ -12,7 +12,7 @@ import { Field } from "./AuthScreens";
 const action =
   "flex h-11 items-center justify-center gap-2 rounded-full bg-surface-1 px-4 text-sm font-medium ring-1 ring-line transition-[transform,background-color] hover:bg-surface-3 active:scale-[0.98] disabled:opacity-50";
 
-/** "Musike.home.arpa/", "https://musike.home.arpa" and "https://musike.home.arpa/": the same server. */
+/** "Musikava.home.arpa/", "https://musikava.home.arpa" and "https://musikava.home.arpa/": the same server. */
 function sameServer(typed: string, current: string): boolean {
   const norm = (v: string) => {
     const s = v.trim().replace(/\/+$/, "").toLowerCase();
@@ -32,7 +32,7 @@ export function InsecureNote({ url }: { url: string }) {
   );
 }
 
-/** The apps: the library and the music on this phone (computer), or on a Musike server (switching restarts the app). */
+/** The apps: the library and the music on this phone (computer), or on a Musikava server (switching restarts the app). */
 export function ServerSection() {
   const t = useT();
   // The same choice in the desktop app, about the computer.
@@ -77,7 +77,7 @@ export function ServerSection() {
         {(
           [
             ["device", DeviceIcon, words.thisPhone],
-            ["server", HardDrivesIcon, words.musikeServer],
+            ["server", HardDrivesIcon, words.musikavaServer],
           ] as const
         ).map(([value, Icon, label]) => (
           <button

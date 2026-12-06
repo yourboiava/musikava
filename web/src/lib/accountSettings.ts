@@ -12,7 +12,7 @@ export interface AccountSettings {
   profilePeriod: PeriodId | null;
   /** "" chosen empty (Home uses the account's username); null: never set on any device. */
   greetName: string | null;
-  /** Picked on any device; null: never picked (the server's MUSIKE_LANG until then). */
+  /** Picked on any device; null: never picked (the server's MUSIKAVA_LANG until then). */
   lang: Lang | null;
   /** Colours of one's own; null: never saved on any device. */
   savedColors: string[] | null;

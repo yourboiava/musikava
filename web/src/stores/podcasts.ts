@@ -8,7 +8,7 @@ import type { Episode, PodcastCard, Station } from "../lib/types";
  * when people want it on every device.
  */
 
-const KEY = "musike:podcasts";
+const KEY = "musikava:podcasts";
 const RECENT_STATIONS = 12;
 
 interface Saved {

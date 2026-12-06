@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import android.app.Activity;
 import android.content.ContentResolver;
@@ -43,11 +43,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * on the phone or on the SD card, kept across restarts (a persisted permission). Everything goes through the Storage
  * Access Framework, so no storage permission is needed and the files stay visible and outlive the app.
  *
- * Paths are relative to the picked folder ("Musike/Artist/Album/01 - Title.m4a"). The page plays a file through
- * MediaWebViewClient (/_musike_media/...), which serves it with proper Range answers.
+ * Paths are relative to the picked folder ("Musikava/Artist/Album/01 - Title.m4a"). The page plays a file through
+ * MediaWebViewClient (/_musikava_media/...), which serves it with proper Range answers.
  */
-@CapacitorPlugin(name = "MusikeStorage")
-public class MusikeStoragePlugin extends Plugin {
+@CapacitorPlugin(name = "MusikavaStorage")
+public class MusikavaStoragePlugin extends Plugin {
 
     private static final String DIR_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
     /** Files are made with this type so that the provider keeps the name as given (no extension of its own). */
@@ -238,7 +238,7 @@ public class MusikeStoragePlugin extends Plugin {
 
     /**
      * A file the app made (by its uri, or its `path` in the tree). Its folder `dir` goes too when nothing is left in
-     * it, and so on up, but never `keep` or above it ("Musike"): no empty album folders left behind.
+     * it, and so on up, but never `keep` or above it ("Musikava"): no empty album folders left behind.
      */
     @PluginMethod
     public void remove(PluginCall call) {

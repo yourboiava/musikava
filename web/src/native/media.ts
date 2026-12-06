@@ -13,7 +13,7 @@ export interface CarInfo {
 }
 
 /**
- * Bridge to the app's Android side (MusikePlaybackPlugin.java): a foreground service with a media session,
+ * Bridge to the app's Android side (MusikavaPlaybackPlugin.java): a foreground service with a media session,
  * so music keeps playing with the screen off and the notification, lock screen and headphone buttons work.
  */
 interface PlaybackPlugin {
@@ -65,7 +65,7 @@ interface AudioPlugin {
 }
 
 const noop = async () => {};
-export const Playback = registerPlugin<PlaybackPlugin>("MusikePlayback", {
+export const Playback = registerPlugin<PlaybackPlugin>("MusikavaPlayback", {
   // In a desktop browser (development), there is nothing to drive.
   web: () => ({
     update: noop,
@@ -80,17 +80,17 @@ export const Playback = registerPlugin<PlaybackPlugin>("MusikePlayback", {
 });
 
 /**
- * Bridge to the app's iOS side (ios/App/App/MusikePlayback.swift). iOS has no Capacitor plugin here: the web view's
+ * Bridge to the app's iOS side (ios/App/App/MusikavaPlayback.swift). iOS has no Capacitor plugin here: the web view's
  * own message handler carries the now-playing info, and the lock screen's buttons come back as
- * window.__musikeMediaAction(), the same actions the Android plugin sends.
+ * window.__musikavaMediaAction(), the same actions the Android plugin sends.
  */
 interface MessageBridge {
   postMessage(message: unknown): void;
 }
 
 const iosBridge = (
-  globalThis as { webkit?: { messageHandlers?: { musikeMedia?: MessageBridge } } }
-).webkit?.messageHandlers?.musikeMedia;
+  globalThis as { webkit?: { messageHandlers?: { musikavaMedia?: MessageBridge } } }
+).webkit?.messageHandlers?.musikavaMedia;
 
 // The system advances the position on its own while playing; only real changes need sending.
 let last = { playing: false, position: 0, duration: 0, at: 0 };
@@ -149,7 +149,7 @@ const iosMedia: SystemMedia = {
     iosBridge?.postMessage({ type: "state", playing, position, duration: length });
   },
   onAction(handler) {
-    (globalThis as { __musikeMediaAction?: (action: string, position?: number) => void }).__musikeMediaAction = (
+    (globalThis as { __musikavaMediaAction?: (action: string, position?: number) => void }).__musikavaMediaAction = (
       action,
       position,
     ) => handler(action as Parameters<typeof handler>[0], position);
@@ -162,7 +162,7 @@ const iosMedia: SystemMedia = {
 export const media: SystemMedia = iosBridge ? iosMedia : androidMedia;
 
 /** Settings > Playback can switch to Android's own player (the switch takes effect at the next start). */
-const SYSTEM_PLAYER_KEY = "musike:systemPlayer";
+const SYSTEM_PLAYER_KEY = "musikava:systemPlayer";
 
 /**
  * Android's player for the music, or the page's: Settings > Playback (Android only). Off unless switched on: Android's
@@ -192,12 +192,12 @@ export const systemPlayer =
     : null;
 
 if (systemPlayer?.on) {
-  const plugin = registerPlugin<AudioPlugin>("MusikeAudio");
+  const plugin = registerPlugin<AudioPlugin>("MusikavaAudio");
   const host = globalThis as {
-    __musikeAndroidAudio?: { postMessage(message: unknown): void };
-    __musikeAudioEvent?: (event: string, data: Record<string, unknown>) => void;
+    __musikavaAndroidAudio?: { postMessage(message: unknown): void };
+    __musikavaAudioEvent?: (event: string, data: Record<string, unknown>) => void;
   };
-  host.__musikeAndroidAudio = {
+  host.__musikavaAndroidAudio = {
     postMessage(message) {
       const m = message as Record<string, unknown>;
       // YouTube's stream is asked for as the page would (its User-Agent); the rest needs nothing.
@@ -205,11 +205,11 @@ if (systemPlayer?.on) {
       void plugin.post(out).catch(() => {});
     },
   };
-  void plugin.addListener("audio", (e) => host.__musikeAudioEvent?.(e.event, e.data ?? {}));
+  void plugin.addListener("audio", (e) => host.__musikavaAudioEvent?.(e.event, e.data ?? {}));
 }
 
-// The car's screen: Android Auto (PlaybackService.java, through the MusikePlayback plugin) and CarPlay
-// (ios/App/App/MusikeCarPlay.swift, through the musikeCar message handler). native/car.ts answers both the same way.
+// The car's screen: Android Auto (PlaybackService.java, through the MusikavaPlayback plugin) and CarPlay
+// (ios/App/App/MusikavaCarPlay.swift, through the musikavaCar message handler). native/car.ts answers both the same way.
 
 /** What the car lists: a folder (browsable) or a track (playable). */
 export interface CarItem {
@@ -234,7 +234,7 @@ export interface CarBridge {
   /** The car asks what a folder holds; `answer` sends the items back. */
   onBrowse(fn: (parent: string, answer: (items: CarItem[]) => void) => void): void;
   /**
-   * The car's requests: "open" (Musike opened in the car), "playItem" (value: the item's id), "search" (value: what
+   * The car's requests: "open" (Musikava opened in the car), "playItem" (value: the item's id), "search" (value: what
    * was said), and its buttons: "favorite", "radio", "lyrics", "shuffle", "repeat".
    */
   onAction(fn: (action: string, value?: string) => void): void;
@@ -267,8 +267,8 @@ type CarEvent =
   | { kind: "connection"; connected: boolean };
 
 const carHandler = (
-  globalThis as { webkit?: { messageHandlers?: { musikeCar?: MessageBridge } } }
-).webkit?.messageHandlers?.musikeCar;
+  globalThis as { webkit?: { messageHandlers?: { musikavaCar?: MessageBridge } } }
+).webkit?.messageHandlers?.musikavaCar;
 
 let carBrowse: Parameters<CarBridge["onBrowse"]>[0] | null = null;
 let carAction: Parameters<CarBridge["onAction"]>[0] | null = null;
@@ -277,7 +277,7 @@ const carInfoWaiting: ((e: { log: string[]; connected: boolean }) => void)[] = [
 const carConnectionFns: ((connected: boolean) => void)[] = [];
 
 if (carHandler) {
-  (globalThis as { __musikeCar?: (e: CarEvent) => void }).__musikeCar = (e) => {
+  (globalThis as { __musikavaCar?: (e: CarEvent) => void }).__musikavaCar = (e) => {
     if (e.kind === "browse") {
       carBrowse?.(e.parent, (items) => carHandler.postMessage({ type: "items", request: e.request, items }));
     } else if (e.kind === "action") carAction?.(e.action, e.value);
@@ -299,7 +299,7 @@ const iosCar: CarBridge | null = carHandler
     }
   : null;
 
-/** The car this phone shows Musike on: Android Auto on Android, CarPlay on an iPhone. */
+/** The car this phone shows Musikava on: Android Auto on Android, CarPlay on an iPhone. */
 export const carBridge: CarBridge | null = iosBridge ? iosCar : androidCar;
 
 /** CarPlay's recent events (connected, what it asked, what went unanswered), for Settings. */

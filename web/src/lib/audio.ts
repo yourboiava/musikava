@@ -3,10 +3,10 @@
  *
  * On iOS it is not an `<audio>` at all: the web view's media stack gets cut off by YouTube a few hundred kilobytes
  * into a track (the element pauses, silently, around fifteen seconds), so the app plays natively through the
- * `musikeAudio` handler (ios/App/App/MusikeAudio.swift). This class keeps the slice of the HTMLMediaElement API the
+ * `musikavaAudio` handler (ios/App/App/MusikavaAudio.swift). This class keeps the slice of the HTMLMediaElement API the
  * player uses — src, play, pause, currentTime, duration, volume, buffered and the events — backed by that player.
  *
- * On Android the same, through the MusikeAudio plugin (NativeAudio.java), unless turned off in Settings: the music
+ * On Android the same, through the MusikavaAudio plugin (NativeAudio.java), unless turned off in Settings: the music
  * plays whatever the page does (opened by the car with the phone locked, not on screen), with Android's audio focus.
  *
  * Everywhere else it is the plain `<audio>` the app has always used.
@@ -23,8 +23,8 @@ interface NativePayload {
   message?: string;
 }
 
-const nativeBridge = (globalThis as { webkit?: { messageHandlers?: { musikeAudio?: Bridge } } }).webkit?.messageHandlers
-  ?.musikeAudio;
+const nativeBridge = (globalThis as { webkit?: { messageHandlers?: { musikavaAudio?: Bridge } } }).webkit?.messageHandlers
+  ?.musikavaAudio;
 
 class Buffered {
   constructor(private to: number) {}
@@ -58,12 +58,12 @@ class NativeAudio extends EventTarget {
   constructor(private bridge: Bridge) {
     super();
     const host = globalThis as {
-      __musikeAudioEvent?: (event: string, data: NativePayload) => void;
-      __musikeAudioEl?: NativeAudio;
+      __musikavaAudioEvent?: (event: string, data: NativePayload) => void;
+      __musikavaAudioEl?: NativeAudio;
     };
-    host.__musikeAudioEvent = (event, data) => this.fromNative(event, data ?? {});
+    host.__musikavaAudioEvent = (event, data) => this.fromNative(event, data ?? {});
     // Handy when something needs to poke the player from the console.
-    host.__musikeAudioEl = this;
+    host.__musikavaAudioEl = this;
   }
 
   get src() {
@@ -194,7 +194,7 @@ class NativeAudio extends EventTarget {
         this.dispatchEvent(new Event("playing"));
         break;
       case "pause":
-        // iOS stopped it: a call, another app playing, the headphones pulled out (MusikeAudio.swift).
+        // iOS stopped it: a call, another app playing, the headphones pulled out (MusikavaAudio.swift).
         if (this._paused) break;
         this._paused = true;
         this.dispatchEvent(new Event("pause"));
@@ -217,7 +217,7 @@ class NativeAudio extends EventTarget {
 /** The audio element for this platform: native on iOS and Android, a real `<audio>` everywhere else. */
 export function createAudio(): HTMLAudioElement {
   // Android's: set up by native/media.ts, which loads before the player.
-  const android = (globalThis as { __musikeAndroidAudio?: Bridge }).__musikeAndroidAudio;
+  const android = (globalThis as { __musikavaAndroidAudio?: Bridge }).__musikavaAndroidAudio;
   if (android) return new NativeAudio(android) as unknown as HTMLAudioElement;
   if (!nativeBridge) {
     const audio = new Audio();

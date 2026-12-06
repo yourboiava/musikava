@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import android.content.Context;
 import android.content.Intent;
@@ -25,8 +25,8 @@ import org.json.JSONObject;
  * The app's side of PlaybackService (web/src/native/media.ts): the player reports the track and its progress
  * through update(), and the buttons pressed outside the app come back as "action" events.
  */
-@CapacitorPlugin(name = "MusikePlayback")
-public class MusikePlaybackPlugin extends Plugin {
+@CapacitorPlugin(name = "MusikavaPlayback")
+public class MusikavaPlaybackPlugin extends Plugin {
 
     private final Handler main = new Handler(Looper.getMainLooper());
 

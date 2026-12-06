@@ -23,7 +23,7 @@ export function describeImport(t: Messages, r: ImportResult): string {
   return parts.length ? t.backup.imported(parts) : t.backup.nothingNew;
 }
 
-/** Export the library to a file and import it in any other Musike (web, desktop, another computer). */
+/** Export the library to a file and import it in any other Musikava (web, desktop, another computer). */
 export function BackupSection() {
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<{ backup: Backup; file: string } | null>(null);

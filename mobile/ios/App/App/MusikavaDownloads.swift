@@ -1,17 +1,17 @@
 import Foundation
 import WebKit
 
-/// Downloads that go on while Musike is in the background or closed: iOS's own background transfers. The page
+/// Downloads that go on while Musikava is in the background or closed: iOS's own background transfers. The page
 /// (web/src/native/iosDownloads.ts) hands a track over, with where it goes and the link and headers it resolved, and
 /// is told its progress and when it's done. What finished while the page wasn't there is told again when it comes
 /// back ("hello"), until the page says its index has it ("ack").
 ///
 /// In pieces of 10 MB with Range, as yt-dlp does (a song is usually one piece): YouTube slows down a request for a
 /// whole file. Each piece is appended to `<name>.part`, renamed with the right extension once complete. The jobs are
-/// kept in Library/musike-downloads.json, so they survive iOS closing the app meanwhile.
-final class MusikeDownloads: NSObject, WKScriptMessageHandler, URLSessionDownloadDelegate {
-    static let shared = MusikeDownloads()
-    static let identifier = "app.musike.downloads"
+/// kept in Library/musikava-downloads.json, so they survive iOS closing the app meanwhile.
+final class MusikavaDownloads: NSObject, WKScriptMessageHandler, URLSessionDownloadDelegate {
+    static let shared = MusikavaDownloads()
+    static let identifier = "app.musikava.downloads"
 
     private static let piece: Int64 = 10 * 1024 * 1024
     private static let maxRetries = 5
@@ -20,7 +20,7 @@ final class MusikeDownloads: NSObject, WKScriptMessageHandler, URLSessionDownloa
     var backgroundCompletion: (() -> Void)?
     private weak var webView: WKWebView?
     /// Every change to the jobs happens here, the session's delegate included.
-    private let work = DispatchQueue(label: "app.musike.downloads")
+    private let work = DispatchQueue(label: "app.musikava.downloads")
     private var jobs: [String: Job] = [:]
     private var lastProgress: [String: TimeInterval] = [:]
     /// Why a piece that arrived can't be used, by task, for when the task completes.
@@ -332,7 +332,7 @@ final class MusikeDownloads: NSObject, WKScriptMessageHandler, URLSessionDownloa
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8)
         else { return }
-        let js = "window.__musikeDownloadsEvent && window.__musikeDownloadsEvent('\(event)', \(json))"
+        let js = "window.__musikavaDownloadsEvent && window.__musikavaDownloadsEvent('\(event)', \(json))"
         DispatchQueue.main.async { [weak self] in self?.webView?.evaluateJavaScript(js) }
     }
 
@@ -343,7 +343,7 @@ final class MusikeDownloads: NSObject, WKScriptMessageHandler, URLSessionDownloa
     }
 
     private static var store: URL {
-        FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("musike-downloads.json")
+        FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("musikava-downloads.json")
     }
 
     /// A path in Documents ("Downloads/Artist/Album"), never leading out of it.

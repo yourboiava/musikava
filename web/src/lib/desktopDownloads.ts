@@ -5,8 +5,8 @@ import { coded, extensionOf, rangeLoop } from "./rangeLoop";
 /**
  * Downloads in the desktop app. The folders are the person's (the system's dialog), the files are written by the app
  * itself (desktop/src/files.ts); the track is fetched here, by the page, in pieces (lib/rangeLoop.ts), from the server
- * the page came from: this computer's own (its yt-dlp) or the Musike server it's connected to, with the page's own
- * sign-in. A downloaded file plays from musike-media:, which the app serves from the folder.
+ * the page came from: this computer's own (its yt-dlp) or the Musikava server it's connected to, with the page's own
+ * sign-in. A downloaded file plays from musikava-media:, which the app serves from the folder.
  */
 
 const CHUNK = 2 * 1024 * 1024;
@@ -131,7 +131,7 @@ export function desktopDownloads(files: DesktopFiles, source: DownloadsBackend["
       return ok(await files.list(tree)).files;
     },
     keepAwake: async (on) => files.keepAwake(on),
-    playUrl: (uri, name) => `musike-media://file/${base64url(uri)}/${encodeURIComponent(name)}`,
+    playUrl: (uri, name) => `musikava-media://file/${base64url(uri)}/${encodeURIComponent(name)}`,
     settings: { read: () => files.readSettings(), write: (json) => files.writeSettings(json) },
   };
 }

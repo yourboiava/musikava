@@ -274,7 +274,7 @@ function choiceFor(choices: VideoChoice[], wanted: number): VideoChoice | undefi
   return under[under.length - 1] ?? choices[0];
 }
 
-/** The qualities a video can be played in here (under MUSIKE_VIDEO_MAX_HEIGHT), and that limit. */
+/** The qualities a video can be played in here (under MUSIKAVA_VIDEO_MAX_HEIGHT), and that limit. */
 export async function videoQualities(id: string): Promise<{ qualities: number[]; max: number }> {
   const r = await resolveStreams(id);
   const heights = new Set((r.qualities ?? []).map((c) => c.height).filter((h) => h <= config.videoMaxHeight));
@@ -401,7 +401,7 @@ const directResolved = new Map<string, StreamFormat & { expiresAt: number }>();
 
 /**
  * The audio stream to play now. A full yt-dlp resolution already at hand (prefetched) is used as is. Otherwise,
- * with MUSIKE_DIRECT_AUDIO=first, YouTube's API is asked directly: no yt-dlp process to start, and the VISIONOS
+ * with MUSIKAVA_DIRECT_AUDIO=first, YouTube's API is asked directly: no yt-dlp process to start, and the VISIONOS
  * client it uses isn't held back. yt-dlp remains the way when that fails, and for video.
  */
 export async function resolveAudio(id: string): Promise<StreamFormat> {
@@ -434,7 +434,7 @@ const directInflight = new Map<string, Promise<StreamFormat & { expiresAt: numbe
 
 /**
  * How much louder than YouTube's reference a track is (dB), for the same volume on every track: known from the
- * direct audio (MUSIKE_DIRECT_AUDIO=first, or when yt-dlp failed). Without it, null: no extra request to YouTube.
+ * direct audio (MUSIKAVA_DIRECT_AUDIO=first, or when yt-dlp failed). Without it, null: no extra request to YouTube.
  */
 export async function loudnessOf(id: string): Promise<number | null> {
   const known = resolvedAt.get(id)?.audio.loudnessDb ?? directResolved.get(id)?.loudnessDb;

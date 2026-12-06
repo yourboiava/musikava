@@ -20,7 +20,7 @@ export function albumTypeOf(page: Pick<AlbumPage, "kind" | "tracks">): AlbumType
   return "album";
 }
 
-const KEY = "musike:album-types";
+const KEY = "musikava:album-types";
 
 function stored(): Record<string, AlbumType> {
   try {

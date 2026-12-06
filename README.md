@@ -35,7 +35,7 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux** 
 
 ## How it works
 
-The server asks YouTube Music for the catalog ([youtubei.js](https://github.com/LuanRT/YouTube.js)) and YouTube for the streams (its API directly, [yt-dlp](https://github.com/yt-dlp/yt-dlp) as the fallback). Stream links are tied to the address that asked for them, so the server proxies the bytes (with HTTP Range, for instant seeking). HD video is downloaded and merged with FFmpeg into a cache. The library lives in SQLite (`musike.db`).
+The server asks YouTube Music for the catalog ([youtubei.js](https://github.com/LuanRT/YouTube.js)) and YouTube for the streams (its API directly, [yt-dlp](https://github.com/yt-dlp/yt-dlp) as the fallback). Stream links are tied to the address that asked for them, so the server proxies the bytes (with HTTP Range, for instant seeking). HD video is downloaded and merged with FFmpeg into a cache. The library lives in SQLite (`musikava.db`).
 
 Every app works in one of two ways:
 
@@ -54,7 +54,7 @@ The Windows and Linux apps run the same server inside themselves, with their own
 **Listening**
 - Search songs, videos, artists, albums and playlists; paste a YouTube link to play it; **Search a list** finds many songs at once ("song A, song B, ...")
 - Switch between audio and the official music video at any time, from the same point; cinema mode, full screen, a floating mini player
-- Video quality up to the server's limit (`MUSIKE_VIDEO_MAX_HEIGHT`), changing without a gap
+- Video quality up to the server's limit (`MUSIKAVA_VIDEO_MAX_HEIGHT`), changing without a gap
 - Queue with priorities: what you add plays before the rest of the album or radio, **Play next** before everything; drag to reorder, swipe a row on the phone
 - Radio from any track, and an endless radio when the queue ends
 - Timed lyrics ([LRCLIB](https://lrclib.net)), sleep timer, the same volume for every track
@@ -92,7 +92,7 @@ Downloads are in [the latest release](https://github.com/yourboiava/musikava/rel
 | iPhone | `...-iOS.ipa` (not signed) | **No** |
 | Server | `ghcr.io/yourboiava/musikava:latest` | Yes |
 
-macOS isn't built by this fork: `pnpm install && pnpm --filter musike-desktop dist:mac` on a Mac (untested).
+macOS isn't built by this fork: `pnpm install && pnpm --filter musikava-desktop dist:mac` on a Mac (untested).
 
 ### Android
 
@@ -104,7 +104,7 @@ To open YouTube links in Musikava: **Settings > Apps > Musikava > Open by defaul
 
 ### Windows
 
-Run the installer. It installs for your user only (no admin), and keeps the library when updating. "Windows protected your PC": **More info > Run anyway** (the installer isn't code-signed). On first start the app downloads yt-dlp, Deno and FFmpeg. Data lives in `%APPDATA%\Musike`, never deleted by updates or uninstalling; a copy of the library is kept before each update in `backups`.
+Run the installer. It installs for your user only (no admin), and keeps the library when updating. "Windows protected your PC": **More info > Run anyway** (the installer isn't code-signed). On first start the app downloads yt-dlp, Deno and FFmpeg. Data lives in `%APPDATA%\Musikava` (moved from `%APPDATA%\Musike` at the first start of 1.0), never deleted by updates or uninstalling; a copy of the library is kept before each update in `backups`.
 
 ### Linux
 
@@ -164,7 +164,7 @@ The file is commented; uncomment `build: .` in it to build the image from source
       VPN_TYPE: wireguard
       WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY}
     ports: ["127.0.0.1:4180:4180"]
-  musike:
+  musikava:
     network_mode: "service:gluetun"   # and no ports: of its own
 ```
 
@@ -176,13 +176,13 @@ A VPN exit gets YouTube's bot check more often than a home connection; the `pot`
 
 ### Accounts
 
-With `MUSIKE_AUTH=on` everyone signs in and has their own library.
+With `MUSIKAVA_AUTH=on` everyone signs in and has their own library.
 
 - **First visit:** create the admin with the **setup code** printed in the server's log. Without it nobody else can take the admin account first.
 - **Settings > Users:** the admin creates accounts (a temporary password, changed at first sign-in) and resets forgotten passwords. There is no email reset.
 - The first admin is the owner and can't be demoted. A forgotten owner password: `docker compose exec musikava node server.mjs reset-password <username>`.
 - Passwords are stored as scrypt hashes; sessions last 30 days from last use; sign-in attempts are slowed down after 5 failures and logged (`"event":"login_failed"`).
-- The server refuses cross-origin writes, sends a strict CSP, and stream links for apps are signed per track. Behind a reverse proxy set `MUSIKE_TRUST_PROXY`.
+- The server refuses cross-origin writes, sends a strict CSP, and stream links for apps are signed per track. Behind a reverse proxy set `MUSIKAVA_TRUST_PROXY`.
 
 ### HTTPS
 
@@ -198,7 +198,7 @@ Over https, the devices of one account stay in step (what's playing, on which de
 
 A browser that only needs to open the page can also just accept the warning once. The authority lives in the `caddy-data` volume: delete it and every device must trust the new one.
 
-**Your own certificate.** In `docker-compose.yml`, at the end of the Caddyfile: with a domain that points to the server and ports 80 and 443 open to the internet, put the domain in place of `https://` and delete the `tls internal` block (Caddy gets a Let's Encrypt certificate and renews it); with certificate files, replace that block with `tls /certs/cert.pem /certs/key.pem` and mount `./certs`. Then no device needs to install anything. Behind a reverse proxy of your own instead (Traefik, nginx), remove the `caddy` service and set `MUSIKE_TRUST_PROXY` to the proxy's address.
+**Your own certificate.** In `docker-compose.yml`, at the end of the Caddyfile: with a domain that points to the server and ports 80 and 443 open to the internet, put the domain in place of `https://` and delete the `tls internal` block (Caddy gets a Let's Encrypt certificate and renews it); with certificate files, replace that block with `tls /certs/cert.pem /certs/key.pem` and mount `./certs`. Then no device needs to install anything. Behind a reverse proxy of your own instead (Traefik, nginx), remove the `caddy` service and set `MUSIKAVA_TRUST_PROXY` to the proxy's address.
 
 The proxy must pass WebSocket connections for `/api/sync`. Plain `http://` still works at home, without devices in step.
 
@@ -208,14 +208,14 @@ Every radio also makes a playlist, **Radio from ...**, third in Your collection.
 
 ### Genres
 
-YouTube Music doesn't tag genres, so Musikava asks [MusicBrainz](https://musicbrainz.org) and [ListenBrainz](https://listenbrainz.org) (free, no key) and orders the results by YouTube Music's plays. You get the genres in your statistics, a page and a radio for any genre, a radio moving from one genre to another, and **Steer** in the queue ("over to jazz", "more rock"). [Last.fm](https://www.last.fm) is optional and needs a Pro account since December 2026: `MUSIKE_LASTFM_KEY` on a server, or **Settings > Genres** in an app on its own. MusicBrainz data is CC BY-NC-SA: not for commercial use.
+YouTube Music doesn't tag genres, so Musikava asks [MusicBrainz](https://musicbrainz.org) and [ListenBrainz](https://listenbrainz.org) (free, no key) and orders the results by YouTube Music's plays. You get the genres in your statistics, a page and a radio for any genre, a radio moving from one genre to another, and **Steer** in the queue ("over to jazz", "more rock"). [Last.fm](https://www.last.fm) is optional and needs a Pro account since December 2026: `MUSIKAVA_LASTFM_KEY` on a server, or **Settings > Genres** in an app on its own. MusicBrainz data is CC BY-NC-SA: not for commercial use.
 
 ### Downloads
 
 In the Android, iPhone, Windows and Linux apps: **Download** on a track, album or playlist; the **Offline** tab has them all and they play without a connection.
 
 - **Where:** **Settings > Downloads > Pick a folder** (Android: any folder or the SD card; desktop: any folder). iPhone: Musikava's folder in the Files app.
-- **Layout:** `Musike/<Artist>/<Album>/01 - <Title>.m4a`, a `.m3u8` per playlist, readable by any player. Kept when the app is uninstalled (not on the iPhone).
+- **Layout:** `Musikava/<Artist>/<Album>/01 - <Title>.m4a`, a `.m3u8` per playlist, readable by any player. Kept when the app is uninstalled (not on the iPhone).
 - **Space:** a quota per device (2048 MB at first), in Settings.
 - **Your own music:** audio files from a folder of yours show in **Offline > Your files**.
 - From the server when connected to one, straight from YouTube otherwise.
@@ -228,7 +228,7 @@ In the Android, iPhone, Windows and Linux apps: **Download** on a track, album o
 
 ### Backup and moving
 
-**Settings > Your data > Export** saves a `.musike.json` with the library and every play; **Import** reads it on any Musikava, merging (default, never deletes) or replacing. The server also keeps a copy of `musike.db` every day in `<data>/backups` (7 by default, `MUSIKE_BACKUPS`); to restore one, stop the server and copy it over `musike.db`. Copy the data folder elsewhere too: the daily copies don't survive a lost disk.
+**Settings > Your data > Export** saves a `.musikava.json` with the library and every play; **Import** reads it on any Musikava, merging (default, never deletes) or replacing. The server also keeps a copy of `musikava.db` every day in `<data>/backups` (7 by default, `MUSIKAVA_BACKUPS`); to restore one, stop the server and copy it over `musikava.db`. Copy the data folder elsewhere too: the daily copies don't survive a lost disk.
 
 ### Android Auto
 
@@ -252,31 +252,31 @@ Server environment variables, all optional:
 | Variable | Default | Use |
 |---|---|---|
 | `PORT` / `HOST` | `4180` / `0.0.0.0` | Where it listens |
-| `MUSIKE_AUTH` | | `on`: [accounts](#accounts) |
-| `MUSIKE_TRUST_PROXY` | | Behind a reverse proxy: `true` or its addresses (`172.16.0.0/12`) |
-| `MUSIKE_ALLOWED_ORIGINS` | | Other public addresses, for proxies that rewrite `Host` |
-| `MUSIKE_LANG` | `en` | Default language: `en`, `it`, `de`, `fr`, `es`, `pt-BR`, `vi` |
-| `MUSIKE_LOCATION` | `BR` | Country for YouTube Music results (`IT`, `US`) |
-| `MUSIKE_DIRECT_AUDIO` | `first` | `off`: yt-dlp first instead of YouTube's API (slower) |
-| `MUSIKE_DATA_DIR` | `/data` in Docker | Library folder |
-| `MUSIKE_CACHE_DIR` | `/cache` in Docker | Video and audio cache |
-| `MUSIKE_CACHE_MAX_MB` | `2048` | Cache size |
-| `MUSIKE_VIDEO_MAX_HEIGHT` | `1080` | Highest video quality (`2160` for 4K) |
-| `MUSIKE_BACKUPS` | `7` | Daily library copies kept (0: none) |
-| `MUSIKE_LIBRARY` | automatic | `sqlite` or `json` |
-| `MUSIKE_LASTFM_KEY` | | Last.fm key (Pro), optional |
-| `MUSIKE_UPDATE_REPO` | `yourboiava/musikava` | Repository whose builds the server keeps for **Update the app** (empty: off) |
-| `MUSIKE_UPDATE_CHANNEL` | `release` | `community`: the `community-build` prerelease, rebuilt on every push to `community` (for a test server) |
+| `MUSIKAVA_AUTH` | | `on`: [accounts](#accounts) |
+| `MUSIKAVA_TRUST_PROXY` | | Behind a reverse proxy: `true` or its addresses (`172.16.0.0/12`) |
+| `MUSIKAVA_ALLOWED_ORIGINS` | | Other public addresses, for proxies that rewrite `Host` |
+| `MUSIKAVA_LANG` | `en` | Default language: `en`, `it`, `de`, `fr`, `es`, `pt-BR`, `vi` |
+| `MUSIKAVA_LOCATION` | `BR` | Country for YouTube Music results (`IT`, `US`) |
+| `MUSIKAVA_DIRECT_AUDIO` | `first` | `off`: yt-dlp first instead of YouTube's API (slower) |
+| `MUSIKAVA_DATA_DIR` | `/data` in Docker | Library folder |
+| `MUSIKAVA_CACHE_DIR` | `/cache` in Docker | Video and audio cache |
+| `MUSIKAVA_CACHE_MAX_MB` | `2048` | Cache size |
+| `MUSIKAVA_VIDEO_MAX_HEIGHT` | `1080` | Highest video quality (`2160` for 4K) |
+| `MUSIKAVA_BACKUPS` | `7` | Daily library copies kept (0: none) |
+| `MUSIKAVA_LIBRARY` | automatic | `sqlite` or `json` |
+| `MUSIKAVA_LASTFM_KEY` | | Last.fm key (Pro), optional |
+| `MUSIKAVA_UPDATE_REPO` | `yourboiava/musikava` | Repository whose builds the server keeps for **Update the app** (empty: off) |
+| `MUSIKAVA_UPDATE_CHANNEL` | `release` | `community`: the `community-build` prerelease, rebuilt on every push to `community` (for a test server) |
 | `YTDLP_CHANNEL` | | `stable` or `nightly`: keeps yt-dlp updated |
 | `YTDLP_EXTRA_ARGS` | | Extra yt-dlp flags (pot provider, cookies) |
-| `YTDLP_PATH` / `MUSIKE_BIN_DIR` | automatic | Tool locations |
+| `YTDLP_PATH` / `MUSIKAVA_BIN_DIR` | automatic | Tool locations |
 | `LOG_LEVEL` | `warn` | `info`, `debug`, `error` |
 
 ## Troubleshooting
 
 - **Songs stop playing, "YouTube refused the stream":** **Settings > Update** yt-dlp, or pick the Nightly channel.
 - **"Prove you're not a bot":** mostly VPNs and shared networks. Run the `pot` service, try another VPN server, or on mobile data toggle airplane mode. Musikava retries the track after a minute instead of skipping.
-- **Slow starts through the server:** `docker compose logs --since 1h musike | grep "slow stream start"`. High `heldMs` means YouTube holding the VPN's address back; high `resolveMs` means yt-dlp, so keep `MUSIKE_DIRECT_AUDIO` on.
+- **Slow starts through the server:** `docker compose logs --since 1h musikava | grep "slow stream start"`. High `heldMs` means YouTube holding the VPN's address back; high `resolveMs` means yt-dlp, so keep `MUSIKAVA_DIRECT_AUDIO` on.
 - **A browser tab doesn't start playing from another device:** browsers need one click on the page after each reload; the tab says **Click to play here**.
 - **Video mode shows the cover instead of a video:** Musikava found no official video for that song. It takes the artist's own upload, or a label's upload titled with the artist and "Official Video"; fan uploads, covers, lyric and live videos are left out, so the song keeps playing as audio.
 - **Android, iPhone and Linux issues:** open an [issue](https://github.com/yourboiava/musikava/issues), with Settings > Android Auto's log for the car.
@@ -288,9 +288,9 @@ pnpm install
 pnpm dev                             # server on :4180 and the web app
 pnpm typecheck
 pnpm --filter ./server test
-pnpm --filter musike-desktop dist         # Windows installer (dist:linux, dist:mac)
-pnpm --filter @musike/mobile apk          # Android (JDK 21 + Android SDK)
-pnpm --filter @musike/mobile ipa          # iPhone (Mac with Xcode)
+pnpm --filter musikava-desktop dist         # Windows installer (dist:linux, dist:mac)
+pnpm --filter @musikava/mobile apk          # Android (JDK 21 + Android SDK)
+pnpm --filter @musikava/mobile ipa          # iPhone (Mac with Xcode)
 ```
 
 | Folder | What |

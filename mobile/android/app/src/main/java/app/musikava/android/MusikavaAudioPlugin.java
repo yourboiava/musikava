@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -10,8 +10,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * The page's side of NativeAudio (web/src/native/media.ts): commands come in through post(), what the player does goes
  * back as "audio" events, which the page hands to the same code the iPhone uses (lib/audio.ts).
  */
-@CapacitorPlugin(name = "MusikeAudio")
-public class MusikeAudioPlugin extends Plugin {
+@CapacitorPlugin(name = "MusikavaAudio")
+public class MusikavaAudioPlugin extends Plugin {
 
     @Override
     public void load() {

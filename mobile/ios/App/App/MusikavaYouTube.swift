@@ -7,7 +7,7 @@ import WebKit
 /// web view's HTTP stack, while the same request from URLSession gets a plain answer. Second, the `ios` client stops
 /// serving a stream after the first couple of megabytes (it wants a proof-of-origin token); `VISIONOS` still hands
 /// out URLs the phone can read from beginning to end, and it only answers a session that already has a visitor id.
-final class MusikeYouTube: NSObject, WKScriptMessageHandler {
+final class MusikavaYouTube: NSObject, WKScriptMessageHandler {
     private weak var webView: WKWebView?
 
     private static let playerURL = URL(string: "https://www.youtube.com/youtubei/v1/player?prettyPrint=false&alt=json")!
@@ -21,8 +21,8 @@ final class MusikeYouTube: NSObject, WKScriptMessageHandler {
         ("ANDROID_VR", "1.60.19", "28"),
         ("IOS", "20.10.4", "5"),
     ]
-    private static let visitorKey = "musike:visitorData"
-    private static let visitorAgeKey = "musike:visitorDataAt"
+    private static let visitorKey = "musikava:visitorData"
+    private static let visitorAgeKey = "musikava:visitorDataAt"
     private static let visitorTTL: TimeInterval = 24 * 3600
 
     func attach(_ webView: WKWebView?) {
@@ -30,7 +30,7 @@ final class MusikeYouTube: NSObject, WKScriptMessageHandler {
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "musikeResolve",
+        guard message.name == "musikavaResolve",
               let body = message.body as? [String: Any],
               let request = body["req"] as? Int,
               let id = body["id"] as? String
@@ -44,7 +44,7 @@ final class MusikeYouTube: NSObject, WKScriptMessageHandler {
                 guard let json = try? JSONSerialization.data(withJSONObject: payload),
                       let text = String(data: json, encoding: .utf8)
                 else { return }
-                self?.webView?.evaluateJavaScript("window.__musikeResolve && window.__musikeResolve(\(request), \(text))")
+                self?.webView?.evaluateJavaScript("window.__musikavaResolve && window.__musikavaResolve(\(request), \(text))")
             }
         }
     }
@@ -64,7 +64,7 @@ final class MusikeYouTube: NSObject, WKScriptMessageHandler {
         done: @escaping ([String: Any]) -> Void
     ) {
         guard index < Self.clients.count else {
-            NSLog("Musike: every YouTube client was refused for %@", videoId)
+            NSLog("Musikava: every YouTube client was refused for %@", videoId)
             done(["error": "YouTube asked for an anti-bot check.", "code": "bot_check"])
             return
         }
@@ -85,7 +85,7 @@ final class MusikeYouTube: NSObject, WKScriptMessageHandler {
                 done(["error": "No audio format available for this video.", "code": "no_audio"])
                 return
             }
-            MusikeAudio.remember(url: url, duration: Double(Self.int(details["lengthSeconds"])))
+            MusikavaAudio.remember(url: url, duration: Double(Self.int(details["lengthSeconds"])))
             done([
                 "url": url,
                 "mime": best["mimeType"] as? String ?? "audio/mp4",

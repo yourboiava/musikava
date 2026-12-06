@@ -16,12 +16,12 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
-		AA0000000000000000000001 /* MusikePlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* MusikePlayback.swift */; };
-		AA0000000000000000000003 /* MusikeWebViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000004 /* MusikeWebViewController.swift */; };
-		AA0000000000000000000006 /* MusikeYouTube.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000005 /* MusikeYouTube.swift */; };
-		AA0000000000000000000008 /* MusikeAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000007 /* MusikeAudio.swift */; };
-		AA000000000000000000000A /* MusikeDownloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000009 /* MusikeDownloads.swift */; };
-		AA000000000000000000000C /* MusikeCarPlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000B /* MusikeCarPlay.swift */; };
+		AA0000000000000000000001 /* MusikavaPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* MusikavaPlayback.swift */; };
+		AA0000000000000000000003 /* MusikavaWebViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000004 /* MusikavaWebViewController.swift */; };
+		AA0000000000000000000006 /* MusikavaYouTube.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000005 /* MusikavaYouTube.swift */; };
+		AA0000000000000000000008 /* MusikavaAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000007 /* MusikavaAudio.swift */; };
+		AA000000000000000000000A /* MusikavaDownloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000009 /* MusikavaDownloads.swift */; };
+		AA000000000000000000000C /* MusikavaCarPlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000B /* MusikavaCarPlay.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -35,12 +35,12 @@
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
-		AA0000000000000000000002 /* MusikePlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikePlayback.swift; sourceTree = "<group>"; };
-		AA0000000000000000000004 /* MusikeWebViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikeWebViewController.swift; sourceTree = "<group>"; };
-		AA0000000000000000000005 /* MusikeYouTube.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikeYouTube.swift; sourceTree = "<group>"; };
-		AA0000000000000000000007 /* MusikeAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikeAudio.swift; sourceTree = "<group>"; };
-		AA0000000000000000000009 /* MusikeDownloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikeDownloads.swift; sourceTree = "<group>"; };
-		AA000000000000000000000B /* MusikeCarPlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikeCarPlay.swift; sourceTree = "<group>"; };
+		AA0000000000000000000002 /* MusikavaPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikavaPlayback.swift; sourceTree = "<group>"; };
+		AA0000000000000000000004 /* MusikavaWebViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikavaWebViewController.swift; sourceTree = "<group>"; };
+		AA0000000000000000000005 /* MusikavaYouTube.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikavaYouTube.swift; sourceTree = "<group>"; };
+		AA0000000000000000000007 /* MusikavaAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikavaAudio.swift; sourceTree = "<group>"; };
+		AA0000000000000000000009 /* MusikavaDownloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikavaDownloads.swift; sourceTree = "<group>"; };
+		AA000000000000000000000B /* MusikavaCarPlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusikavaCarPlay.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -77,12 +77,12 @@
 			isa = PBXGroup;
 			children = (
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
-				AA0000000000000000000002 /* MusikePlayback.swift */,
-				AA0000000000000000000004 /* MusikeWebViewController.swift */,
-				AA0000000000000000000005 /* MusikeYouTube.swift */,
-				AA0000000000000000000007 /* MusikeAudio.swift */,
-				AA0000000000000000000009 /* MusikeDownloads.swift */,
-				AA000000000000000000000B /* MusikeCarPlay.swift */,
+				AA0000000000000000000002 /* MusikavaPlayback.swift */,
+				AA0000000000000000000004 /* MusikavaWebViewController.swift */,
+				AA0000000000000000000005 /* MusikavaYouTube.swift */,
+				AA0000000000000000000007 /* MusikavaAudio.swift */,
+				AA0000000000000000000009 /* MusikavaDownloads.swift */,
+				AA000000000000000000000B /* MusikavaCarPlay.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -178,12 +178,12 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
-				AA0000000000000000000001 /* MusikePlayback.swift in Sources */,
-				AA0000000000000000000003 /* MusikeWebViewController.swift in Sources */,
-				AA0000000000000000000006 /* MusikeYouTube.swift in Sources */,
-				AA0000000000000000000008 /* MusikeAudio.swift in Sources */,
-				AA000000000000000000000A /* MusikeDownloads.swift in Sources */,
-				AA000000000000000000000C /* MusikeCarPlay.swift in Sources */,
+				AA0000000000000000000001 /* MusikavaPlayback.swift in Sources */,
+				AA0000000000000000000003 /* MusikavaWebViewController.swift in Sources */,
+				AA0000000000000000000006 /* MusikavaYouTube.swift in Sources */,
+				AA0000000000000000000008 /* MusikavaAudio.swift in Sources */,
+				AA000000000000000000000A /* MusikavaDownloads.swift in Sources */,
+				AA000000000000000000000C /* MusikavaCarPlay.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -334,7 +334,7 @@
 				);
 				MARKETING_VERSION = 1.0.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
-				PRODUCT_BUNDLE_IDENTIFIER = app.musike.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = app.musikava.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
@@ -356,7 +356,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = app.musike.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = app.musikava.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;

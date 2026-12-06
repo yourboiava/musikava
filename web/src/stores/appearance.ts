@@ -53,9 +53,9 @@ export const ACCENTS = [
   { id: "amber", color: "#fbbf24" },
 ] as const;
 
-const KEY = "musike:appearance";
+const KEY = "musikava:appearance";
 // The accent CSS itself, so index.html can apply it before the app loads (no flash of the default colour).
-const CSS_KEY = "musike:accent-css";
+const CSS_KEY = "musikava:accent-css";
 
 /**
  * Which default the preferences were saved under; the default was saved like any colour. Saved before Musikava (no
@@ -100,9 +100,9 @@ function read(): Appearance {
 function apply(a: Appearance) {
   const root = document.documentElement;
   const custom = a.accent !== DEFAULT_ACCENT;
-  let style = document.getElementById("musike-accent");
+  let style = document.getElementById("musikava-accent");
   if (custom) {
-    style ??= Object.assign(document.createElement("style"), { id: "musike-accent" });
+    style ??= Object.assign(document.createElement("style"), { id: "musikava-accent" });
     style.textContent = accentCss(a.accent);
     document.head.appendChild(style);
     root.dataset.accent = "own";

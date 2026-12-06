@@ -6,8 +6,8 @@ import { config } from "./config.js";
 import { msg } from "./i18n.js";
 import { HttpError } from "./types.js";
 
-// Defenses that don't depend on accounts: what other sites can make a browser do to Musike, and the headers that
-// tell browsers how to treat Musike's pages.
+// Defenses that don't depend on accounts: what other sites can make a browser do to Musikava, and the headers that
+// tell browsers how to treat Musikava's pages.
 
 const CHANGES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -21,10 +21,10 @@ function hostOf(origin: string): string {
 }
 
 /**
- * Requests that change something must come from Musike's own pages. Browsers send Origin with every such
+ * Requests that change something must come from Musikava's own pages. Browsers send Origin with every such
  * request; a page on another site (or another port of the same address, which the cookie's SameSite doesn't
  * cover) gets refused. Requests without Origin (curl, scripts) and apps using "Authorization: Bearer" (no cookie
- * to borrow) aren't affected. Behind a proxy that rewrites Host, list the public address in MUSIKE_ALLOWED_ORIGINS.
+ * to borrow) aren't affected. Behind a proxy that rewrites Host, list the public address in MUSIKAVA_ALLOWED_ORIGINS.
  */
 export function sameOriginWrites(app: FastifyInstance) {
   const extra = new Set(config.allowedOrigins.map(hostOf).filter(Boolean));
@@ -38,7 +38,7 @@ export function sameOriginWrites(app: FastifyInstance) {
     if (from && (from === req.host || from === req.headers.host || extra.has(from))) return;
     app.log.warn(
       { event: "cross_origin_refused", origin, host: req.host, ip: req.ip },
-      "request from another origin refused (behind a proxy: forward the Host header, or set MUSIKE_ALLOWED_ORIGINS)",
+      "request from another origin refused (behind a proxy: forward the Host header, or set MUSIKAVA_ALLOWED_ORIGINS)",
     );
     throw new HttpError(403, msg("crossOrigin"));
   });
@@ -76,7 +76,7 @@ function inlineScriptHashes(webDist: string): () => string[] {
 /**
  * Headers on every answer: no framing by other sites, no MIME sniffing, no referrer sent to other sites,
  * API answers never cached (they're per user), and a Content-Security-Policy on the pages: scripts only from
- * Musike itself (and its one inline script, by hash), artwork from https, nothing else from outside.
+ * Musikava itself (and its one inline script, by hash), artwork from https, nothing else from outside.
  */
 export function securityHeaders(app: FastifyInstance, webDist: string) {
   const hashes = inlineScriptHashes(webDist);

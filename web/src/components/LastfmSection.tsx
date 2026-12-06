@@ -12,7 +12,7 @@ const CREATE_KEY = "https://www.last.fm/api/account/create";
  * the genres come from (MusicBrainz and ListenBrainz, free, no key), and a Last.fm API key, optional: with one that
  * works (a Last.fm Pro account since December 2026) Last.fm answers instead. Checked with Last.fm before it's kept,
  * kept on this device only, never shown again. Not shown connected to a server: the server answers the genres (with
- * MUSIKE_LASTFM_KEY if it has one), and while it can't be reached the device asks MusicBrainz and ListenBrainz.
+ * MUSIKAVA_LASTFM_KEY if it has one), and while it can't be reached the device asks MusicBrainz and ListenBrainz.
  */
 export function LastfmSection() {
   const t = useT();

@@ -4,12 +4,12 @@ import path from "node:path";
 import { config } from "./config.js";
 import type { ServerLibrary } from "./storage.js";
 
-const NAME = /^musike-\d{4}-\d{2}-\d{2}\.(db|json)$/;
+const NAME = /^musikava-\d{4}-\d{2}-\d{2}\.(db|json)$/;
 
 /**
- * A copy of the library every day, in <data>/backups, keeping the newest MUSIKE_BACKUPS (7; 0 turns them off):
- * musike.db copied whole and consistent while Musike runs (VACUUM INTO), or library.json as it is. Restoring is
- * copying one back over musike.db (or library.json) with Musike stopped. They're in the same volume as the library:
+ * A copy of the library every day, in <data>/backups, keeping the newest MUSIKAVA_BACKUPS (7; 0 turns them off):
+ * musikava.db copied whole and consistent while Musikava runs (VACUUM INTO), or library.json as it is. Restoring is
+ * copying one back over musikava.db (or library.json) with Musikava stopped. They're in the same volume as the library:
  * against mistakes and a damaged file, not a lost disk, so copy the folder elsewhere too.
  */
 export function keepBackups(store: ServerLibrary, keep = config.backups): () => void {
@@ -18,7 +18,7 @@ export function keepBackups(store: ServerLibrary, keep = config.backups): () => 
 
   async function backUp() {
     await mkdir(dir, { recursive: true });
-    const file = path.join(dir, `musike-${new Date().toISOString().slice(0, 10)}.${store.kind === "sqlite" ? "db" : "json"}`);
+    const file = path.join(dir, `musikava-${new Date().toISOString().slice(0, 10)}.${store.kind === "sqlite" ? "db" : "json"}`);
     if (existsSync(file)) return; // today's is made
     const part = `${file}.part`;
     await rm(part, { force: true });

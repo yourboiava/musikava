@@ -4,7 +4,7 @@ import type { Playlist, Track } from "./types";
 
 /**
  * Spotify import: reads the CSV files Exportify (exportify.net) saves — one per playlist, or all of them in a zip —
- * finds every song on YouTube Music with the regular search, and turns the result into a Musike backup,
+ * finds every song on YouTube Music with the regular search, and turns the result into a Musikava backup,
  * so it goes through the same merge import as any other backup.
  */
 
@@ -21,7 +21,7 @@ export interface SpotifySong {
 export interface SpotifyExport {
   /** Every distinct song, keyed by its Spotify URI (or title + artist when a row has none). */
   songs: Map<string, SpotifySong>;
-  /** In file order. `liked` marks Spotify's "Liked Songs", which becomes Musike's Favorites. */
+  /** In file order. `liked` marks Spotify's "Liked Songs", which becomes Musikava's Favorites. */
   playlists: { name: string; keys: string[]; liked: boolean }[];
 }
 
@@ -246,7 +246,7 @@ export function libraryMatcher(tracks: Track[]): (song: SpotifySong) => Track | 
  * Songs searched already, kept on the device (IndexedDB) until the import: if the app closes or reloads halfway,
  * picking the same file again goes on from there. Keyed by the Spotify id, so a match is right for any export.
  */
-const CACHE_DB = "musike-spotify";
+const CACHE_DB = "musikava-spotify";
 const CACHE_STORE = "matches";
 let cacheDb: Promise<IDBDatabase | null> | null = null;
 
@@ -309,7 +309,7 @@ export function clearMatches(): void {
 /** The server keeps up to this many tracks per playlist (and in Favorites): longer lists are split into parts. */
 const MAX_TRACKS = 5000;
 
-/** The matched songs as a Musike backup: one playlist per CSV, "Liked Songs" as Favorites. */
+/** The matched songs as a Musikava backup: one playlist per CSV, "Liked Songs" as Favorites. */
 export function toBackup(data: SpotifyExport, matches: Map<string, Track | null>, untitled: (n: number) => string): Backup {
   const now = Date.now();
   let favorites: Track[] = [];
@@ -329,7 +329,7 @@ export function toBackup(data: SpotifyExport, matches: Map<string, Track | null>
     }
   });
   return {
-    format: "musike-backup",
+    format: "musikava-backup",
     version: 1,
     exportedAt: new Date().toISOString(),
     app: "Spotify (Exportify)",

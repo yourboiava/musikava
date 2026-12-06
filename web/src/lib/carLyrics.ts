@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-const KEY = "musike:car-lyrics";
+const KEY = "musikava:car-lyrics";
 
 function read(): boolean {
   try {

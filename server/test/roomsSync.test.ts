@@ -6,12 +6,12 @@ import { after, before, test } from "node:test";
 import { WebSocket } from "ws";
 
 // Rooms through the real server: two accounts, each with a device on /api/sync (sync.ts and rooms.ts together).
-const dataDir = mkdtempSync(path.join(tmpdir(), "musike-rooms-"));
-process.env.MUSIKE_DATA_DIR = dataDir;
-process.env.MUSIKE_CACHE_DIR = path.join(dataDir, "cache");
-process.env.MUSIKE_AUTH = "on";
-process.env.MUSIKE_BACKUPS = "0";
-process.env.MUSIKE_UPDATE_REPO = "";
+const dataDir = mkdtempSync(path.join(tmpdir(), "musikava-rooms-"));
+process.env.MUSIKAVA_DATA_DIR = dataDir;
+process.env.MUSIKAVA_CACHE_DIR = path.join(dataDir, "cache");
+process.env.MUSIKAVA_AUTH = "on";
+process.env.MUSIKAVA_BACKUPS = "0";
+process.env.MUSIKAVA_UPDATE_REPO = "";
 const { startServer } = await import("../src/app.js");
 
 let server: Awaited<ReturnType<typeof startServer>>;

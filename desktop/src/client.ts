@@ -6,7 +6,7 @@ import path from "node:path";
 import { ipcMain, net } from "electron";
 
 /**
- * The app's own client for a Musike server: the phone's build (web/dist-desktop: the copy of the server's library
+ * The app's own client for a Musikava server: the phone's build (web/dist-desktop: the copy of the server's library
  * kept here, the queue of changes made without it, the music from YouTube with the server out of reach), served on
  * this computer's loopback address and shown instead of the server's own page. http://127.0.0.1 is a secure context
  * (sign-in tokens, crypto) where a server on plain http on the home network can still be reached.
@@ -61,7 +61,7 @@ export async function startClient(dir: string): Promise<Client> {
     `script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' ${inlineHashes(html).join(" ")}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src * data: blob:",
-    "media-src * data: blob: musike-media:",
+    "media-src * data: blob: musikava-media:",
     "connect-src 'self' http: https: ws: wss: data: blob:",
     "font-src 'self' data:",
     "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
@@ -124,7 +124,7 @@ export function registerClientBridge(userData: string, fromClient: (event: Sende
   const root = path.join(userData, "client");
 
   ipcMain.handle(
-    "musike:client-http",
+    "musikava:client-http",
     async (event, req: { url?: unknown; method?: unknown; headers?: unknown; body?: unknown; timeoutMs?: unknown }) => {
       if (!fromClient(event)) return { error: "denied" };
       const url = typeof req.url === "string" ? req.url : "";
@@ -162,7 +162,7 @@ export function registerClientBridge(userData: string, fromClient: (event: Sende
     return full;
   }
 
-  ipcMain.handle("musike:client-fs", async (event, op: unknown, a: Record<string, unknown>) => {
+  ipcMain.handle("musikava:client-fs", async (event, op: unknown, a: Record<string, unknown>) => {
     if (!fromClient(event)) return { error: "denied" };
     try {
       const file = at(a.dir, a.path);

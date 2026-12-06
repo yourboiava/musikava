@@ -2,7 +2,7 @@
  * Tieng Viet (Vietnamese). Typed as `Translation`: an extra key fails the build, a missing one is said in English.
  * Glossary: Playlist = Danh sach phat | Genre = The loai | Artist = Nghe si | Library = Thu vien.
  *
- * updated: 2026-11-12 10:30 | agent: opencode | change: them ngon ngu Viet (vi) cho musike fork
+ * updated: 2026-11-12 10:30 | agent: opencode | change: them ngon ngu Viet (vi) cho musikava fork
  */
 
 import type { Translation } from "./fallback";
@@ -427,7 +427,7 @@ export const vi: Translation = {
     updatedPlaylists: (n) => `${n} danh sách phát được cập nhật`,
     addedTracks: (n) => `${n} bài được thêm`,
     addedFavorites: (n) => `${n} bài yêu thích`,
-    unreadable: "Không đọc được tập tin. Nó phải là bản sao lưu .musike.json.",
+    unreadable: "Không đọc được tập tin. Nó phải là bản sao lưu .musikava.json.",
     notBackup: "Tập tin này không phải bản sao lưu Musikava.",
     newer: "Bản sao lưu này do một phiên bản Musikava mới hơn tạo. Hãy cập nhật ứng dụng để nhập.",
   },

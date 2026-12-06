@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import android.content.Context;
 import android.net.nsd.NsdManager;
@@ -37,8 +37,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * phone's room, and a small HTTP server whose requests go to the page, which runs the room (server/src/rooms.ts) and
  * answers them. Guests' requests to other rooms go through Capacitor's HTTP, from the page.
  */
-@CapacitorPlugin(name = "MusikeLan")
-public class MusikeLanPlugin extends Plugin {
+@CapacitorPlugin(name = "MusikavaLan")
+public class MusikavaLanPlugin extends Plugin {
 
     private static final String TYPE = "_musikava._tcp";
     private static final int MAX_BODY = 64 * 1024;

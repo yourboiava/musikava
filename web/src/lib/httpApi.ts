@@ -11,7 +11,7 @@ import {
   type ErrorCode,
   type ImportResult,
   type Lyrics,
-  type MusikeApi,
+  type MusikavaApi,
   type PlayLog,
   type Prepared,
   type ProfileSettings,
@@ -23,12 +23,12 @@ import {
 import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, DailyMixSection, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, MoreLink, PlayEntry, Playlist, PlaylistCard, PodcastCard, PodcastPage, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Station, Track, YtPlaylistPage } from "./types";
 
 /**
- * The Musike server over HTTP, as a backend for the app: the web and desktop apps talk to the server they were
+ * The Musikava server over HTTP, as a backend for the app: the web and desktop apps talk to the server they were
  * loaded from (lib/api.ts), the Android app to the server it is connected to (native/api.ts, in server mode).
  */
 
 /** The server answers errors (and YouTube Music answers names, like genres) in the app's language. */
-const LANG_HEADER = "x-musike-lang";
+const LANG_HEADER = "x-musikava-lang";
 
 export interface HttpBackendOptions {
   /** "" for the server the page came from; otherwise the server's address, e.g. "http://192.168.1.10:4180". */
@@ -56,7 +56,7 @@ export function httpBackend(opts: HttpBackendOptions) {
         ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...(json !== undefined ? { "content-type": "application/json" } : {}),
         // Changes say which device made them: the server tells the account's other devices (sync).
-        ...(method !== "GET" && method !== "HEAD" ? { "x-musike-device": deviceId() } : {}),
+        ...(method !== "GET" && method !== "HEAD" ? { "x-musikava-device": deviceId() } : {}),
         ...(rest.headers as Record<string, string> | undefined),
       },
       body: json !== undefined ? JSON.stringify(json) : rest.body,
@@ -84,7 +84,7 @@ export function httpBackend(opts: HttpBackendOptions) {
     return { user: r.user };
   }
 
-  const api: MusikeApi = {
+  const api: MusikavaApi = {
     search: (q: string, type: "song" | "video", signal?: AbortSignal) =>
       request<{ tracks: Track[] }>(`/api/search?q=${encodeURIComponent(q)}&type=${type}`, { signal }).then((r) => r.tracks),
     suggest: (q: string, signal?: AbortSignal) =>

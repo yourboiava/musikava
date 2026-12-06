@@ -10,15 +10,15 @@ def keystoreProps = new Properties()
 def keystoreFile = rootProject.file('keystore.properties')
 if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
 def signingValue = { String prop, String env -> keystoreProps.getProperty(prop) ?: System.getenv(env) }
-def releaseStore = signingValue('storeFile', 'MUSIKE_KEYSTORE')
+def releaseStore = signingValue('storeFile', 'MUSIKAVA_KEYSTORE')
 
 android {
-    namespace = "app.musike.android"
+    namespace = "app.musikava.android"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         // Musikava's own ID since 1.0.0: a new app next to Musike (app.musike.android) and the fork's builds before it
-        // (app.musike.android.fork). MUSIKE_APP_ID builds another. The code keeps its package (namespace).
-        applicationId System.getenv("MUSIKE_APP_ID") ?: "app.musikava.android"
+        // (app.musike.android.fork). MUSIKAVA_APP_ID builds another.
+        applicationId System.getenv("MUSIKAVA_APP_ID") ?: "app.musikava.android"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
@@ -34,9 +34,9 @@ android {
         if (releaseStore) {
             release {
                 storeFile rootProject.file(releaseStore)
-                storePassword signingValue('storePassword', 'MUSIKE_KEYSTORE_PASSWORD')
-                keyAlias signingValue('keyAlias', 'MUSIKE_KEY_ALIAS')
-                keyPassword signingValue('keyPassword', 'MUSIKE_KEY_PASSWORD')
+                storePassword signingValue('storePassword', 'MUSIKAVA_KEYSTORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'MUSIKAVA_KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'MUSIKAVA_KEY_PASSWORD')
             }
         }
     }

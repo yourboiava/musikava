@@ -13,7 +13,7 @@ function region(): string {
 
 // Development only: a desktop browser running this build can't use native HTTP, so a test harness may provide
 // a stand-in transport (a local proxy that does the same job).
-const devTransport = (globalThis as { __musikeTransport?: Transport }).__musikeTransport;
+const devTransport = (globalThis as { __musikavaTransport?: Transport }).__musikavaTransport;
 
 /**
  * The phone's HTTP stack (Capacitor's), or in the Windows app's client its main process (desktop-client/core.ts): a
@@ -27,5 +27,5 @@ export const config = {
   location: region(),
   fetch: native ? nativeFetch : devTransport ? makeFetch(devTransport) : undefined,
   // Development only: a stand-in for Last.fm's API, for a test harness.
-  lastfmUrl: (globalThis as { __musikeLastfmUrl?: string }).__musikeLastfmUrl ?? null,
+  lastfmUrl: (globalThis as { __musikavaLastfmUrl?: string }).__musikavaLastfmUrl ?? null,
 };

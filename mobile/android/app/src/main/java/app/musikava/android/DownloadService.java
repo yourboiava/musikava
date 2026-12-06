@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -13,13 +13,13 @@ import android.os.IBinder;
 import android.util.Log;
 
 /**
- * Keeps the app alive while it downloads (web/src/native/downloads.ts drives the downloads, MusikeStoragePlugin writes
+ * Keeps the app alive while it downloads (web/src/native/downloads.ts drives the downloads, MusikavaStoragePlugin writes
  * them): a quiet notification, "Downloading 3 of 40", for as long as there are some to do. Without it Android may
  * stop the app in the background halfway through a playlist.
  */
 public class DownloadService extends Service {
 
-    private static final String TAG = "MusikeDownloads";
+    private static final String TAG = "MusikavaDownloads";
     private static final String CHANNEL = "downloads";
     private static final int NOTIFICATION_ID = 2;
     private static final String EXTRA_TEXT = "text";
@@ -51,7 +51,7 @@ public class DownloadService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // Musike swiped away: the page that drives the downloads is gone with it.
+        // Musikava swiped away: the page that drives the downloads is gone with it.
         stopSelf();
     }
 
@@ -70,7 +70,7 @@ public class DownloadService extends Service {
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        b.setSmallIcon(R.drawable.ic_stat_musike)
+        b.setSmallIcon(R.drawable.ic_stat_musikava)
             .setContentTitle(getString(R.string.downloads_title))
             .setContentText(text)
             .setContentIntent(tap)

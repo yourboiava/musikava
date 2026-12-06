@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import android.content.Context;
 import android.graphics.PixelFormat;
@@ -11,7 +11,7 @@ import android.view.View;
 import android.view.WindowManager;
 
 /**
- * Opening Musike from the background (Android Auto asking for it with the app closed). Android lets an app do that
+ * Opening Musikava from the background (Android Auto asking for it with the app closed). Android lets an app do that
  * when it has a window on screen, or "display over other apps" granted; recent versions are stricter about the
  * second (from Android 15 a foreground service, for one, needs the overlay window actually showing). So, when the
  * permission is there and the screen is unlocked, a 1-pixel transparent window shows for a few seconds around the

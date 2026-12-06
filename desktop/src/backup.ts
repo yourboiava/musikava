@@ -8,10 +8,10 @@ const BACKUPS_KEPT = 5;
  * so nothing the user saved can be lost to one. Returns the backup's path, if one was made.
  * Never throws: a failed backup must not keep the app from opening (it retries on the next launch).
  *
- * The library is musike.db (with its -wal file, when the app last stopped without folding it in: copied with it,
+ * The library is musikava.db (with its -wal file, when the app last stopped without folding it in: copied with it,
  * so the copy opens with everything) or, before the move to SQLite, library.json. Both when both are there (the
- * update that moves library.json into musike.db). Restoring: Musike closed, the copy back as data/musike.db (its
- * -wal as data/musike.db-wal), or as data/library.json.
+ * update that moves library.json into musikava.db). Restoring: Musikava closed, the copy back as data/musikava.db (its
+ * -wal as data/musikava.db-wal), or as data/library.json.
  */
 export function backupLibraryOnUpdate(userData: string, version: string, now = new Date()): string | null {
   const versionFile = path.join(userData, "version.json");
@@ -35,8 +35,9 @@ export function backupLibraryOnUpdate(userData: string, version: string, now = n
       copyFileSync(from, to);
       return to;
     };
-    const db = path.join(data, "musike.db");
-    if (existsSync(db)) {
+    // musike.db: the library before 1.0, not yet renamed by the server (it does that when it starts, after this copy).
+    const db = [path.join(data, "musikava.db"), path.join(data, "musike.db")].find((f) => existsSync(f));
+    if (db) {
       made = copy(db, `${base}.db`);
       if (existsSync(`${db}-wal`)) copy(`${db}-wal`, `${base}.db-wal`);
     }

@@ -5,7 +5,7 @@ import type { Track } from "../lib/types";
 
 // Rooms on the Wi-Fi in the Android app (docs/rooms.md, step 3): what desktop/src/lan.ts does on a computer, with the
 // same mDNS service and HTTP API, so phones and computers find and join each other's rooms. Android's side
-// (MusikeLanPlugin.java) only finds rooms, advertises this one and carries HTTP; the room itself runs here, with the
+// (MusikavaLanPlugin.java) only finds rooms, advertises this one and carries HTTP; the room itself runs here, with the
 // server's own rooms code, and guests reach other rooms through Capacitor's HTTP (plain http on the Wi-Fi).
 
 interface LanRoom {
@@ -33,7 +33,7 @@ interface LanPlugin {
   addListener(event: "request", fn: (r: LanRequest) => void): Promise<PluginListenerHandle>;
 }
 
-const Lan = registerPlugin<LanPlugin>("MusikeLan");
+const Lan = registerPlugin<LanPlugin>("MusikavaLan");
 
 const POLL_MS = 25_000;
 /** A guest that stopped polling for this long has left. */

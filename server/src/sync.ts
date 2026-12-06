@@ -458,7 +458,7 @@ export function syncHub(opts: SyncOptions = {}) {
 
     /** For the HTTP server's "upgrade" event. Returns false for addresses that aren't ours. */
     upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): boolean {
-      const url = new URL(req.url ?? "/", "http://musike");
+      const url = new URL(req.url ?? "/", "http://musikava");
       if (url.pathname !== "/api/sync") return false;
       const key = url.searchParams.get("ticket") ?? "";
       const ticket = tickets.get(key);

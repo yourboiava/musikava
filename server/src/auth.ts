@@ -3,7 +3,7 @@ import { type Db, type Row, transaction } from "./db.js";
 import { msg } from "./i18n.js";
 import { HttpError } from "./types.js";
 
-// Accounts on a Musike server (MUSIKE_AUTH=on): users, passwords, sessions. The library of each user is in
+// Accounts on a Musikava server (MUSIKAVA_AUTH=on): users, passwords, sessions. The library of each user is in
 // librarySqlite.ts; the routes are in app.ts.
 
 export type Role = "admin" | "user";
@@ -83,7 +83,7 @@ export function temporaryPassword(): string {
 
 /**
  * The setup code: printed in the server's log when it starts waiting for the admin, and asked when the admin is
- * created. Whoever reaches Musike before you can't take the admin account without reading that log.
+ * created. Whoever reaches Musikava before you can't take the admin account without reading that log.
  */
 export function setupCode(): string {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";

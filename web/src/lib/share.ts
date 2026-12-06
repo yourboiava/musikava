@@ -5,7 +5,7 @@ import { isPersonal, localSource } from "../stores/downloads";
 import { shareFile, shareLink } from "./api";
 import { paths } from "./routes";
 
-// Sharing: a link to the track, album, artist or playlist on YouTube or YouTube Music (not Musike: whoever gets it
+// Sharing: a link to the track, album, artist or playlist on YouTube or YouTube Music (not Musikava: whoever gets it
 // may not have it). Which of the two is asked the first time, and kept; Settings changes it.
 
 export type ShareSite = "youtube" | "ytmusic";
@@ -16,7 +16,7 @@ export type Shareable =
   | { kind: "artist"; id: string; name: string }
   | { kind: "playlist"; id: string; title: string };
 
-const KEY = "musike:share";
+const KEY = "musikava:share";
 
 function stored(): ShareSite | null {
   try {

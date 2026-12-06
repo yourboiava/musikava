@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { config } from "./config.js";
-import { type Db, DEFAULT_USER, openDb } from "./db.js";
+import { type Db, DEFAULT_USER, dbFile, openDb } from "./db.js";
 import { jsonLibrary, type LibraryStore } from "./library.js";
 import { fileStorage } from "./libraryFile.js";
 import { sqliteLibraries } from "./librarySqlite.js";
@@ -14,19 +14,19 @@ export interface ServerLibrary {
   forUser: (userId: number) => LibraryStore;
   /** The database, for accounts. Null with library.json. */
   db: Db | null;
-  /** Where it lives: data/musike.db, or data/library.json. */
+  /** Where it lives: data/musikava.db, or data/library.json. */
   kind: "sqlite" | "json";
   close: () => void;
 }
 
 /**
- * The library for this server: SQLite when this Node has it (MUSIKE_LIBRARY=sqlite to require it), library.json
- * otherwise or with MUSIKE_LIBRARY=json (the desktop app keeps that file).
+ * The library for this server: SQLite when this Node has it (MUSIKAVA_LIBRARY=sqlite to require it), library.json
+ * otherwise or with MUSIKAVA_LIBRARY=json (the desktop app keeps that file).
  */
 export async function openServerLibrary(dir = config.dataDir, want = config.library): Promise<ServerLibrary> {
   if (want !== "json") {
     try {
-      const db = await openDb(path.join(dir, "musike.db"));
+      const db = await openDb(dbFile(dir));
       const libraries = sqliteLibraries(db);
       const library = libraries.forUser(DEFAULT_USER);
       try {
@@ -48,7 +48,7 @@ export async function openServerLibrary(dir = config.dataDir, want = config.libr
 
 /**
  * The library.json of an earlier version moves into the database on the first start. The file is then renamed
- * (library.json.imported, or with the date when that exists), never deleted. A library.json that shows up again later (MUSIKE_LIBRARY=json was
+ * (library.json.imported, or with the date when that exists), never deleted. A library.json that shows up again later (MUSIKAVA_LIBRARY=json was
  * used for a while) is merged in the same way: nothing in the database is lost.
  */
 async function importJsonFile(dir: string, library: LibraryStore) {
@@ -67,7 +67,7 @@ async function importJsonFile(dir: string, library: LibraryStore) {
   const kept = existsSync(`${file}.imported`) ? `${file}.imported-${new Date().toISOString().slice(0, 19).replaceAll(":", "-")}` : `${file}.imported`;
   await rename(file, kept);
   console.log(
-    `  Library moved from library.json into musike.db (favorites: ${r.favoritesAdded}, playlists: ${r.playlistsAdded}, ` +
+    `  Library moved from library.json into musikava.db (favorites: ${r.favoritesAdded}, playlists: ${r.playlistsAdded}, ` +
       `artists: ${r.artistsAdded}, albums: ${r.albumsAdded}, saved playlists: ${r.ytPlaylistsAdded}, played tracks: ${r.playsAdded}). ` +
       `The file is kept as ${path.basename(kept)}.`,
   );

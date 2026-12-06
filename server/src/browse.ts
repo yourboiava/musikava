@@ -788,7 +788,7 @@ async function moodSections(lang: Lang): Promise<HomeSection[]> {
 /**
  * The catalog's own picks, the same for everyone (no sign-in to YouTube, nothing personal): the guest home feed
  * (quick picks, curated playlists), new albums, a few moods, and the charts (top artists, video charts) for the
- * server's region (MUSIKE_LOCATION) and the world. Each source fails on its own: only its shelf goes missing.
+ * server's region (MUSIKAVA_LOCATION) and the world. Each source fails on its own: only its shelf goes missing.
  */
 /** Artists of a chart, at most this many, as their first songs (SONGS_EACH each). */
 const CHART_ARTISTS = 12;

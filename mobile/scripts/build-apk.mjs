@@ -1,7 +1,7 @@
 // Builds the release APK and copies it to release/Musikava-Setup-<version>-Android.apk at the repository root,
 // next to the desktop downloads.
 // Needs JDK 17+ (JAVA_HOME) and the Android SDK (ANDROID_HOME or android/local.properties).
-// Signed when android/keystore.properties or the MUSIKE_KEYSTORE* variables are set; unsigned otherwise.
+// Signed when android/keystore.properties or the MUSIKAVA_KEYSTORE* variables are set; unsigned otherwise.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

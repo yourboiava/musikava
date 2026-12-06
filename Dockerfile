@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# Musike server + web app in one image. The music library lives in /data, the HD video cache in /cache.
-#   docker run -d -p 4180:4180 -v musike-data:/data -v musike-cache:/cache ghcr.io/ernani1234/musike
+# Musikava server + web app in one image. The music library lives in /data, the HD video cache in /cache.
+#   docker run -d -p 4180:4180 -v musikava-data:/data -v musikava-cache:/cache ghcr.io/yourboiava/musikava
 #
 # Multi-arch (amd64, arm64): the JavaScript is built once on the build machine, only the tools differ.
 
@@ -18,10 +18,10 @@ COPY web/package.json web/
 COPY desktop/package.json desktop/
 COPY mobile/package.json mobile/
 # Only the server and web packages: the desktop and Android apps aren't needed here.
-RUN pnpm install --frozen-lockfile --filter @musike/server --filter @musike/web
+RUN pnpm install --frozen-lockfile --filter @musikava/server --filter @musikava/web
 COPY server server
 COPY web web
-RUN pnpm --filter @musike/web build && pnpm --filter @musike/server bundle
+RUN pnpm --filter @musikava/web build && pnpm --filter @musikava/server bundle
 
 # ---- Runtime: Node, FFmpeg, yt-dlp and Deno ----
 FROM node:${NODE_VERSION}-bookworm-slim
@@ -34,7 +34,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 # Official standalone builds of yt-dlp and Deno (Deno solves YouTube's player challenges for yt-dlp).
-# They live in a folder the app user owns, so "Update" in Musike's Settings can replace yt-dlp.
+# They live in a folder the app user owns, so "Update" in Musikava's Settings can replace yt-dlp.
 # Next to yt-dlp, in its own plugin folder (an update leaves it alone): the plugin that asks a token provider (the
 # "pot" service in docker-compose.yml) for YouTube's proof-of-origin tokens, against its bot check. With no provider
 # running, yt-dlp just goes on without tokens.
@@ -43,17 +43,17 @@ RUN set -eux; \
     arm64) ytdlp="yt-dlp_linux_aarch64"; deno="deno-aarch64-unknown-linux-gnu.zip" ;; \
     *) ytdlp="yt-dlp_linux"; deno="deno-x86_64-unknown-linux-gnu.zip" ;; \
   esac; \
-  mkdir -p /opt/musike/bin; \
-  curl -fsSL -o /opt/musike/bin/yt-dlp "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$ytdlp"; \
-  chmod +x /opt/musike/bin/yt-dlp; \
+  mkdir -p /opt/musikava/bin; \
+  curl -fsSL -o /opt/musikava/bin/yt-dlp "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$ytdlp"; \
+  chmod +x /opt/musikava/bin/yt-dlp; \
   curl -fsSL -o /tmp/deno.zip "https://github.com/denoland/deno/releases/latest/download/$deno"; \
-  unzip -q /tmp/deno.zip -d /opt/musike/bin; \
+  unzip -q /tmp/deno.zip -d /opt/musikava/bin; \
   rm /tmp/deno.zip; \
-  mkdir -p /opt/musike/bin/yt-dlp-plugins; \
-  curl -fsSL -o /opt/musike/bin/yt-dlp-plugins/bgutil-ytdlp-pot-provider.zip \
+  mkdir -p /opt/musikava/bin/yt-dlp-plugins; \
+  curl -fsSL -o /opt/musikava/bin/yt-dlp-plugins/bgutil-ytdlp-pot-provider.zip \
     "https://github.com/Brainicism/bgutil-ytdlp-pot-provider/releases/download/${BGUTIL_VERSION}/bgutil-ytdlp-pot-provider.zip"; \
   mkdir -p /data /cache; \
-  chown -R node:node /opt/musike /data /cache
+  chown -R node:node /opt/musikava /data /cache
 
 WORKDIR /app
 COPY --from=build --chown=node:node /src/server/dist/server.mjs ./server.mjs
@@ -62,10 +62,10 @@ COPY --from=build --chown=node:node /src/web/dist ./web
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=4180 \
-    MUSIKE_DATA_DIR=/data \
-    MUSIKE_CACHE_DIR=/cache \
-    MUSIKE_WEB_DIST=/app/web \
-    PATH=/opt/musike/bin:$PATH
+    MUSIKAVA_DATA_DIR=/data \
+    MUSIKAVA_CACHE_DIR=/cache \
+    MUSIKAVA_WEB_DIST=/app/web \
+    PATH=/opt/musikava/bin:$PATH
 
 USER node
 VOLUME ["/data", "/cache"]

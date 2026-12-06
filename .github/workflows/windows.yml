@@ -1,7 +1,7 @@
 # The Windows installer alone, for this fork: on every push to the "local" or "community" branch that touches the app, or by hand
 # (Actions > Windows app > Run workflow). The installer is in the run's artifacts.
 #
-# It is the desktop app as it ships: its own library on the PC, or a Musike server's (Settings > Server, with the
+# It is the desktop app as it ships: its own library on the PC, or a Musikava server's (Settings > Server, with the
 # account, the devices in step). Same app ID as the official app: installing it replaces that one, and keeps its library.
 name: Windows app
 
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   installer:
     outputs:
-      artifact: musike-windows-${{ github.ref_name }}-${{ github.run_number }}
+      artifact: musikava-windows-${{ github.ref_name }}-${{ github.run_number }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -31,7 +31,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter musike-desktop dist
+      - run: pnpm --filter musikava-desktop dist
       - name: Summary
         shell: bash
         run: |
@@ -39,13 +39,13 @@ jobs:
           { echo "### Windows"; echo "- $(basename "$exe")"; echo "- commit: ${GITHUB_SHA::7}"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
-          name: musike-windows-${{ github.ref_name }}-${{ github.run_number }}
+          name: musikava-windows-${{ github.ref_name }}-${{ github.run_number }}
           path: release/*-Windows.exe
           if-no-files-found: error
           retention-days: 14
 
   # On the community branch: the file also goes to the community-build prerelease (never "latest"), which a test
-  # server with MUSIKE_UPDATE_CHANNEL=community hands to its apps (Settings > Update the app).
+  # server with MUSIKAVA_UPDATE_CHANNEL=community hands to its apps (Settings > Update the app).
   community:
     needs: installer
     if: github.ref == 'refs/heads/community'

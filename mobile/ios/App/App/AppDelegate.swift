@@ -35,18 +35,18 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Called when the application is about to terminate. Save data if appropriate. See also applicationDidEnterBackground:.
     }
 
-    // Siri's "play ... on Musike" (MusikeSiri), handled by the app itself: no extension needed.
+    // Siri's "play ... on Musikava" (MusikavaSiri), handled by the app itself: no extension needed.
     func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
-        if intent is INPlayMediaIntent { return MusikeSiri.shared }
+        if intent is INPlayMediaIntent { return MusikavaSiri.shared }
         return nil
     }
 
-    // Downloads that ended while the app was closed: iOS opens it in the background to say so (MusikeDownloads).
+    // Downloads that ended while the app was closed: iOS opens it in the background to say so (MusikavaDownloads).
     func application(_ application: UIApplication,
                      handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {
-        if identifier == MusikeDownloads.identifier {
-            MusikeDownloads.shared.handleEvents(completionHandler)
+        if identifier == MusikavaDownloads.identifier {
+            MusikavaDownloads.shared.handleEvents(completionHandler)
         } else {
             completionHandler()
         }
@@ -55,7 +55,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      configurationForConnecting connectingSceneSession: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
-        // The car's screen (MusikeCarPlay): only in an app signed with Apple's CarPlay permission.
+        // The car's screen (MusikavaCarPlay): only in an app signed with Apple's CarPlay permission.
         if connectingSceneSession.role == .carTemplateApplication {
             let config = UISceneConfiguration(name: "CarPlay", sessionRole: connectingSceneSession.role)
             config.sceneClass = CPTemplateApplicationScene.self

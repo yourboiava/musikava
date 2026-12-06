@@ -18,7 +18,7 @@ export function videoIdFromUrl(text: string): string | null {
 }
 
 /**
- * The YouTube playlist in a link (youtube.com or music.youtube.com, ?list=), as Musike names it ("VL" + its id), or
+ * The YouTube playlist in a link (youtube.com or music.youtube.com, ?list=), as Musikava names it ("VL" + its id), or
  * null. Mixes (RD...) are made on the fly for whoever opens them, and Liked/Watch later (LL, WL) are private: neither
  * can be opened from here.
  */

@@ -86,7 +86,7 @@
  * onto it: their background is the field fixed to the window, so what shows through each is the part of the field
  * behind it at that moment, and all of them move together. Nothing restyles per frame: only the coloured elements
  * repaint. Rings and outlines, one colour by nature, take its violet. A colour of one's own comes with the
- * #musike-accent style and data-accent="own" on the page (stores/appearance.ts, index.html), and all of this stops.
+ * #musikava-accent style and data-accent="own" on the page (stores/appearance.ts, index.html), and all of this stops.
  * The colours are lib/accent.ts's RAINBOW (canvases); the light theme's are darker, to read on white.
  */
 html:not([data-accent="own"]),

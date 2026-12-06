@@ -8,11 +8,11 @@ import { api, saveFile, type ImportResult } from "./api";
 import type { Library } from "./types";
 
 /**
- * Portable backup of a Musike instance: the library plus a few preferences.
- * Version 1 is read by every Musike from this release on; bump `version` only for breaking changes.
+ * Portable backup of a Musikava instance: the library plus a few preferences.
+ * Version 1 is read by every Musikava from this release on; bump `version` only for breaking changes.
  */
 export interface Backup {
-  format: "musike-backup";
+  format: "musikava-backup" | "musike-backup"; // musike-backup: exported before 1.0
   version: 1;
   exportedAt: string;
   app: string;
@@ -40,7 +40,7 @@ export async function createBackup(): Promise<Backup> {
       )
     : [];
   return {
-    format: "musike-backup",
+    format: "musikava-backup",
     version: 1,
     exportedAt: new Date().toISOString(),
     app: `${APP_NAME} ${__APP_VERSION__}`,
@@ -68,7 +68,7 @@ export async function createBackup(): Promise<Backup> {
 
 /** Saves the backup as a file: a download in browsers, "Save as" on desktop, the share sheet on Android. */
 export function downloadBackup(backup: Backup): Promise<void> {
-  return saveFile(`musike-backup-${backup.exportedAt.slice(0, 10)}.musike.json`, JSON.stringify(backup, null, 2));
+  return saveFile(`musikava-backup-${backup.exportedAt.slice(0, 10)}.musikava.json`, JSON.stringify(backup, null, 2));
 }
 
 export async function readBackup(file: File): Promise<Backup> {
@@ -78,7 +78,8 @@ export async function readBackup(file: File): Promise<Backup> {
   } catch {
     throw new Error(getT().backup.unreadable);
   }
-  if (data?.format !== "musike-backup" || !data.library) throw new Error(getT().backup.notBackup);
+  // "musike-backup": files exported before 1.0, the same format.
+  if ((data?.format !== "musikava-backup" && data?.format !== "musike-backup") || !data.library) throw new Error(getT().backup.notBackup);
   if (typeof data.version !== "number" || data.version > 1) {
     throw new Error(getT().backup.newer);
   }

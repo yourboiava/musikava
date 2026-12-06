@@ -4,22 +4,22 @@ import UIKit
 import WebKit
 
 /// CarPlay, the iPhone's Android Auto: the same tabs (recently played, favorites, playlists and albums, the queue), the
-/// same buttons on Now Playing (favorite, a radio from the track, the lyrics under the title, shuffle, repeat), Musike
-/// opened in the car resuming the last track, and Siri playing what is asked for (MusikeSiri).
+/// same buttons on Now Playing (favorite, a radio from the track, the lyrics under the title, shuffle, repeat), Musikava
+/// opened in the car resuming the last track, and Siri playing what is asked for (MusikavaSiri).
 ///
 /// What the lists hold and what a pick does come from the web app, from the code Android Auto uses
-/// (web/src/native/car.ts), over the `musikeCar` message handler; the car's requests go back as
-/// `window.__musikeCar(...)`. CarPlay may start Musike with the phone locked: MusikeHost then starts the web app
+/// (web/src/native/car.ts), over the `musikavaCar` message handler; the car's requests go back as
+/// `window.__musikavaCar(...)`. CarPlay may start Musikava with the phone locked: MusikavaHost then starts the web app
 /// without a screen, and what the car asks waits until it answers.
 ///
 /// iOS shows an app in CarPlay only when it is signed with Apple's CarPlay audio permission
 /// (com.apple.developer.carplay-audio, which a developer account has to ask Apple for; see App/CarPlay.entitlements).
 /// The unsigned IPA has all of this, and stays out of CarPlay until someone signs it with that permission.
-final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
-    static let shared = MusikeCarPlay()
+final class MusikavaCarPlay: NSObject, WKScriptMessageHandler {
+    static let shared = MusikavaCarPlay()
 
     private weak var webView: WKWebView?
-    private weak var playback: MusikePlayback?
+    private weak var playback: MusikavaPlayback?
     private var interface: CPInterfaceController?
     /// Shown until the web app says which tabs there are.
     private var placeholder: CPListTemplate?
@@ -50,7 +50,7 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
         var lyrics = false
     }
 
-    func attach(_ webView: WKWebView?, playback: MusikePlayback) {
+    func attach(_ webView: WKWebView?, playback: MusikavaPlayback) {
         self.webView = webView
         self.playback = playback
     }
@@ -70,7 +70,7 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
         askForTabs()
         // In the car: music only, even in Video mode (see the player's inCar).
         toWeb(["kind": "connection", "connected": true])
-        // Musike opened in the car: the last track goes on, as with Android Auto.
+        // Musikava opened in the car: the last track goes on, as with Android Auto.
         toWeb(["kind": "action", "action": "open"])
     }
 
@@ -87,7 +87,7 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
         playback?.showInCar()
     }
 
-    /// Siri's "play ... on Musike" (nothing said: the music goes on).
+    /// Siri's "play ... on Musikava" (nothing said: the music goes on).
     func search(_ words: String) {
         note(words.isEmpty ? "Siri: play" : "Siri: \(words)")
         toWeb(["kind": "action", "action": "search", "value": words])
@@ -116,7 +116,7 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
             let title = item["title"] as? String ?? ""
             let list = CPListTemplate(title: title, sections: [])
             list.tabTitle = title
-            list.tabImage = UIImage(systemName: MusikeCarPlay.symbol(for: folder))
+            list.tabImage = UIImage(systemName: MusikavaCarPlay.symbol(for: folder))
             list.emptyViewTitleVariants = [Words.loading]
             return (list: list, folder: folder)
         }
@@ -225,7 +225,7 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
     // MARK: - The web app
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "musikeCar",
+        guard message.name == "musikavaCar",
               let body = message.body as? [String: Any],
               let type = body["type"] as? String
         else { return }
@@ -298,7 +298,7 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
               let data = try? JSONSerialization.data(withJSONObject: event),
               let json = String(data: data, encoding: .utf8)
         else { return }
-        webView.evaluateJavaScript("window.__musikeCar && window.__musikeCar(\(json))", completionHandler: nil)
+        webView.evaluateJavaScript("window.__musikavaCar && window.__musikavaCar(\(json))", completionHandler: nil)
     }
 
     private func note(_ text: String) {
@@ -327,14 +327,14 @@ final class MusikeCarPlay: NSObject, WKScriptMessageHandler {
     }
 }
 
-extension MusikeCarPlay: CPTabBarTemplateDelegate {
+extension MusikavaCarPlay: CPTabBarTemplateDelegate {
     /// Each time a tab shows: what you played lately, the queue and the rest change while driving.
     func tabBarTemplate(_ tabBarTemplate: CPTabBarTemplate, didSelect selectedTemplate: CPTemplate) {
         if let tab = tabs.first(where: { $0.list === selectedTemplate }) { load(tab.list, folder: tab.folder) }
     }
 }
 
-extension MusikeCarPlay: CPNowPlayingTemplateObserver {
+extension MusikavaCarPlay: CPNowPlayingTemplateObserver {
     /// Now Playing's "Up Next": the queue, from the track playing on.
     func nowPlayingTemplateUpNextButtonTapped(_ nowPlayingTemplate: CPNowPlayingTemplate) {
         open(folder: "queue", title: queueTitle)
@@ -345,26 +345,26 @@ extension MusikeCarPlay: CPNowPlayingTemplateObserver {
 final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
                                   didConnect interfaceController: CPInterfaceController) {
-        MusikeHost.start()
-        MusikeCarPlay.shared.connect(interfaceController)
+        MusikavaHost.start()
+        MusikavaCarPlay.shared.connect(interfaceController)
     }
 
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
                                   didDisconnectInterfaceController interfaceController: CPInterfaceController) {
-        MusikeCarPlay.shared.disconnect()
+        MusikavaCarPlay.shared.disconnect()
     }
 
     // The same, in case Swift names it this way: only one of the two is CarPlay's, the other is never called.
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
                                   didDisconnect interfaceController: CPInterfaceController) {
-        MusikeCarPlay.shared.disconnect()
+        MusikavaCarPlay.shared.disconnect()
     }
 }
 
-/// Siri's "play ... on Musike", in the car or not: the first results play, as with Android Auto's voice search.
+/// Siri's "play ... on Musikava", in the car or not: the first results play, as with Android Auto's voice search.
 /// The app handles it itself (AppDelegate), so it needs the Siri permission in the signature (App/CarPlay.entitlements).
-final class MusikeSiri: NSObject, INPlayMediaIntentHandling {
-    static let shared = MusikeSiri()
+final class MusikavaSiri: NSObject, INPlayMediaIntentHandling {
+    static let shared = MusikavaSiri()
 
     func handle(intent: INPlayMediaIntent, completion: @escaping (INPlayMediaIntentResponse) -> Void) {
         let search = intent.mediaSearch
@@ -373,8 +373,8 @@ final class MusikeSiri: NSObject, INPlayMediaIntentHandling {
             .filter { !$0.isEmpty }
             .joined(separator: " ")
         DispatchQueue.main.async {
-            MusikeHost.start()
-            MusikeCarPlay.shared.search(words)
+            MusikavaHost.start()
+            MusikavaCarPlay.shared.search(words)
             completion(INPlayMediaIntentResponse(code: .success, userActivity: nil))
         }
     }

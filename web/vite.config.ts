@@ -14,7 +14,7 @@ const same = (a: string, b: string) => path.normalize(a).toLowerCase() === path.
 
 /**
  * The Android build (`vite build --mode native`): the same app, with the backend swapped. lib/api.ts (HTTP to the
- * Musike server) becomes native/api.ts (the server's own code, running in the app), and the two server modules that
+ * Musikava server) becomes native/api.ts (the server's own code, running in the app), and the two server modules that
  * only make sense on a computer (paths/environment, yt-dlp) are replaced by small stand-ins.
  */
 function nativeBackend(): Plugin {
@@ -24,11 +24,11 @@ function nativeBackend(): Plugin {
     [server("ytdlp.ts"), src("native", "shims", "ytdlp.ts")],
   ];
   return {
-    name: "musike-native-backend",
+    name: "musikava-native-backend",
     enforce: "pre",
     async resolveId(source, importer, options) {
       // No service worker inside the app: it would only risk serving an old version after an update.
-      if (source === "virtual:pwa-register") return "\0musike-no-pwa";
+      if (source === "virtual:pwa-register") return "\0musikava-no-pwa";
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
       if (!resolved) return null;
       const id = resolved.id.split("?")[0]!;
@@ -39,7 +39,7 @@ function nativeBackend(): Plugin {
       return null;
     },
     load(id) {
-      if (id === "\0musike-no-pwa") return "export const registerSW = () => () => {};";
+      if (id === "\0musikava-no-pwa") return "export const registerSW = () => () => {};";
       return null;
     },
   };
@@ -49,7 +49,7 @@ function nativeBackend(): Plugin {
  * The Windows app's own client (`vite build --mode desktop`): the phone's build (native/api.ts: its offline copy of
  * the server's library, its queue of changes, the music from YouTube with the server out of reach), with Capacitor's
  * plugins played by the desktop app (src/desktop-client: HTTP and files through its main process). The app shows it
- * when connected to a Musike server, instead of the server's own page.
+ * when connected to a Musikava server, instead of the server's own page.
  */
 function desktopClient(): Plugin {
   const shims: Record<string, string> = {
@@ -59,7 +59,7 @@ function desktopClient(): Plugin {
     "@capacitor/share": src("desktop-client", "share.ts"),
   };
   return {
-    name: "musike-desktop-client",
+    name: "musikava-desktop-client",
     enforce: "pre",
     resolveId(source) {
       return shims[source] ?? null;

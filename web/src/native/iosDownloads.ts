@@ -6,11 +6,11 @@ import { base64Head, base64Length, coded, extensionOf, isAudioName, MIME, rangeL
 
 /**
  * Downloads in the iPhone app. An iPhone app has one folder of its own for the person's files, the one the Files app
- * shows as On My iPhone > Musike (Info.plist: UIFileSharingEnabled): the downloads go in it, under Downloads, sorted
+ * shows as On My iPhone > Musikava (Info.plist: UIFileSharingEnabled): the downloads go in it, under Downloads, sorted
  * by artist and album like on Android, and any audio file put anywhere else in it is "your own music". There is no
  * folder to pick, and the folder goes with the app when it's deleted.
  *
- * The track is handed to iOS (MusikeDownloads.swift: background transfers, which go on with the app in the
+ * The track is handed to iOS (MusikavaDownloads.swift: background transfers, which go on with the app in the
  * background or closed, in pieces of 10 MB with Range) and the page is told when it's done, or told again at the next
  * start if it wasn't there. Without that bridge (tests): in pieces (lib/rangeLoop.ts) through iOS's own HTTP stack
  * (CapacitorHttp: no cross-origin limits, the User-Agent YouTube wants), each appended to a .part file, renamed once
@@ -58,7 +58,7 @@ function writeError(e: unknown): Error {
 
 const stops = new Map<string, { now: boolean }>();
 
-// ---- iOS's background transfers (MusikeDownloads.swift) --------------------------------------------------------------
+// ---- iOS's background transfers (MusikavaDownloads.swift) --------------------------------------------------------------
 
 interface NativeEvent {
   id: string;
@@ -72,18 +72,18 @@ interface NativeEvent {
 type Waiting = { onProgress: (bytes: number, total: number) => void; resolve: (s: SavedFile) => void; reject: (e: Error) => void };
 
 const host = globalThis as unknown as {
-  webkit?: { messageHandlers?: { musikeDownloads?: { postMessage(message: unknown): void } } };
-  __musikeDownloadsEvent?: (event: string, data: NativeEvent) => void;
+  webkit?: { messageHandlers?: { musikavaDownloads?: { postMessage(message: unknown): void } } };
+  __musikavaDownloadsEvent?: (event: string, data: NativeEvent) => void;
 };
 /** The app's native downloader: there in the iPhone app (not in tests, nor in an older build). */
-const native = host.webkit?.messageHandlers?.musikeDownloads;
+const native = host.webkit?.messageHandlers?.musikavaDownloads;
 const waiting = new Map<string, Waiting>();
 /** Finished with no page waiting for them (the app was closed meanwhile): for the store, once it's ready. */
 let orphans: { saved: SavedFile & { id: string }; meta: string }[] = [];
 let adopt: ((saved: SavedFile & { id: string }, meta: string) => void) | null = null;
 
 if (native) {
-  host.__musikeDownloadsEvent = (event, data) => {
+  host.__musikavaDownloadsEvent = (event, data) => {
     const w = waiting.get(data.id);
     if (event === "progress") {
       w?.onProgress(data.bytes ?? 0, data.total ?? 0);

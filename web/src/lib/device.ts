@@ -1,6 +1,6 @@
 /** One id per tab (sessionStorage): two tabs are two devices, a reload is the same one. */
 export function deviceId(): string {
-  const key = "musike:device";
+  const key = "musikava:device";
   try {
     const known = sessionStorage.getItem(key);
     if (known) return known;

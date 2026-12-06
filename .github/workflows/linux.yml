@@ -1,6 +1,6 @@
 # The Linux app alone, for this fork: on every push to the "local" or "community" branch that touches the app, or by hand
 # (Actions > Linux app > Run workflow). AppImage and .deb, x64 and arm64, in the run's artifacts. The same build as
-# upstream's release.yml (pnpm --filter musike-desktop dist:linux). Not tried on a Linux PC by this fork.
+# upstream's release.yml (pnpm --filter musikava-desktop dist:linux). Not tried on a Linux PC by this fork.
 name: Linux app
 
 on:
@@ -19,7 +19,7 @@ concurrency:
 jobs:
   installer:
     outputs:
-      artifact: musike-linux-${{ github.ref_name }}-${{ github.run_number }}
+      artifact: musikava-linux-${{ github.ref_name }}-${{ github.run_number }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -30,7 +30,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # AppImage and .deb, for x64 and arm64 (the arm64 ones are packaged here too: nothing is compiled).
-      - run: pnpm --filter musike-desktop dist:linux
+      - run: pnpm --filter musikava-desktop dist:linux
       - name: Summary
         run: |
           { echo "### Linux (not tried on a Linux PC by this fork)"; ls release | sed 's/^/- /'; echo "- commit: ${GITHUB_SHA::7}"; } >> "$GITHUB_STEP_SUMMARY"
@@ -38,13 +38,13 @@ jobs:
           [ "$found" -eq 4 ] || { echo "::error::Expected 4 files matching *-Linux-*, found $found"; ls -l release; exit 1; }
       - uses: actions/upload-artifact@v7
         with:
-          name: musike-linux-${{ github.ref_name }}-${{ github.run_number }}
+          name: musikava-linux-${{ github.ref_name }}-${{ github.run_number }}
           path: release/*-Linux-*
           if-no-files-found: error
           retention-days: 14
 
   # On the community branch: the file also goes to the community-build prerelease (never "latest"), which a test
-  # server with MUSIKE_UPDATE_CHANNEL=community hands to its apps (Settings > Update the app).
+  # server with MUSIKAVA_UPDATE_CHANNEL=community hands to its apps (Settings > Update the app).
   community:
     needs: installer
     if: github.ref == 'refs/heads/community'

@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 
 /**
- * Resolving tracks on iOS goes through the app's own network stack (ios/App/App/MusikeYouTube.swift): YouTube
+ * Resolving tracks on iOS goes through the app's own network stack (ios/App/App/MusikavaYouTube.swift): YouTube
  * bot-checks the web view's requests, and only the native one gets a URL the phone can read to the end.
  */
 interface ResolveResult {
@@ -18,15 +18,15 @@ interface MessageBridge {
 }
 
 const bridge = (
-  globalThis as { webkit?: { messageHandlers?: { musikeResolve?: MessageBridge } } }
-).webkit?.messageHandlers?.musikeResolve;
+  globalThis as { webkit?: { messageHandlers?: { musikavaResolve?: MessageBridge } } }
+).webkit?.messageHandlers?.musikavaResolve;
 
 export const nativeResolverAvailable = () => !!bridge && Capacitor.getPlatform() === "ios";
 
 const pending = new Map<number, (result: ResolveResult) => void>();
 let sequence = 0;
 
-(globalThis as { __musikeResolve?: (req: number, result: ResolveResult) => void }).__musikeResolve = (req, result) => {
+(globalThis as { __musikavaResolve?: (req: number, result: ResolveResult) => void }).__musikavaResolve = (req, result) => {
   const done = pending.get(req);
   if (!done) return;
   pending.delete(req);
@@ -37,7 +37,7 @@ let sequence = 0;
 export function resolveNatively(videoId: string, lang: string, region: string): Promise<ResolveResult> {
   return new Promise((resolve, reject) => {
     if (!bridge) {
-      reject(new Error("musikeResolve bridge is missing"));
+      reject(new Error("musikavaResolve bridge is missing"));
       return;
     }
     const req = ++sequence;

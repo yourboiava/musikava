@@ -40,7 +40,7 @@ function libraryChanged(parts: unknown, history: unknown) {
   refreshStale();
 }
 
-// Devices of one account, Spotify-style (server/src/sync.ts). Every open Musike (browser tab, phone) tells the
+// Devices of one account, Spotify-style (server/src/sync.ts). Every open Musikava (browser tab, phone) tells the
 // server what it plays and sees what the others play. One device plays at a time: the active one. Any other
 // device shows it in its player and controls it: its buttons, and "play" anywhere in the app, go there. The
 // devices list moves playback (queue and position) to another device. Over https only (syncAddress).
@@ -138,9 +138,9 @@ export function deviceName(ua = navigator.userAgent, app = isApp()): { name: str
     const model = /Android [\d.]+; ([^;)]+?)(?: Build\/|\))/.exec(ua)?.[1]?.trim();
     return { name: model && model !== "K" ? model : "Android", form };
   }
-  // The desktop app (Electron, showing a Musike server's pages): "Musike (Windows)".
+  // The desktop app (Electron, showing a Musikava server's pages): "Musikava (Windows)".
   const browser =
-    "musikeDesktop" in window
+    "musikavaDesktop" in window
       ? APP_NAME
       : /Edg\//.test(ua)
         ? "Edge"

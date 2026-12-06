@@ -1,5 +1,5 @@
 {
-  "name": "musike",
+  "name": "musikava",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -7,8 +7,8 @@
     "dev": "pnpm --parallel --filter ./server --filter ./web dev",
     "build": "pnpm --filter ./web build",
     "start": "pnpm --filter ./server start",
-    "desktop": "pnpm --filter musike-desktop start",
-    "installer": "pnpm --filter musike-desktop dist",
+    "desktop": "pnpm --filter musikava-desktop start",
+    "installer": "pnpm --filter musikava-desktop dist",
     "typecheck": "pnpm -r typecheck"
   },
   "packageManager": "pnpm@10.14.0"

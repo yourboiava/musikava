@@ -16,18 +16,18 @@ import { toast } from "./ui";
  * later is not fetched on its own, one taken out of it stays downloaded (in Offline > Downloads). The files go to a
  * folder the person picks, in the open, sorted the way a music player expects:
  *
- *   Musike/<Artist>/<Album>/<NN> - <Title>.m4a      a track of an album
- *   Musike/<Artist>/Singles/<Title>.m4a             no album known (singles, videos)
- *   Musike/Playlist/<Name>.m3u8, Download.m3u8      the playlists downloaded, and everything downloaded
- *   Musike/.musike/index.json                       what the app downloaded (the rest are the person's own files)
+ *   Musikava/<Artist>/<Album>/<NN> - <Title>.m4a      a track of an album
+ *   Musikava/<Artist>/Singles/<Title>.m4a             no album known (singles, videos)
+ *   Musikava/Playlist/<Name>.m3u8, Download.m3u8      the playlists downloaded, and everything downloaded
+ *   Musikava/.musikava/index.json                       what the app downloaded (the rest are the person's own files)
  *
  * Within a size the person sets for this device (Settings > Downloads): past it the app stops and says so.
  *
  * The queue and its progress follow Ernani1234/musike#11 (fvaha): one track at a time, in order.
  */
 
-const SETTINGS_KEY = "musike:downloads";
-const CACHE_KEY = "musike:downloads-index";
+const SETTINGS_KEY = "musikava:downloads";
+const CACHE_KEY = "musikava:downloads-index";
 export const DEFAULT_QUOTA_MB = 2048;
 /** What a minute of YouTube's audio takes, about: 128 to 160 kb/s. */
 const BYTES_PER_SECOND = 17_000;
@@ -43,12 +43,12 @@ export interface DownloadSettings {
   /** The folder picked (an Android tree uri), null until one is. */
   tree: string | null;
   folderName: string;
-  /** Where in it Musike's own folders go: "Musike", or "" when the folder picked is called Musike. */
+  /** Where in it Musikava's own folders go: "Musikava", or "" when the folder picked is called Musikava. */
   base: string;
   quotaMb: number;
   /**
    * The folder your own music is read from (Offline > Your files): null for the downloads folder itself, or another
-   * one picked the same way (the whole SD card's Music, say). Musike only reads it.
+   * one picked the same way (the whole SD card's Music, say). Musikava only reads it.
    */
   musicTree: string | null;
   musicName: string;
@@ -131,7 +131,7 @@ interface DownloadsState {
 
 // ---- Pure helpers (also used by the pages) ---------------------------------------------------------------------
 
-/** A name every file system takes, the SD card's too (MusikeStoragePlugin.clean does the same). */
+/** A name every file system takes, the SD card's too (MusikavaStoragePlugin.clean does the same). */
 export function cleanName(name: string): string {
   // eslint-disable-next-line no-control-regex
   let s = name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
@@ -203,13 +203,13 @@ function readSettings(): DownloadSettings {
     return {
       tree: typeof s.tree === "string" && s.tree ? s.tree : null,
       folderName: typeof s.folderName === "string" ? s.folderName : "",
-      base: typeof s.base === "string" ? s.base : "Musike",
+      base: typeof s.base === "string" ? s.base : "Musikava",
       quotaMb: typeof s.quotaMb === "number" && s.quotaMb > 0 ? Math.round(s.quotaMb) : DEFAULT_QUOTA_MB,
       musicTree: typeof s.musicTree === "string" && s.musicTree ? s.musicTree : null,
       musicName: typeof s.musicName === "string" ? s.musicName : "",
     };
   } catch {
-    return { tree: null, folderName: "", base: "Musike", quotaMb: DEFAULT_QUOTA_MB, musicTree: null, musicName: "" };
+    return { tree: null, folderName: "", base: "Musikava", quotaMb: DEFAULT_QUOTA_MB, musicTree: null, musicName: "" };
   }
 }
 
@@ -254,7 +254,13 @@ function parseIndex(text: string | null): Index | null {
   }
 }
 
-const indexPath = (s: DownloadSettings) => `${s.base ? `${s.base}/` : ""}.musike/index.json`;
+const indexPath = (s: DownloadSettings) => `${s.base ? `${s.base}/` : ""}.musikava/index.json`;
+
+/** The index on disk. Before 1.0 it was in .musike/: read from there until the next change writes it in .musikava/. */
+async function readIndex(b: { readText(tree: string, path: string): Promise<string | null> }, tree: string, s: DownloadSettings) {
+  const text = await b.readText(tree, indexPath(s)).catch(() => null);
+  return parseIndex(text ?? (await b.readText(tree, `${s.base ? `${s.base}/` : ""}.musike/index.json`).catch(() => null)));
+}
 const under = (s: DownloadSettings, path: string) => (s.base ? `${s.base}/${path}` : path);
 
 function cacheIndex(index: Index) {
@@ -602,7 +608,7 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
     const ok = await backend.canWrite(settings.tree);
     set({ folderOk: ok });
     if (!ok) return;
-    const index = parseIndex(await backend.readText(settings.tree, indexPath(settings)).catch(() => null));
+    const index = await readIndex(backend, settings.tree, settings);
     if (index) {
       set({ entries: index.entries, collections: index.collections });
       cacheIndex(index);
@@ -616,12 +622,12 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
     if (!backend) return false;
     const picked = await backend.pickFolder().catch(() => null);
     if (!picked) return false;
-    const base = picked.base ?? (cleanName(picked.name).toLocaleLowerCase() === "musike" ? "" : "Musike");
+    const base = picked.base ?? (cleanName(picked.name).toLocaleLowerCase() === "musikava" ? "" : "Musikava");
     const settings = { ...get().settings, tree: picked.tree, folderName: picked.name, base };
     writeSettings(settings);
     written = new Set();
     // Another folder: its own downloads (none yet, or those of an earlier install). The old ones stay where they are.
-    const index = parseIndex(await backend.readText(picked.tree, indexPath(settings)).catch(() => null));
+    const index = await readIndex(backend, picked.tree, settings);
     set({ settings, folderOk: true, entries: index?.entries ?? {}, collections: index?.collections ?? {}, personal: [], listed: false, missing: new Set() });
     cacheIndex(index ?? { version: 1, entries: {}, collections: {} });
     void get().refresh();
@@ -763,7 +769,7 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
       missing = new Set(complete ? Object.values(entries).filter((e) => !byPath.has(e.path)).map((e) => e.track.id) : []);
     }
     // Your own files: those of the music folder (the downloads folder unless another one is picked), less what
-    // Musike downloaded (also when the downloads folder is inside the music folder: the same documents).
+    // Musikava downloaded (also when the downloads folder is inside the music folder: the same documents).
     const own = musicTree ? await read(musicTree) : files;
     if (musicTree) set({ musicOk: own !== null });
     const downloaded = new Set(Object.values(entries).map((e) => docOf(e.uri)));

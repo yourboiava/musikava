@@ -1,7 +1,7 @@
 import { APP_WORDMARK } from "../lib/brand";
 import { cn } from "../lib/format";
 
-/** The Musike mark: three equalizer bars forming an M. */
+/** The Musikava mark: three equalizer bars forming an M. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 48 48" className={className} aria-hidden="true">

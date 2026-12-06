@@ -6,9 +6,9 @@ import WebKit
 ///
 /// WKWebView hands media to a separate process that YouTube cuts off after a few hundred kilobytes: the element
 /// just pauses, with no error, about fifteen seconds in. AVPlayer uses the app's own network stack instead, which
-/// reads the same URL from beginning to end. The web app drives it through the `musikeAudio` handler and gets
-/// `window.__musikeAudioEvent(...)` back, so the player code doesn't have to know the difference.
-final class MusikeAudio: NSObject, WKScriptMessageHandler {
+/// reads the same URL from beginning to end. The web app drives it through the `musikavaAudio` handler and gets
+/// `window.__musikavaAudioEvent(...)` back, so the player code doesn't have to know the difference.
+final class MusikavaAudio: NSObject, WKScriptMessageHandler {
     private weak var webView: WKWebView?
     /// Durations as YouTube reported them, by stream URL. AVPlayer often guesses twice the real length for these
     /// audio-only streams, which would show a seven-minute song as fourteen.
@@ -60,7 +60,7 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
     // MARK: - What the web app sends
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "musikeAudio",
+        guard message.name == "musikavaAudio",
               let body = message.body as? [String: Any],
               let command = body["cmd"] as? String
         else { return }
@@ -234,7 +234,7 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8)
         else { return }
-        let js = "window.__musikeAudioEvent && window.__musikeAudioEvent('\(event)', \(json))"
+        let js = "window.__musikavaAudioEvent && window.__musikavaAudioEvent('\(event)', \(json))"
         if Thread.isMainThread {
             webView?.evaluateJavaScript(js)
         } else {

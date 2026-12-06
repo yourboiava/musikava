@@ -22,7 +22,7 @@ import { useLibrary } from "../stores/library";
  * there in full, past the first ones. The last shelf opened is kept for the tab: reloaded, or come back to without
  * its state, it shows that one (Home only when there's none).
  */
-const KEPT = "musike:discover-section";
+const KEPT = "musikava:discover-section";
 
 function keptSection(): HomeSection | undefined {
   try {

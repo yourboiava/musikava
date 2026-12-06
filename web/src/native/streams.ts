@@ -8,7 +8,7 @@ import { nativeResolverAvailable, resolveNatively } from "./ytplayer";
 
 /**
  * Resolves a track's audio on the phone, the job yt-dlp does on the server. On iOS the app's native side asks first
- * (ios/App/App/MusikeYouTube.swift); otherwise, and as iOS's fallback, the audio comes straight from YouTube's API
+ * (ios/App/App/MusikavaYouTube.swift); otherwise, and as iOS's fallback, the audio comes straight from YouTube's API
  * (server/src/directAudio.ts). Each platform's list of clients can be updated remotely (mobile/streaming.json); the
  * last one received is kept.
  */
@@ -18,7 +18,7 @@ const ios = Capacitor.getPlatform() === "ios";
 // yt-dlp itself relies on.
 const PLATFORM_CLIENTS = ios ? ["IOS", "VISIONOS"] : DEFAULT_CLIENTS;
 const REMOTE_KEY = ios ? "ios" : "clients";
-const CLIENTS_KEY = ios ? "musike:stream-clients-ios" : "musike:stream-clients";
+const CLIENTS_KEY = ios ? "musikava:stream-clients-ios" : "musikava:stream-clients";
 
 const cache = new Map<string, DirectAudio>();
 const inflight = new Map<string, Promise<DirectAudio>>();

@@ -4,6 +4,12 @@ import path from "node:path";
 // Folder of the server package (bundled builds pass every path through env instead).
 const root = typeof import.meta.url === "string" ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..") : process.cwd();
 
+// Before 1.0 the variables were MUSIKE_*: a server set up then keeps its settings (the new name wins when both are set).
+for (const [key, value] of Object.entries(process.env)) {
+  const name = key.startsWith("MUSIKE_") ? `MUSIKAVA_${key.slice("MUSIKE_".length)}` : null;
+  if (name && process.env[name] === undefined) process.env[name] = value;
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 4180),
   host: process.env.HOST ?? "0.0.0.0",
@@ -21,64 +27,64 @@ export const config = {
     | null,
   /**
    * Audio starts from YouTube's API directly (in-process, about a tenth of a second, the way the phones play), and
-   * yt-dlp only when that fails. MUSIKE_DIRECT_AUDIO=off puts yt-dlp first (a few seconds per track).
+   * yt-dlp only when that fails. MUSIKAVA_DIRECT_AUDIO=off puts yt-dlp first (a few seconds per track).
    */
-  directAudioFirst: process.env.MUSIKE_DIRECT_AUDIO !== "off",
-  dataDir: process.env.MUSIKE_DATA_DIR ?? path.join(root, "data"),
+  directAudioFirst: process.env.MUSIKAVA_DIRECT_AUDIO !== "off",
+  dataDir: process.env.MUSIKAVA_DATA_DIR ?? path.join(root, "data"),
   /**
    * The GitHub repository whose latest release the server keeps for its apps to update from (Settings > Update the
-   * app): its APK, Windows installer and IPA, in data/updates. MUSIKE_UPDATE_REPO="" turns it off.
+   * app): its APK, Windows installer and IPA, in data/updates. MUSIKAVA_UPDATE_REPO="" turns it off.
    */
-  updateRepo: /^[\w.-]+\/[\w.-]+$/.test(process.env.MUSIKE_UPDATE_REPO ?? "yourboiava/musikava")
-    ? (process.env.MUSIKE_UPDATE_REPO ?? "yourboiava/musikava")
+  updateRepo: /^[\w.-]+\/[\w.-]+$/.test(process.env.MUSIKAVA_UPDATE_REPO ?? "yourboiava/musikava")
+    ? (process.env.MUSIKAVA_UPDATE_REPO ?? "yourboiava/musikava")
     : null,
   /**
    * Which builds the server keeps: "release" (default), the repository's latest release; "community", the
    * community-build prerelease the CI refreshes on every push to the community branch (a test server's choice).
    */
-  updateChannel: process.env.MUSIKE_UPDATE_CHANNEL === "community" ? ("community" as const) : ("release" as const),
-  /** MUSIKE_AUTH=on: accounts. Everyone signs in and has their own library; an admin manages the accounts. */
-  auth: ["on", "true", "1"].includes((process.env.MUSIKE_AUTH ?? "").toLowerCase()),
+  updateChannel: process.env.MUSIKAVA_UPDATE_CHANNEL === "community" ? ("community" as const) : ("release" as const),
+  /** MUSIKAVA_AUTH=on: accounts. Everyone signs in and has their own library; an admin manages the accounts. */
+  auth: ["on", "true", "1"].includes((process.env.MUSIKAVA_AUTH ?? "").toLowerCase()),
   /**
    * Behind a reverse proxy, which proxies to believe for the client's address (X-Forwarded-For) and for HTTPS:
    * "true" (any), or addresses and ranges (e.g. "127.0.0.1,172.16.0.0/12"). Unset: none.
    */
-  trustProxy: trustProxy(process.env.MUSIKE_TRUST_PROXY ?? ""),
+  trustProxy: trustProxy(process.env.MUSIKAVA_TRUST_PROXY ?? ""),
   /**
-   * Other addresses Musike's pages are opened from (e.g. "https://musike.example.com"), for proxies that don't
+   * Other addresses Musikava's pages are opened from (e.g. "https://musikava.example.com"), for proxies that don't
    * pass the original Host on: requests that change something are refused from any other origin.
    */
-  allowedOrigins: (process.env.MUSIKE_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
-  /** Where the library lives: "sqlite" (data/musike.db) or "json" (data/library.json). Unset: SQLite when Node has it. */
-  library: (["sqlite", "json"].includes(process.env.MUSIKE_LIBRARY ?? "") ? process.env.MUSIKE_LIBRARY : "auto") as "sqlite" | "json" | "auto",
-  cacheDir: process.env.MUSIKE_CACHE_DIR ?? path.join(root, "cache"),
+  allowedOrigins: (process.env.MUSIKAVA_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+  /** Where the library lives: "sqlite" (data/musikava.db) or "json" (data/library.json). Unset: SQLite when Node has it. */
+  library: (["sqlite", "json"].includes(process.env.MUSIKAVA_LIBRARY ?? "") ? process.env.MUSIKAVA_LIBRARY : "auto") as "sqlite" | "json" | "auto",
+  cacheDir: process.env.MUSIKAVA_CACHE_DIR ?? path.join(root, "cache"),
   /** HD video cache limit; least recently played videos are evicted first. */
-  cacheMaxBytes: Number(process.env.MUSIKE_CACHE_MAX_MB ?? 2048) * 1024 * 1024,
+  cacheMaxBytes: Number(process.env.MUSIKAVA_CACHE_MAX_MB ?? 2048) * 1024 * 1024,
   /**
    * The highest video quality offered (lines: 1080 is Full HD, 2160 is 4K). Higher ones are left out: they take long
    * to download and fill the cache, and 1440/2160 exist only as VP9/AV1, which older devices decode slowly.
    */
   /** Daily copies of the library kept in <data>/backups (0: none). */
-  backups: Math.max(0, Math.trunc(Number(process.env.MUSIKE_BACKUPS ?? 7)) || 0),
-  videoMaxHeight: Math.max(144, Math.min(Math.trunc(Number(process.env.MUSIKE_VIDEO_MAX_HEIGHT)) || 1080, 4320)),
-  webDist: process.env.MUSIKE_WEB_DIST ?? path.resolve(root, "..", "web", "dist"),
+  backups: Math.max(0, Math.trunc(Number(process.env.MUSIKAVA_BACKUPS ?? 7)) || 0),
+  videoMaxHeight: Math.max(144, Math.min(Math.trunc(Number(process.env.MUSIKAVA_VIDEO_MAX_HEIGHT)) || 1080, 4320)),
+  webDist: process.env.MUSIKAVA_WEB_DIST ?? path.resolve(root, "..", "web", "dist"),
   /**
-   * Private folder for yt-dlp, Deno and FFmpeg downloaded by Musike itself (the desktop app sets it).
+   * Private folder for yt-dlp, Deno and FFmpeg downloaded by Musikava itself (the desktop app sets it).
    * Searched before the system PATH, and where "Instalar" puts the tools when set.
    */
-  binDir: process.env.MUSIKE_BIN_DIR || null,
+  binDir: process.env.MUSIKAVA_BIN_DIR || null,
   /**
-   * MUSIKE_LANG: the app's language on devices that haven't picked one in Settings (en, it, pt-BR, vi), and
+   * MUSIKAVA_LANG: the app's language on devices that haven't picked one in Settings (en, it, pt-BR, vi), and
    * YouTube Music's when a request doesn't say.
    */
-  appLang: appLangOf(process.env.MUSIKE_LANG),
+  appLang: appLangOf(process.env.MUSIKAVA_LANG),
   /** YouTube Music language when a request doesn't say (the app always does). */
-  lang: youtubeHl(appLangOf(process.env.MUSIKE_LANG)),
-  location: process.env.MUSIKE_LOCATION ?? "BR",
+  lang: youtubeHl(appLangOf(process.env.MUSIKAVA_LANG)),
+  location: process.env.MUSIKAVA_LOCATION ?? "BR",
   /** Last.fm API key (free, last.fm/api/account/create): genres in the statistics, genre pages, radio between genres. */
-  lastfmKey: (process.env.MUSIKE_LASTFM_KEY ?? "").trim(),
+  lastfmKey: (process.env.MUSIKAVA_LASTFM_KEY ?? "").trim(),
   /** Tests only: a stand-in for Last.fm's API. */
-  lastfmUrl: process.env.MUSIKE_LASTFM_URL || null,
+  lastfmUrl: process.env.MUSIKAVA_LASTFM_URL || null,
   /** HTTP for youtubei.js; the platform's own fetch here (the Android app passes its native one). */
   fetch: undefined as typeof fetch | undefined,
 };

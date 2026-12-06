@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import android.content.ContentResolver;
 import android.content.UriPermission;
@@ -20,14 +20,14 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The page plays a downloaded file (or one of the person's own) from https://localhost/_musike_media/<the file's
+ * The page plays a downloaded file (or one of the person's own) from https://localhost/_musikava_media/<the file's
  * uri, base64url>/<name>: served from the folder picked for the downloads, with real Range answers, so seeking
  * anywhere in a long track works (Capacitor's own content:// serving always starts at the top). Only files under a
  * folder the app was given access to.
  */
 public class MediaWebViewClient extends BridgeWebViewClient {
 
-    static final String PREFIX = "/_musike_media/";
+    static final String PREFIX = "/_musikava_media/";
     private final Bridge bridge;
 
     public MediaWebViewClient(Bridge bridge) {
@@ -55,7 +55,7 @@ public class MediaWebViewClient extends BridgeWebViewClient {
         }
     }
 
-    /** Only documents under a folder picked for Musike (a persisted permission). */
+    /** Only documents under a folder picked for Musikava (a persisted permission). */
     private boolean allowed(Uri file) {
         if (!"content".equals(file.getScheme())) return false;
         String doc = file.toString();

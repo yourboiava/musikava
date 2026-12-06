@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,21 +21,33 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
-// Downloads play from musike-media: (files.ts); a scheme's privileges are set before the app is ready.
+// Downloads play from musikava-media: (files.ts); a scheme's privileges are set before the app is ready.
 registerMediaScheme();
 
-// Everything the user owns lives in their profile, so updates and reinstalls keep it. The folder keeps Musike's name
-// (%APPDATA%\Musike), from before the app was called Musikava: the library, settings and downloads' list stay there.
-app.setPath("userData", path.join(app.getPath("appData"), "Musike"));
-const userData = app.getPath("userData");
-process.env.MUSIKE_DATA_DIR = path.join(userData, "data");
-process.env.MUSIKE_CACHE_DIR = path.join(userData, "cache");
-process.env.MUSIKE_BIN_DIR = path.join(userData, "bin");
-// The library in SQLite (data/musike.db), as on a server: plays kept with their time for the statistics, nothing
+// Everything the user owns lives in their profile (%APPDATA%\Musikava), so updates and reinstalls keep it: library,
+// settings, the downloads' list. Before 1.0 it was %APPDATA%\Musike: moved over the first time. Still in use (the old
+// app open), it stays where it is and is used from there.
+const userData = (() => {
+  const appData = app.getPath("appData");
+  const now = path.join(appData, "Musikava");
+  const before = path.join(appData, "Musike");
+  if (existsSync(now) || !existsSync(before)) return now;
+  try {
+    renameSync(before, now);
+    return now;
+  } catch {
+    return before;
+  }
+})();
+app.setPath("userData", userData);
+process.env.MUSIKAVA_DATA_DIR = path.join(userData, "data");
+process.env.MUSIKAVA_CACHE_DIR = path.join(userData, "cache");
+process.env.MUSIKAVA_BIN_DIR = path.join(userData, "bin");
+// The library in SQLite (data/musikava.db), as on a server: plays kept with their time for the statistics, nothing
 // written again whole at each change. A library.json from an earlier version moves in by itself at the first start
 // (kept as library.json.imported). Electron's Node has node:sqlite.
-process.env.MUSIKE_LIBRARY = "sqlite";
-process.env.MUSIKE_WEB_DIST = app.isPackaged ? path.join(process.resourcesPath, "web") : path.resolve(here, "..", "..", "web", "dist");
+process.env.MUSIKAVA_LIBRARY = "sqlite";
+process.env.MUSIKAVA_WEB_DIST = app.isPackaged ? path.join(process.resourcesPath, "web") : path.resolve(here, "..", "..", "web", "dist");
 
 // A copy of the library from before each update, in userData/backups (the installer makes one too).
 backupLibraryOnUpdate(userData, app.getVersion());
@@ -74,7 +86,7 @@ const settingsFile = path.join(userData, "settings.json");
 const isLang = (v: unknown): v is Lang => v === "en" || v === "pt-BR" || v === "it" || v === "vi" || v === "de" || v === "fr" || v === "es";
 
 /**
- * `server`: the Musike server the app shows, instead of this computer's own library (Settings > Server);
+ * `server`: the Musikava server the app shows, instead of this computer's own library (Settings > Server);
  * `lastServer`: kept when switching back, to reconnect easily;
  * `lastfmKey`: the Last.fm API key for genres on this computer (Settings > Genres), sealed (see `seal`).
  */
@@ -131,7 +143,7 @@ function unseal(sealed: string | null | undefined): string | null {
   }
 }
 
-/** "musike.home.arpa" or "http://192.168.1.10:4180/" → the origin (http(s) only), or null. */
+/** "musikava.home.arpa" or "http://192.168.1.10:4180/" → the origin (http(s) only), or null. */
 function serverAddress(input: unknown): string | null {
   if (typeof input !== "string" || !input.trim()) return null;
   const raw = input.trim();
@@ -143,7 +155,7 @@ function serverAddress(input: unknown): string | null {
   }
 }
 
-/** Does a Musike server answer there? Chromium's stack, like the app's: it trusts the certificate authorities installed
+/** Does a Musikava server answer there? Chromium's stack, like the app's: it trusts the certificate authorities installed
  * in the system (a server's own, see docker-compose.yml), Node's fetch only its own list. */
 async function reachable(url: string): Promise<boolean> {
   try {
@@ -219,25 +231,25 @@ function setThumbarButtons(win: BrowserWindow, state: MediaState) {
       icon: icon(state.favorite ? "favorite" : "add"),
       tooltip: state.labels.favorite,
       flags,
-      click: () => win.webContents.send("musike:media-action", "favorite"),
+      click: () => win.webContents.send("musikava:media-action", "favorite"),
     },
     {
       icon: icon("previous"),
       tooltip: state.labels.previous,
       flags,
-      click: () => win.webContents.send("musike:media-action", "previous"),
+      click: () => win.webContents.send("musikava:media-action", "previous"),
     },
     {
       icon: icon(state.playing ? "pause" : "play"),
       tooltip: state.labels.play,
       flags,
-      click: () => win.webContents.send("musike:media-action", "toggle"),
+      click: () => win.webContents.send("musikava:media-action", "toggle"),
     },
     {
       icon: icon("next"),
       tooltip: state.labels.next,
       flags,
-      click: () => win.webContents.send("musike:media-action", "next"),
+      click: () => win.webContents.send("musikava:media-action", "next"),
     },
   ];
   win.setThumbarButtons(buttons);
@@ -270,7 +282,7 @@ function createMainWindow(url: string): BrowserWindow {
     minHeight: 560,
     show: false,
     title: "Musikava",
-    // The accent's icon from last time (written by "musike:icon"), so it doesn't start red.
+    // The accent's icon from last time (written by "musikava:icon"), so it doesn't start red.
     icon: existsSync(accentIcon()) ? accentIcon() : path.join(here, "icon.png"),
     backgroundColor: THEME.dark.color,
     // Our own title bar (drawn by the web app) with the native window buttons on top of it:
@@ -335,7 +347,7 @@ async function launch() {
   const splash = createSplash();
   const remote = readSettings().server;
   if (remote) {
-    // A Musike server: its pages, its library and its music. Nothing to start here.
+    // A Musikava server: its pages, its library and its music. Nothing to start here.
     if (server) {
       await server.close();
       server = null;
@@ -364,7 +376,7 @@ async function launch() {
     return;
   }
   const s = await loadServer();
-  // Genres: the key from Settings, or MUSIKE_LASTFM_KEY if there's one in the environment.
+  // Genres: the key from Settings, or MUSIKAVA_LASTFM_KEY if there's one in the environment.
   s.lastfm.setLastfmKey(unseal(readSettings().lastfmKey));
   // Show progress while yt-dlp and Deno download on the first launch.
   const report = setInterval(() => {
@@ -389,7 +401,7 @@ async function launch() {
   mainWindow.once("ready-to-show", () => splash.destroy());
 }
 
-ipcMain.on("musike:theme", (event, theme: "dark" | "light") => {
+ipcMain.on("musikava:theme", (event, theme: "dark" | "light") => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const colors = THEME[theme] ?? THEME.dark;
   if (!isMac) win?.setTitleBarOverlay({ ...colors, height: TITLEBAR_HEIGHT });
@@ -416,7 +428,7 @@ function icoOf(png: Buffer): Buffer {
  * The taskbar's icon in the accent colour. On Windows the taskbar shows the icon of the shortcut the app was started
  * from, not the window's: the window gets an app id of its own, with this icon (pinned, it keeps it).
  */
-ipcMain.on("musike:icon", (event, png: unknown) => {
+ipcMain.on("musikava:icon", (event, png: unknown) => {
   if (!(png instanceof Uint8Array)) return;
   const icon = nativeImage.createFromBuffer(Buffer.from(png));
   const win = BrowserWindow.fromWebContents(event.sender);
@@ -427,7 +439,7 @@ ipcMain.on("musike:icon", (event, png: unknown) => {
     const file = accentIcon();
     writeFileSync(file, icoOf(icon.resize({ width: 256, height: 256 }).toPNG()));
     win.setAppDetails({
-      appId: "app.musike.desktop.window",
+      appId: "app.musikava.desktop.window",
       appIconPath: file,
       appIconIndex: 0,
       relaunchCommand: `"${process.execPath}"`,
@@ -438,7 +450,7 @@ ipcMain.on("musike:icon", (event, png: unknown) => {
   }
 });
 
-ipcMain.on("musike:lang", (_event, next: unknown) => {
+ipcMain.on("musikava:lang", (_event, next: unknown) => {
   if (!isLang(next) || next === lang) return;
   lang = next;
   writeSettings({ lang });
@@ -452,9 +464,9 @@ function relaunch(from: BrowserWindow | null) {
   if (from === mainWindow) mainWindow = null;
 }
 
-ipcMain.on("musike:retry", (event) => relaunch(BrowserWindow.fromWebContents(event.sender)));
+ipcMain.on("musikava:retry", (event) => relaunch(BrowserWindow.fromWebContents(event.sender)));
 
-/** Pages of this app itself (the local server, the splash), as opposed to a Musike server's. */
+/** Pages of this app itself (the local server, the splash), as opposed to a Musikava server's. */
 function fromThisApp(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean {
   const url = event.senderFrame?.url ?? "";
   return url.startsWith("file://") || (!!server && originOf(url) === `http://127.0.0.1:${server.port}`) || fromClient(event);
@@ -465,22 +477,22 @@ function fromClient(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent):
   return !!client && originOf(event.senderFrame?.url ?? "") === client.url;
 }
 
-/** This app's own pages, or the page of the Musike server it is connected to (Settings > Server). */
+/** This app's own pages, or the page of the Musikava server it is connected to (Settings > Server). */
 function fromAppOrServer(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean {
   const remote = readSettings().server;
   return fromThisApp(event) || (!!remote && originOf(event.senderFrame?.url ?? "") === remote);
 }
 
 /** For Settings > Server: where the app is now, and the server it knew last. */
-ipcMain.on("musike:server", (event) => {
+ipcMain.on("musikava:server", (event) => {
   const s = readSettings();
   event.returnValue = { server: s.server ?? null, last: s.lastServer ?? s.server ?? "" };
 });
 
 type ConnectResult = { ok: true } | { error: "invalid" | "unreachable" | "cancelled" };
 
-/** Settings > Server: a Musike server's address, or null for this computer. The app starts over there. */
-ipcMain.handle("musike:connect", async (event, input: unknown): Promise<ConnectResult> => {
+/** Settings > Server: a Musikava server's address, or null for this computer. The app starts over there. */
+ipcMain.handle("musikava:connect", async (event, input: unknown): Promise<ConnectResult> => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (input === null) {
     writeSettings({ server: null });
@@ -510,9 +522,9 @@ type LastfmKeyResult = { ok: true; enabled: boolean } | { ok: false; error: stri
 
 /**
  * Settings > Genres: the Last.fm API key for this computer's own library (null removes it). Checked with Last.fm
- * first. Not for a Musike server's pages: a server has its own (MUSIKE_LASTFM_KEY).
+ * first. Not for a Musikava server's pages: a server has its own (MUSIKAVA_LASTFM_KEY).
  */
-ipcMain.handle("musike:lastfm-key", async (event, input: unknown): Promise<LastfmKeyResult> => {
+ipcMain.handle("musikava:lastfm-key", async (event, input: unknown): Promise<LastfmKeyResult> => {
   if (!fromThisApp(event) || !server || readSettings().server) return { ok: false, error: "Not available here." };
   const s = await loadServer();
   const key = typeof input === "string" ? input.trim().slice(0, 100) : "";
@@ -527,10 +539,10 @@ ipcMain.handle("musike:lastfm-key", async (event, input: unknown): Promise<Lastf
 });
 
 /**
- * This computer's own library, to copy into an account on the server: read from musike.db (opened just for this:
+ * This computer's own library, to copy into an account on the server: read from musikava.db (opened just for this:
  * with a server, this computer's own doesn't run), with the plays' times.
  */
-ipcMain.handle("musike:local-library", async (event) => {
+ipcMain.handle("musikava:local-library", async (event) => {
   if (!fromAppOrServer(event)) return null;
   try {
     const s = await loadServer();
@@ -560,7 +572,7 @@ const sharedBytes = (data: unknown) =>
  * A picture onto the clipboard as Windows apps take one (Paint, Word, a chat's Ctrl+V), from the main process: the
  * page itself only downloaded it before, with nothing on the clipboard.
  */
-ipcMain.handle("musike:share-copy-image", async (event, data: unknown) => {
+ipcMain.handle("musikava:share-copy-image", async (event, data: unknown) => {
   if (!fromAppOrServer(event)) return false;
   const bytes = sharedBytes(data);
   if (!bytes) return false;
@@ -576,7 +588,7 @@ ipcMain.handle("musike:share-copy-image", async (event, data: unknown) => {
 });
 
 /** A picture or a video saved where the person says (Pictures or Videos to start with), then shown in its folder. */
-ipcMain.handle("musike:share-save", async (event, name: unknown, data: unknown) => {
+ipcMain.handle("musikava:share-save", async (event, name: unknown, data: unknown) => {
   if (!fromAppOrServer(event)) return { error: "Not available here." };
   const bytes = sharedBytes(data);
   const file = typeof name === "string" ? path.basename(name).replace(/[^\w.\- ]/g, "_").slice(0, 120) : "";
@@ -601,7 +613,7 @@ ipcMain.handle("musike:share-save", async (event, name: unknown, data: unknown) 
 
 // ── Windows taskbar thumbnail preview controls ──────────────────────────
 
-ipcMain.on("musike:media", (event, media: MediaState) => {
+ipcMain.on("musikava:media", (event, media: MediaState) => {
   if (event.sender !== mainWindow?.webContents) return;
   currentMedia = media;
   if (mainWindow && process.platform === "win32" && thumbarReady) {

@@ -13,14 +13,14 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
-        <!-- Musike's background behind the page while it loads, instead of a white flash. -->
+        <!-- Musikava's background behind the page while it loads, instead of a white flash. -->
         <item name="android:windowBackground">@color/ic_launcher_background</item>
     </style>
 
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@color/ic_launcher_background</item>
-        <!-- Android 12+ draws its own launch screen: the logo in white on Musike's background (white, not red: the
+        <!-- Android 12+ draws its own launch screen: the logo in white on Musikava's background (white, not red: the
              accent is picked in the app, which the launch screen can't know yet). -->
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_monochrome</item>

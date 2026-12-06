@@ -1,15 +1,15 @@
 import { getT } from "../i18n";
-import { ApiError, type Connection, type MusikeApi } from "./apiTypes";
+import { ApiError, type Connection, type MusikavaApi } from "./apiTypes";
 import { desktop } from "./desktop";
 
 /**
- * Settings > Server in the desktop app: this computer's library, or a Musike server (the app starts over there). Used
+ * Settings > Server in the desktop app: this computer's library, or a Musikava server (the app starts over there). Used
  * by its page for this computer (lib/api.ts) and by its own client for a server (native/api.ts).
  */
 export function desktopConnection(
   connect: NonNullable<NonNullable<typeof desktop>["connect"]>,
   localLibrary: NonNullable<typeof desktop>["localLibrary"],
-  api: Pick<MusikeApi, "logout" | "importLibrary">,
+  api: Pick<MusikavaApi, "logout" | "importLibrary">,
 ): Connection {
   const server = desktop?.server ?? null;
   return {
@@ -34,7 +34,7 @@ export function desktopConnection(
     async uploadLocalLibrary() {
       const library = await localLibrary?.();
       if (!library) throw new ApiError(404, getT().server.nothingToCopy);
-      return api.importLibrary({ format: "musike-backup", version: 1, exportedAt: new Date().toISOString(), library }, "merge");
+      return api.importLibrary({ format: "musikava-backup", version: 1, exportedAt: new Date().toISOString(), library }, "merge");
     },
   };
 }

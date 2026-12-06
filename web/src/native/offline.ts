@@ -3,12 +3,12 @@ import { dayOf } from "../../../server/src/dailymix";
 import type { LibraryStore } from "../../../server/src/library";
 import * as library from "../../../server/src/library";
 import { getT } from "../i18n";
-import { ApiError, type AuthStatus, type MusikeApi, type ServerLink } from "../lib/apiTypes";
+import { ApiError, type AuthStatus, type MusikavaApi, type ServerLink } from "../lib/apiTypes";
 import { toast } from "../stores/ui";
 import { nativeFetch } from "./http";
 import { fileStorage } from "./storage";
 
-// Connected to a Musike server, the app keeps going when the server can't be reached (no network, the VPN down,
+// Connected to a Musikava server, the app keeps going when the server can't be reached (no network, the VPN down,
 // the server restarting). It plays and searches from the phone itself, like the standalone app, with a copy of the
 // account's library from the last time the server answered. What changes meanwhile (plays, favorites, saved
 // artists and albums, playlists, the Recent list) is applied to that copy and queued; the server is tried again
@@ -45,14 +45,14 @@ const START_TIMEOUT_MS = 5000;
 const SNAPSHOT_MS = 10 * 60_000;
 const MAX_QUEUED = 2000;
 
-const AUTH_KEY = "musike:offline-auth";
-const QUEUE_KEY = "musike:offline-queue";
-const OWNER_KEY = "musike:offline-owner";
+const AUTH_KEY = "musikava:offline-auth";
+const QUEUE_KEY = "musikava:offline-queue";
+const OWNER_KEY = "musikava:offline-owner";
 /** The artists' genres the server gave (Last.fm, with its key): the statistics have them while it's out of reach. */
-const TAGS_KEY = "musike:offline-tags";
+const TAGS_KEY = "musikava:offline-tags";
 const MAX_TAGGED = 2000;
 /** Whether the server has a Last.fm key, as it said last time. */
-const LASTFM_KEY = "musike:offline-lastfm";
+const LASTFM_KEY = "musikava:offline-lastfm";
 
 /** Where the phone's engine keeps a library's settings, picture and mix of the week (native/api.ts phoneApi). */
 export interface EngineKeys {
@@ -70,10 +70,10 @@ export interface EngineKeys {
  * while the server is out of reach, not the phone's own (kept as they are, for when it's on its own again).
  */
 export const COPY_KEYS: EngineKeys = {
-  settings: "musike:offline-account-settings",
-  image: "musike:offline-profile-image",
-  mix: "musike:offline-weekly-mix",
-  daily: "musike:offline-daily-mixes",
+  settings: "musikava:offline-account-settings",
+  image: "musikava:offline-profile-image",
+  mix: "musikava:offline-weekly-mix",
+  daily: "musikava:offline-daily-mixes",
   who: "copy",
 };
 
@@ -170,7 +170,7 @@ const MAKES_PLAYLIST = new Set<string>(["createPlaylist", "createRadioPlaylist"]
 /** The server didn't answer (as opposed to answering "no"): no network, refused, timed out, or a proxy's 502-504. */
 export function unreachable(e: unknown): boolean {
   if (e instanceof ApiError) {
-    // Not Musike's answer: the reverse proxy's 502 or 404 while the container restarts, a captive portal...
+    // Not Musikava's answer: the reverse proxy's 502 or 404 while the container restarts, a captive portal...
     if (!e.fromServer) return true;
     return e.status === 0;
   }
@@ -178,7 +178,7 @@ export function unreachable(e: unknown): boolean {
 }
 
 /**
- * Musike answered, but what it asks for its answer didn't: YouTube, Last.fm, yt-dlp (its 502, 503, 504). The server
+ * Musikava answered, but what it asks for its answer didn't: YouTube, Last.fm, yt-dlp (its 502, 503, 504). The server
  * is there: the app stays on it. The phone may try the same itself (YouTube from the phone's own address), and
  * otherwise the server's words are what is shown (Last.fm wanting Pro, YouTube's bot check), not "out of reach".
  */
@@ -221,9 +221,9 @@ const LASTFM_CALLS = ["popularTags", "tagArtists", "tagSongs", "tagAlbums", "gen
 
 interface Options {
   url: string;
-  server: MusikeApi;
+  server: MusikavaApi;
   /** The phone's own engine, over a library: the copy of the account's (with the account's settings: COPY_KEYS). */
-  phone: (lib: LibraryStore) => MusikeApi;
+  phone: (lib: LibraryStore) => MusikavaApi;
 }
 
 export function offlineCapable({ url, server, phone }: Options) {
@@ -356,7 +356,7 @@ export function offlineCapable({ url, server, phone }: Options) {
   function healthy(): Promise<boolean> {
     return (checking ??= (async () => {
       try {
-        const res = await within(nativeFetch(`${url}/api/health`, { headers: { "user-agent": "Musike Android" } }), HEALTH_TIMEOUT_MS);
+        const res = await within(nativeFetch(`${url}/api/health`, { headers: { "user-agent": "Musikava Android" } }), HEALTH_TIMEOUT_MS);
         const body = res.ok ? ((await res.json().catch(() => null)) as { ok?: unknown } | null) : null;
         return body?.ok === true;
       } catch {
@@ -520,15 +520,15 @@ export function offlineCapable({ url, server, phone }: Options) {
     };
   }
 
-  const api: MusikeApi = { ...server };
-  const bind = <K extends keyof MusikeApi>(k: K) => (server[k] as (...a: unknown[]) => Promise<unknown>).bind(server);
+  const api: MusikavaApi = { ...server };
+  const bind = <K extends keyof MusikavaApi>(k: K) => (server[k] as (...a: unknown[]) => Promise<unknown>).bind(server);
 
   for (const k of CATALOG) {
     (api as unknown as Record<string, unknown>)[k] = either(bind(k), (local[k] as (...a: unknown[]) => Promise<unknown>).bind(local));
   }
   // Discover's feed can take the server a while the first time (a dozen YouTube Music pages): waited for longer
   // before the phone's own feed stands in (which has only what the phone itself gets from YouTube).
-  api.home = either(bind("home"), local.home.bind(local), HOME_TIMEOUT_MS) as MusikeApi["home"];
+  api.home = either(bind("home"), local.home.bind(local), HOME_TIMEOUT_MS) as MusikavaApi["home"];
 
   // Genres: the server's while it answers, however long a genre radio takes it. Out of reach: the device asks
   // MusicBrainz and ListenBrainz itself (genresEnabled); an older engine without them says the server is needed.
@@ -561,7 +561,7 @@ export function offlineCapable({ url, server, phone }: Options) {
       return r;
     },
     async (names: string[]) => {
-      const kept = readJson<Awaited<ReturnType<MusikeApi["genresOfArtists"]>>["tags"]>(TAGS_KEY, {});
+      const kept = readJson<Awaited<ReturnType<MusikavaApi["genresOfArtists"]>>["tags"]>(TAGS_KEY, {});
       const tags: typeof kept = {};
       const missing: string[] = [];
       for (const name of names) {

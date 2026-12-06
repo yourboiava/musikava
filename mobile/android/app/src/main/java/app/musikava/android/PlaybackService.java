@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import android.annotation.SuppressLint;
 import android.app.KeyguardManager;
@@ -56,9 +56,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Keeps Musike alive while music plays and connects it to the system: the media notification, the lock screen,
+ * Keeps Musikava alive while music plays and connects it to the system: the media notification, the lock screen,
  * headphone and Bluetooth buttons, and pausing when headphones are unplugged. The music itself plays in the
- * WebView; this service only mirrors what the app reports (see MusikePlaybackPlugin) and relays the buttons back.
+ * WebView; this service only mirrors what the app reports (see MusikavaPlaybackPlugin) and relays the buttons back.
  * Everything here runs on the main thread.
  *
  * It is also what Android Auto connects to (a media browser): the car lists the queue, favorites, playlists and
@@ -68,7 +68,7 @@ import java.util.UUID;
 @SuppressLint("NotificationPermission")
 public class PlaybackService extends MediaBrowserService {
 
-    private static final String TAG = "MusikePlayback";
+    private static final String TAG = "MusikavaPlayback";
     private static final String CHANNEL = "playback";
     private static final int NOTIFICATION_ID = 1;
     /**
@@ -76,13 +76,13 @@ public class PlaybackService extends MediaBrowserService {
      * Auto showed it on the car's screen, where opening it is blocked while driving. Removed from older installs.
      */
     private static final String OLD_CAR_CHANNEL = "car_start";
-    private static final String ACTION = "app.musike.android.action.";
+    private static final String ACTION = "app.musikava.android.action.";
     /**
      * The service is exported (Android Auto binds to it), so other apps could start it too: the buttons' intents
      * carry this, known only to this process, and others are ignored.
      */
     private static final String SECRET = UUID.randomUUID().toString();
-    private static final String EXTRA_SECRET = "app.musike.android.secret";
+    private static final String EXTRA_SECRET = "app.musikava.android.secret";
     /** Apps allowed to browse the library: Android Auto, Google's assistant, and this app. */
     private static final Set<String> BROWSERS = new HashSet<>(
         Arrays.asList(
@@ -92,7 +92,7 @@ public class PlaybackService extends MediaBrowserService {
             "com.google.android.apps.automotive.templates.host"
         )
     );
-    /** Of those, the car itself: opening Musike there resumes the music (and starts the app if it's closed). */
+    /** Of those, the car itself: opening Musikava there resumes the music (and starts the app if it's closed). */
     private static final Set<String> CARS = new HashSet<>(
         Arrays.asList("com.google.android.projection.gearhead", "com.google.android.apps.automotive.templates.host")
     );
@@ -150,7 +150,7 @@ public class PlaybackService extends MediaBrowserService {
         void onBrowse(String request, String parent);
     }
 
-    /** The car's own requests: "open" (Musike opened in the car), "playItem", "search". */
+    /** The car's own requests: "open" (Musikava opened in the car), "playItem", "search". */
     interface Car {
         void onCar(String action, String value);
     }
@@ -392,12 +392,12 @@ public class PlaybackService extends MediaBrowserService {
                 }
                 if (!tmp.renameTo(file)) tmp.delete();
             },
-            "musike-car-lists"
+            "musikava-car-lists"
         ).start();
     }
 
     /**
-     * Musike opened in the car while the app is closed: it's started in the background (its page holds the library
+     * Musikava opened in the car while the app is closed: it's started in the background (its page holds the library
      * and plays the music), if Android lets it. With a window on screen when "display over other apps" is granted
      * (see BackgroundStart); tried again a few times while the car waits (Android may refuse, the page may be slow
      * to come up), and right away when the phone is unlocked.
@@ -458,7 +458,7 @@ public class PlaybackService extends MediaBrowserService {
         instance = this;
         readLists();
         notifications = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        wakeLock = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Musike:playback");
+        wakeLock = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Musikava:playback");
         wakeLock.setReferenceCounted(false);
 
         if (Build.VERSION.SDK_INT >= 26) {
@@ -472,7 +472,7 @@ public class PlaybackService extends MediaBrowserService {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(onUnlock, unlock, RECEIVER_NOT_EXPORTED);
         else registerReceiver(onUnlock, unlock);
 
-        session = new MediaSession(this, "Musike");
+        session = new MediaSession(this, "Musikava");
         session.setSessionActivity(openApp());
         if (Build.VERSION.SDK_INT < 26) {
             session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
@@ -558,7 +558,7 @@ public class PlaybackService extends MediaBrowserService {
         // "Recent" playback for the system's resume controls: only while the app runs, so not offered.
         if (rootHints != null && rootHints.getBoolean(BrowserRoot.EXTRA_RECENT)) return null;
         if (CARS.contains(clientPackageName)) {
-            // Musike opened in the car: the last track plays (the app opens first if it's closed).
+            // Musikava opened in the car: the last track plays (the app opens first if it's closed).
             log("opened in the car" + (appOpen() ? "" : ", app closed"));
             CarLink.browserSays(this, true);
             carAsks();
@@ -655,7 +655,7 @@ public class PlaybackService extends MediaBrowserService {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // Swiping Musike away closes the page that plays the music, so the controls have nothing left to control.
+        // Swiping Musikava away closes the page that plays the music, so the controls have nothing left to control.
         stopSelf();
     }
 
@@ -811,7 +811,7 @@ public class PlaybackService extends MediaBrowserService {
 
     private Notification buildNotification() {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        b.setSmallIcon(R.drawable.ic_stat_musike)
+        b.setSmallIcon(R.drawable.ic_stat_musikava)
             .setContentTitle(state.title)
             .setContentText(state.artist)
             .setLargeIcon(artwork)
@@ -890,7 +890,7 @@ public class PlaybackService extends MediaBrowserService {
                     render();
                 });
             },
-            "musike-artwork"
+            "musikava-artwork"
         ).start();
     }
 

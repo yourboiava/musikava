@@ -2,12 +2,12 @@ import { App } from "@capacitor/app";
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { installTvMode } from "../tv/tvMode";
 
-/** MusikeDevicePlugin.java: what kind of device this is, and the cinema view's full screen. */
+/** MusikavaDevicePlugin.java: what kind of device this is, and the cinema view's full screen. */
 const Device = registerPlugin<{
   info(): Promise<{ tv: boolean }>;
   fullscreen(options: { on: boolean; landscape: boolean }): Promise<void>;
   setIcon(options: { id: string }): Promise<void>;
-}>("MusikeDevice", {
+}>("MusikavaDevice", {
   web: () => ({ info: async () => ({ tv: false }), fullscreen: async () => {}, setIcon: async () => {} }),
 });
 

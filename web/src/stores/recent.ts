@@ -3,7 +3,7 @@ import { api } from "../lib/api";
 import type { RecentInput, RecentItem, RecentKind } from "../lib/types";
 
 /** Searches kept by older versions in this browser only; moved into the list once. */
-const OLD_KEY = "musike:recent-searches";
+const OLD_KEY = "musikava:recent-searches";
 
 /** The id the server gives an entry (a search's is its lowercase text). */
 function idOf(item: RecentInput): string {

@@ -6,15 +6,15 @@ import { BrowserWindow, dialog, ipcMain, net, powerSaveBlocker, protocol } from 
 
 /**
  * Downloads for offline listening in the desktop app: the folders are picked with the system's dialog, the files are
- * written here, in the main process, and played back through the musike-media: scheme. The page fetches the track
- * itself, in pieces, from the server it came from (this computer's, or a Musike server's) and hands each piece over
+ * written here, in the main process, and played back through the musikava-media: scheme. The page fetches the track
+ * itself, in pieces, from the server it came from (this computer's, or a Musikava server's) and hands each piece over
  * (web/src/lib/desktopDownloads.ts): the same stream it plays, with its own sign-in.
  *
  * A page can only reach the folders the person picked in that dialog, and in them only audio files, the index
  * (.json) and the playlists (.m3u8): never a path outside them, never a file of another kind.
  */
 
-export const MEDIA_SCHEME = "musike-media";
+export const MEDIA_SCHEME = "musikava-media";
 
 /** Before the app is ready: the scheme plays in <audio> (with seeking) and isn't held back by the page's CSP. */
 export function registerMediaScheme() {
@@ -87,7 +87,7 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
     if (!found) throw new Error("Not a folder picked here");
     return found;
   }
-  /** `rel` ("Musike/Artist/Album/01 - Title.m4a") under a picked folder, refused if it leads out of it. */
+  /** `rel` ("Musikava/Artist/Album/01 - Title.m4a") under a picked folder, refused if it leads out of it. */
   function under(tree: unknown, rel: unknown): string {
     const base = root(tree);
     if (typeof rel !== "string") throw new Error("No path");
@@ -116,7 +116,7 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
     };
   }
 
-  ipcMain.on("musike:files-settings", (event, json?: unknown) => {
+  ipcMain.on("musikava:files-settings", (event, json?: unknown) => {
     if (json === undefined) {
       event.returnValue = trusted(event) ? stored.settings : null;
       return;
@@ -126,7 +126,7 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
     save();
   });
 
-  ipcMain.handle("musike:files-pick", async (event) => {
+  ipcMain.handle("musikava:files-pick", async (event) => {
     if (!trusted(event)) return null;
     const win = BrowserWindow.fromWebContents(event.sender);
     const options: Electron.OpenDialogOptions = { properties: ["openDirectory", "createDirectory"] };
@@ -140,12 +140,12 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
   });
 
   ipcMain.handle(
-    "musike:files-can-write",
+    "musikava:files-can-write",
     guard(async (tree: unknown) => {
       const base = root(tree);
       const s = await stat(base);
       if (!s.isDirectory()) return false;
-      const probe = path.join(base, `.musike-probe-${process.pid}`);
+      const probe = path.join(base, `.musikava-probe-${process.pid}`);
       await writeFile(probe, "");
       await unlink(probe).catch(() => {});
       return true;
@@ -153,7 +153,7 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
   );
 
   ipcMain.handle(
-    "musike:files-free",
+    "musikava:files-free",
     guard(async (tree: unknown) => {
       const s = await statfs(root(tree));
       return s.bavail * s.bsize;
@@ -173,7 +173,7 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
   }
 
   ipcMain.handle(
-    "musike:files-open",
+    "musikava:files-open",
     guard(async (job: { id?: unknown; tree?: unknown; dir?: unknown; name?: unknown }) => {
       const id = String(job.id ?? "");
       const name = String(job.name ?? "");
@@ -189,7 +189,7 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
   );
 
   ipcMain.handle(
-    "musike:files-append",
+    "musikava:files-append",
     guard(async (id: unknown, data: unknown) => {
       const job = jobs.get(String(id));
       if (!job) throw new Error("Not open");
@@ -202,7 +202,7 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
 
   // A piece fetched here and appended to the open download (the client's page can't fetch across origins).
   ipcMain.handle(
-    "musike:files-fetch-piece",
+    "musikava:files-fetch-piece",
     guard(async (id: unknown, req: { url?: unknown; headers?: unknown; start?: unknown; end?: unknown }) => {
       const job = jobs.get(String(id));
       if (!job) throw new Error("Not open");
@@ -232,7 +232,7 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
   );
 
   ipcMain.handle(
-    "musike:files-finish",
+    "musikava:files-finish",
     guard(async (id: unknown, ext: unknown) => {
       const job = jobs.get(String(id));
       if (!job) throw new Error("Not open");
@@ -248,7 +248,7 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
   );
 
   ipcMain.handle(
-    "musike:files-discard",
+    "musikava:files-discard",
     guard(async (id: unknown) => {
       await discard(String(id));
       return { ok: true };
@@ -258,13 +258,13 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
   // ---- The folder's files --------------------------------------------------------------------------------------
 
   ipcMain.handle(
-    "musike:files-remove",
+    "musikava:files-remove",
     guard(async (job: { tree?: unknown; uri?: unknown; path?: unknown; dir?: unknown; keep?: unknown }) => {
       const base = root(job.tree);
       const target = job.uri ? anywhere(job.uri) : job.path ? under(base, job.path) : null;
       if (target) {
         const ext = extOf(target);
-        if (!AUDIO[ext] && !TEXT.has(ext) && ext !== "part") throw new Error("Not a file of Musike's");
+        if (!AUDIO[ext] && !TEXT.has(ext) && ext !== "part") throw new Error("Not a file of Musikava's");
         await unlink(target).catch(() => {});
       }
       // Its folders, once empty, up to the downloads' own.
@@ -282,10 +282,10 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
   );
 
   ipcMain.handle(
-    "musike:files-write-text",
+    "musikava:files-write-text",
     guard(async (tree: unknown, rel: unknown, text: unknown) => {
       const full = under(tree, rel);
-      if (!TEXT.has(extOf(full)) || typeof text !== "string") throw new Error("Not a text file of Musike's");
+      if (!TEXT.has(extOf(full)) || typeof text !== "string") throw new Error("Not a text file of Musikava's");
       await mkdir(path.dirname(full), { recursive: true });
       const tmp = `${full}.tmp`;
       await writeFile(tmp, text, "utf8");
@@ -295,16 +295,16 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
   );
 
   ipcMain.handle(
-    "musike:files-read-text",
+    "musikava:files-read-text",
     guard(async (tree: unknown, rel: unknown) => {
       const full = under(tree, rel);
-      if (!TEXT.has(extOf(full))) throw new Error("Not a text file of Musike's");
+      if (!TEXT.has(extOf(full))) throw new Error("Not a text file of Musikava's");
       return { text: await readFile(full, "utf8").catch(() => null) };
     }),
   );
 
   ipcMain.handle(
-    "musike:files-list",
+    "musikava:files-list",
     guard(async (tree: unknown) => {
       const base = root(tree);
       const files: { uri: string; path: string; name: string; size: number; mime: string; modified: number }[] = [];
@@ -329,7 +329,7 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
 
   // While downloads run, the computer doesn't go to sleep.
   let blocker: number | null = null;
-  ipcMain.on("musike:files-keep-awake", (event, on: unknown) => {
+  ipcMain.on("musikava:files-keep-awake", (event, on: unknown) => {
     if (!trusted(event)) return;
     if (on && blocker === null) blocker = powerSaveBlocker.start("prevent-app-suspension");
     if (!on && blocker !== null) {
@@ -338,7 +338,7 @@ export function registerFiles(userData: string, trusted: (event: Sender) => bool
     }
   });
 
-  // ---- Playing a file: musike-media://file/<path in base64url>/<name>, with Range for seeking -------------------
+  // ---- Playing a file: musikava-media://file/<path in base64url>/<name>, with Range for seeking -------------------
 
   protocol.handle(MEDIA_SCHEME, async (req) => {
     try {

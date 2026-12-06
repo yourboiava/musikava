@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
@@ -93,7 +93,7 @@ final class CarLink {
                 // 2: projected (Android Auto); 1: running in the car itself (Android Automotive).
                 set(type != NOT_CONNECTED, "Android Auto");
             });
-        }, "musike-car-link").start();
+        }, "musikava-car-link").start();
     }
 
     private static int query(Context context) {

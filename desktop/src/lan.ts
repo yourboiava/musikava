@@ -240,7 +240,7 @@ export function registerLan(trusted: (event: Electron.IpcMainInvokeEvent | Elect
   const announceFound = () => {
     const now = Date.now();
     for (const [id, r] of found) if (now - r.seen > SEEN_MS) found.delete(id);
-    toPage("musike:lan-rooms", [...found.values()].map(({ seen: _, ...r }) => r));
+    toPage("musikava:lan-rooms", [...found.values()].map(({ seen: _, ...r }) => r));
   };
 
   const query = () => socket?.send(packet([{ name: SERVICE, type: T.PTR }], [], false), MDNS_PORT, MDNS_ADDRESS);
@@ -329,7 +329,7 @@ export function registerLan(trusted: (event: Electron.IpcMainInvokeEvent | Elect
     send: (m) => {
       const msg = m as { type?: string; rooms?: { id: string }[] };
       if (msg.type === "rooms") roomId = msg.rooms?.[0]?.id ?? "";
-      toPage("musike:lan-host", m);
+      toPage("musikava:lan-host", m);
     },
     track: () => state,
     queue: () => state.queue,
@@ -485,11 +485,11 @@ export function registerLan(trusted: (event: Electron.IpcMainInvokeEvent | Elect
       try {
         const r = await call(v.room, "/room/events", "GET", v.token, undefined, POLL_MS + 10_000);
         failures = 0;
-        for (const m of (r.messages as object[] | undefined) ?? []) if (!v.stop) toPage("musike:lan-guest", m);
+        for (const m of (r.messages as object[] | undefined) ?? []) if (!v.stop) toPage("musikava:lan-guest", m);
       } catch {
         // The host gone (closed the app, left the Wi-Fi): after a few tries, out of the room.
         if (++failures >= 4) {
-          if (!v.stop) toPage("musike:lan-guest", { type: "room", room: null, reason: "closed" });
+          if (!v.stop) toPage("musikava:lan-guest", { type: "room", room: null, reason: "closed" });
           break;
         }
         await new Promise((ok) => setTimeout(ok, 2000));
@@ -498,14 +498,14 @@ export function registerLan(trusted: (event: Electron.IpcMainInvokeEvent | Elect
   }
 
   // ---- The page's side ----
-  ipcMain.on("musike:lan-start", (event, id: unknown) => {
+  ipcMain.on("musikava:lan-start", (event, id: unknown) => {
     if (!trusted(event) || typeof id !== "string" || !/^[\w-]{8,64}$/.test(id)) return;
     page = event.sender;
     ownId = id.slice(0, 24);
     listen();
     announceFound();
   });
-  ipcMain.handle("musike:lan-host", async (event, m: unknown) => {
+  ipcMain.handle("musikava:lan-host", async (event, m: unknown) => {
     if (!trusted(event) || !m || typeof m !== "object") return;
     const msg = m as Record<string, unknown>;
     if (msg.type === "room.open") {
@@ -521,7 +521,7 @@ export function registerLan(trusted: (event: Electron.IpcMainInvokeEvent | Elect
       hub.message(host, msg);
     }
   });
-  ipcMain.handle("musike:lan-guest", async (event, m: unknown) => {
+  ipcMain.handle("musikava:lan-guest", async (event, m: unknown) => {
     if (!trusted(event) || !m || typeof m !== "object") return { ok: false };
     const msg = m as Record<string, unknown>;
     if (msg.type === "room.join") {

@@ -50,7 +50,7 @@ const musicbrainz = spaced(1100);
 const listenbrainz = spaced(250);
 
 /**
- * 503 (MusicBrainz) or 429: asked too much from this address, by Musike or by others sharing it (a VPN's exit).
+ * 503 (MusicBrainz) or 429: asked too much from this address, by Musikava or by others sharing it (a VPN's exit).
  * The whole queue waits (what the service says, or 2, 4, 8 seconds), then this request is asked again.
  */
 const RETRIES = 3;

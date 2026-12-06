@@ -1,23 +1,23 @@
 {
-  "name": "musike-desktop",
+  "name": "musikava-desktop",
   "productName": "Musikava",
   "version": "1.0.0",
   "description": "Your music, uninterrupted.",
-  "author": "Musike",
-  "homepage": "https://github.com/Ernani1234/musike",
-  "desktopName": "musike.desktop",
+  "author": "Musikava",
+  "homepage": "https://github.com/yourboiava/musikava",
+  "desktopName": "musikava.desktop",
   "private": true,
   "main": "dist/main.mjs",
   "scripts": {
     "bundle": "node scripts/bundle.mjs",
-    "start": "pnpm --filter @musike/web build && pnpm --filter @musike/web build:desktop && node scripts/bundle.mjs && electron .",
-    "dist": "pnpm --filter @musike/web build && pnpm --filter @musike/web build:desktop && node scripts/bundle.mjs && electron-builder --win nsis --publish never",
-    "dist:mac": "pnpm --filter @musike/web build && pnpm --filter @musike/web build:desktop && node scripts/bundle.mjs && electron-builder --mac --publish never",
-    "dist:linux": "pnpm --filter @musike/web build && pnpm --filter @musike/web build:desktop && node scripts/bundle.mjs && electron-builder --linux --publish never",
+    "start": "pnpm --filter @musikava/web build && pnpm --filter @musikava/web build:desktop && node scripts/bundle.mjs && electron .",
+    "dist": "pnpm --filter @musikava/web build && pnpm --filter @musikava/web build:desktop && node scripts/bundle.mjs && electron-builder --win nsis --publish never",
+    "dist:mac": "pnpm --filter @musikava/web build && pnpm --filter @musikava/web build:desktop && node scripts/bundle.mjs && electron-builder --mac --publish never",
+    "dist:linux": "pnpm --filter @musikava/web build && pnpm --filter @musikava/web build:desktop && node scripts/bundle.mjs && electron-builder --linux --publish never",
     "typecheck": "tsc --noEmit"
   },
   "build": {
-    "appId": "app.musike.desktop",
+    "appId": "app.musikava.desktop",
     "productName": "Musikava",
     "copyright": "Musikava, a fork of Musike by Ernani Neto",
     "directories": {
@@ -89,7 +89,7 @@
         }
       ],
       "icon": "build/icon.png",
-      "executableName": "musike",
+      "executableName": "musikava",
       "syncDesktopName": true,
       "category": "AudioVideo",
       "synopsis": "Your music, uninterrupted.",
@@ -97,12 +97,13 @@
       "maintainer": "Musikava <https://github.com/yourboiava/musikava>"
     },
     "deb": {
-      "packageName": "musike"
+      "packageName": "musikava"
     },
     "dmg": {
       "title": "Musikava ${version}"
     },
     "nsis": {
+      "guid": "105b15fd-2788-567c-aaed-ded4bfc156f1",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,

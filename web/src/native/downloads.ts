@@ -2,7 +2,7 @@ import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import type { DeviceFile, DownloadsBackend, SavedFile } from "../lib/apiTypes";
 
 /**
- * The Android side of the downloads (mobile/android/.../MusikeStoragePlugin.java): a folder picked with Android's
+ * The Android side of the downloads (mobile/android/.../MusikavaStoragePlugin.java): a folder picked with Android's
  * own picker (on the phone or on the SD card), written through the Storage Access Framework, so it needs no storage
  * permission and the files stay where the person can see them, after an uninstall too.
  *
@@ -24,7 +24,7 @@ interface StoragePlugin {
   addListener(event: "progress", fn: (p: { id: string; bytes: number; total: number }) => void): Promise<PluginListenerHandle>;
 }
 
-const Storage = registerPlugin<StoragePlugin>("MusikeStorage");
+const Storage = registerPlugin<StoragePlugin>("MusikavaStorage");
 
 /** The page plays a file through MediaWebViewClient: its uri in base64url, then its name (for the type). */
 function playUrl(uri: string, name: string): string {
@@ -32,7 +32,7 @@ function playUrl(uri: string, name: string): string {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
   const encoded = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  return `/_musike_media/${encoded}/${encodeURIComponent(name)}`;
+  return `/_musikava_media/${encoded}/${encodeURIComponent(name)}`;
 }
 
 const watchers = new Map<string, (bytes: number, total: number) => void>();

@@ -9,9 +9,9 @@ import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
 import { carBridge, carLog, type CarItem } from "./media";
 
-// Android Auto (PlaybackService.java browses through here) and CarPlay (MusikeCarPlay.swift): the car's screen lists
+// Android Auto (PlaybackService.java browses through here) and CarPlay (MusikavaCarPlay.swift): the car's screen lists
 // what you played lately, your favorites, playlists and albums, and the queue, and plays what is picked; voice
-// searches (Google Assistant, Siri) play the first results. Opening Musike in the car resumes the last track. The car
+// searches (Google Assistant, Siri) play the first results. Opening Musikava in the car resumes the last track. The car
 // is this phone: what it starts plays here, even while the phone controls another device.
 
 /** Tracks shown in the car, by list, to play the one picked (and the rest after it). */
@@ -124,7 +124,7 @@ async function play(id: string) {
   if (tracks?.length) locally(() => usePlayer.getState().playFrom(tracks, Math.min(index, tracks.length - 1)));
 }
 
-/** Musike opened in the car: the last track goes on (or, with none, the last played), unless something plays. */
+/** Musikava opened in the car: the last track goes on (or, with none, the last played), unless something plays. */
 async function resume() {
   const p = usePlayer.getState();
   if (p.status === "playing" || p.status === "loading") return;
@@ -134,7 +134,7 @@ async function resume() {
   if (history.length) locally(() => usePlayer.getState().playList(history.slice(0, MAX), 0));
 }
 
-/** "Hey Google, play ... on Musike": the first results; nothing said, the music goes on. */
+/** "Hey Google, play ... on Musikava": the first results; nothing said, the music goes on. */
 async function search(query: string) {
   const q = query.trim();
   if (!q) {

@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import android.content.ContentResolver;
 import android.content.Context;
@@ -22,14 +22,14 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * The music itself, played by Android rather than by the page (web/src/lib/audio.ts drives it through MusikeAudioPlugin,
- * as the iPhone's MusikeAudio.swift): it starts and goes on whatever the page is doing, on screen or not, with the
+ * The music itself, played by Android rather than by the page (web/src/lib/audio.ts drives it through MusikavaAudioPlugin,
+ * as the iPhone's MusikavaAudio.swift): it starts and goes on whatever the page is doing, on screen or not, with the
  * phone locked or opened by the car, and it holds Android's audio focus like any music app (a call or another app
  * pauses it, a navigation prompt lowers it). The page keeps the queue and says what to play; this plays one URL at a
  * time and tells the page where it is.
  *
- * What it plays: YouTube's stream (with the page's User-Agent), a Musike server's stream (straight, also when the page
- * reaches it through Capacitor's interceptor), or a file of the downloads' folder (/_musike_media/..., the same
+ * What it plays: YouTube's stream (with the page's User-Agent), a Musikava server's stream (straight, also when the page
+ * reaches it through Capacitor's interceptor), or a file of the downloads' folder (/_musikava_media/..., the same
  * address the page uses, only under a folder the app was given). Everything here runs on the main thread.
  */
 final class NativeAudio {
@@ -38,9 +38,9 @@ final class NativeAudio {
         void emit(String event, JSONObject data);
     }
 
-    private static final String TAG = "MusikeAudio";
+    private static final String TAG = "MusikavaAudio";
     private static final String PROXY = "/_capacitor_http_interceptor_?u=";
-    private static final String MEDIA = "/_musike_media/";
+    private static final String MEDIA = "/_musikava_media/";
     private static final long TICK_MS = 500;
     /** Another app's short sound (a navigation prompt) over the music: this much of the volume. */
     private static final float DUCKED = 0.2f;
@@ -305,7 +305,7 @@ final class NativeAudio {
             case AudioManager.AUDIOFOCUS_LOSS:
                 boolean playing = player != null && prepared && player.isPlaying();
                 // For a moment (a call): back when it's over. For good (another music app): the page's watch for
-                // that app going quiet takes it from here (MusikePlaybackPlugin.watchOtherAudio).
+                // that app going quiet takes it from here (MusikavaPlaybackPlugin.watchOtherAudio).
                 resumeOnFocus = playing && change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT;
                 if (change == AudioManager.AUDIOFOCUS_LOSS) hasFocus = false;
                 if (playing) {

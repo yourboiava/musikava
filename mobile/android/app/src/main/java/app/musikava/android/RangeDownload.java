@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Fetches a track's audio for a download (MusikeStoragePlugin.download) in pieces, the way yt-dlp does: Range
+ * Fetches a track's audio for a download (MusikavaStoragePlugin.download) in pieces, the way yt-dlp does: Range
  * requests of 4 MB. Asked for whole, YouTube sends the first seconds fast and the rest at a trickle (a track in
  * ten minutes); a piece at a time keeps it fast. A piece that crawls (under 48 KB/s for 12 seconds) or breaks is
  * asked again on a new connection, from the byte it got to. After a few new connections the source is given up
@@ -38,7 +38,7 @@ final class RangeDownload {
         long bytes;
         /** As the first answer said it (null: it didn't). */
         String contentType;
-        /** The first bytes, for the type (MusikeStoragePlugin.sniff). */
+        /** The first bytes, for the type (MusikavaStoragePlugin.sniff). */
         final byte[] head = new byte[12];
         int headLength;
         /** New connections it took (pieces asked again). */

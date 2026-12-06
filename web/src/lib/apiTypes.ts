@@ -1,7 +1,7 @@
 import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, DailyMixSection, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, MoreLink, PlayEntry, Playlist, PlaylistCard, PodcastCard, PodcastPage, Station, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
 
 /**
- * What the app needs from a backend. The web app and the desktop app talk to the Musike server over HTTP
+ * What the app needs from a backend. The web app and the desktop app talk to the Musikava server over HTTP
  * (lib/api.ts); the Android app does the same work on the phone (native/api.ts). The build picks one.
  */
 
@@ -24,7 +24,7 @@ export interface AuthStatus {
   /** No password set yet: the first visit creates the admin. */
   setup: boolean;
   user: AuthUser | null;
-  /** The server's default language (MUSIKE_LANG), for devices that haven't picked one. */
+  /** The server's default language (MUSIKAVA_LANG), for devices that haven't picked one. */
   lang?: string;
 }
 
@@ -88,7 +88,7 @@ export interface CarSettings {
 export interface DeviceFile {
   /** Where the platform opens it (an Android content:// document). */
   uri: string;
-  /** Relative to the folder picked: "Musike/Artist/Album/01 - Title.m4a". */
+  /** Relative to the folder picked: "Musikava/Artist/Album/01 - Title.m4a". */
   path: string;
   name: string;
   size: number;
@@ -179,7 +179,7 @@ export interface DownloadsBackend {
 
 export class ApiError extends Error {
   /**
-   * `fromServer`: Musike itself answered (a JSON error). False when something in between did: a reverse proxy
+   * `fromServer`: Musikava itself answered (a JSON error). False when something in between did: a reverse proxy
    * answering 404 or 502 while the server restarts, a captive portal, a VPN's error page.
    */
   constructor(public status: number, message: string, public code?: ErrorCode, public fromServer = false) {
@@ -274,13 +274,13 @@ export interface SystemMedia {
 
 /**
  * The Android app: where its library and music come from. "device": the phone itself (YouTube straight from the
- * phone, the library in the app's storage). "server": a Musike server, with an account; every request goes there.
+ * phone, the library in the app's storage). "server": a Musikava server, with an account; every request goes there.
  */
 export interface Connection {
   mode: "device" | "server";
   /** The server's address (kept when switching back to the phone, to reconnect easily). */
   url: string;
-  /** Checks that a Musike server answers at the address, then switches to it (the app restarts). */
+  /** Checks that a Musikava server answers at the address, then switches to it (the app restarts). */
   connect(url: string): Promise<void>;
   /** Back to the phone's own library (signs out of the server; the app restarts). */
   useDevice(): Promise<void>;
@@ -288,7 +288,7 @@ export interface Connection {
   uploadLocalLibrary(): Promise<ImportResult>;
 }
 
-export interface MusikeApi {
+export interface MusikavaApi {
   search(q: string, type: "song" | "video", signal?: AbortSignal): Promise<Track[]>;
   suggest(q: string, signal?: AbortSignal): Promise<string[]>;
   radio(id: string): Promise<Track[]>;
@@ -300,7 +300,7 @@ export interface MusikeApi {
   /** A Discover shelf's "See all": its YouTube Music page in full. */
   discoverMore(link: MoreLink, signal?: AbortSignal): Promise<HomeSection>;
   /**
-   * Genres from Last.fm: on when there's a key, the server's (MUSIKE_LASTFM_KEY) or, where the app is its own server
+   * Genres from Last.fm: on when there's a key, the server's (MUSIKAVA_LASTFM_KEY) or, where the app is its own server
    * (the desktop app on this computer, the phone on its own), the one set in Settings (`own`).
    */
   /** Genres on (always, MusicBrainz and ListenBrainz needing no key), `own`: a key set in Settings, `lastfm`: Last.fm answering (its key works). */

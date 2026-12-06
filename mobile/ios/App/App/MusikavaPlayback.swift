@@ -6,10 +6,10 @@ import WebKit
 
 /// The iOS side of the player: the lock screen, Control Center and the headphone buttons.
 ///
-/// The web app talks to it over the `musikeMedia` message handler (web/src/native/media.ts) and it talks back with
-/// `window.__musikeMediaAction(...)` — the same actions Android's MusikePlaybackPlugin sends, so the player code on
+/// The web app talks to it over the `musikavaMedia` message handler (web/src/native/media.ts) and it talks back with
+/// `window.__musikavaMediaAction(...)` — the same actions Android's MusikavaPlaybackPlugin sends, so the player code on
 /// both platforms is the one already written for Android.
-final class MusikePlayback: NSObject, WKScriptMessageHandler {
+final class MusikavaPlayback: NSObject, WKScriptMessageHandler {
     private weak var webView: WKWebView?
     private var nowPlaying: [String: Any] = [:]
     /// The position the web app last sent, and when: republishing (the artwork, a line of the lyrics) gives the system
@@ -26,7 +26,7 @@ final class MusikePlayback: NSObject, WKScriptMessageHandler {
         super.init()
         let session = AVAudioSession.sharedInstance()
         // Playback: the music keeps going with the screen off. Activating it happens when something plays, so the
-        // app doesn't take the audio away from whatever the user was listening to before opening Musike.
+        // app doesn't take the audio away from whatever the user was listening to before opening Musikava.
         try? session.setCategory(.playback, mode: .default)
         configureCommands()
     }
@@ -68,8 +68,8 @@ final class MusikePlayback: NSObject, WKScriptMessageHandler {
     }
 
     private func send(_ action: String, position: Double? = nil) {
-        var js = "window.__musikeMediaAction && window.__musikeMediaAction('\(action)')"
-        if let position { js = "window.__musikeMediaAction && window.__musikeMediaAction('\(action)', \(position))" }
+        var js = "window.__musikavaMediaAction && window.__musikavaMediaAction('\(action)')"
+        if let position { js = "window.__musikavaMediaAction && window.__musikavaMediaAction('\(action)', \(position))" }
         DispatchQueue.main.async { [weak self] in
             self?.webView?.evaluateJavaScript(js)
         }
@@ -78,7 +78,7 @@ final class MusikePlayback: NSObject, WKScriptMessageHandler {
     // MARK: - What the web app sends
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "musikeMedia",
+        guard message.name == "musikavaMedia",
               let body = message.body as? [String: Any],
               let type = body["type"] as? String
         else { return }
@@ -109,7 +109,7 @@ final class MusikePlayback: NSObject, WKScriptMessageHandler {
         publish(state: playing ? .playing : .paused)
     }
 
-    /// The line of the lyrics being sung in the car (MusikeCarPlay), or nothing new when the car comes or goes: either
+    /// The line of the lyrics being sung in the car (MusikavaCarPlay), or nothing new when the car comes or goes: either
     /// way the car shows the line or the artist, as it should now. The phone's lock screen keeps the artist.
     func showInCar(line: String? = nil) {
         if let line { carLine = line }
@@ -119,7 +119,7 @@ final class MusikePlayback: NSObject, WKScriptMessageHandler {
     }
 
     private var shownArtist: String {
-        MusikeCarPlay.shared.connected && !carLine.isEmpty ? carLine : artist
+        MusikavaCarPlay.shared.connected && !carLine.isEmpty ? carLine : artist
     }
 
     private func publish(state: MPNowPlayingPlaybackState? = nil) {

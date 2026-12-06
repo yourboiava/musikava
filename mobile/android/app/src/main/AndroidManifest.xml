@@ -8,7 +8,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Rooms on the Wi-Fi (MusikeLanPlugin): mDNS answers reach the app only with a multicast lock. -->
+    <!-- Rooms on the Wi-Fi (MusikavaLanPlugin): mDNS answers reach the app only with a multicast lock. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -56,14 +56,14 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
 
-            <!-- Share > Musike, from YouTube, YouTube Music or anywhere else: MainActivity turns the text into a link. -->
+            <!-- Share > Musikava, from YouTube, YouTube Music or anywhere else: MainActivity turns the text into a link. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
-            <!-- YouTube links opened with Musike: Settings > Apps > Musike > Open by default > Add links. -->
+            <!-- YouTube links opened with Musikava: Settings > Apps > Musikava > Open by default > Add links. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -87,7 +87,7 @@
 
         </activity>
 
-        <!-- The launcher icon in the accent colour (MusikeDevicePlugin.applyIcon): one alias on at a time, the rainbow to start. -->
+        <!-- The launcher icon in the accent colour (MusikavaDevicePlugin.applyIcon): one alias on at a time, the rainbow to start. -->
         <activity-alias
             android:name=".LauncherRainbow"
             android:targetActivity=".MainActivity"
@@ -246,7 +246,7 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Android Auto lists Musike among the car's media apps. -->
+        <!-- Android Auto lists Musikava among the car's media apps. -->
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

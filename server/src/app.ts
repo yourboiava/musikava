@@ -83,7 +83,7 @@ declare module "fastify" {
   }
 }
 
-const COOKIE = "musike_session";
+const COOKIE = "musikava_session";
 
 function readCookie(header: string | undefined, name: string): string {
   for (const part of (header ?? "").split(";")) {
@@ -103,7 +103,8 @@ function readCookie(header: string | undefined, name: string): string {
 function tokenOf(req: FastifyRequest): string {
   const auth = req.headers.authorization;
   if (auth?.startsWith("Bearer ")) return auth.slice(7).trim();
-  return readCookie(req.headers.cookie, COOKIE);
+  // Before 1.0 the cookie was musike_session: still read, so nobody is signed out by the update.
+  return readCookie(req.headers.cookie, COOKIE) || readCookie(req.headers.cookie, "musike_session");
 }
 
 /** HttpOnly: page scripts can't read it. SameSite=Lax: other sites can't send it with their requests. */
@@ -155,21 +156,21 @@ export interface RunningServer {
   tools: Tools;
   /** Accounts: off, on, or on and waiting for the first admin to set a password. */
   accounts: "off" | "on" | "setup";
-  /** Where the library lives: data/musike.db, or data/library.json. */
+  /** Where the library lives: data/musikava.db, or data/library.json. */
   library: "sqlite" | "json";
   /** While accounts wait for the admin: the code to print, asked when the admin is created. */
   setupCode: string | null;
   close: () => Promise<void>;
 }
 
-/** Builds the Musike HTTP server (API + web app) and starts listening. */
+/** Builds the Musikava HTTP server (API + web app) and starts listening. */
 
 interface AccountSettings {
   accent: string | null;
   profilePeriod: string | null;
   /** The name Home greets you with ("" chosen empty: the account's username); null: never set. */
   greetName: string | null;
-  /** The app's language, picked on any device; null: never picked (MUSIKE_LANG until then). */
+  /** The app's language, picked on any device; null: never picked (MUSIKAVA_LANG until then). */
   lang: string | null;
   /** Colours of one's own (Settings > Appearance), #rrggbb; null: never saved on any device. */
   savedColors: string[] | null;
@@ -202,7 +203,7 @@ const DISCOVER_MS = 24 * 3600_000;
 
 /** The device a request comes from (sync.ts's id for it), as the web app says in a header. */
 function deviceOf(req: FastifyRequest): string | undefined {
-  const v = req.headers["x-musike-device"];
+  const v = req.headers["x-musikava-device"] ?? req.headers["x-musike-device"]; // x-musike-*: apps from before 1.0
   return typeof v === "string" && /^[\w-]{1,64}$/.test(v) ? v : undefined;
 }
 
@@ -222,7 +223,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   useLastfmCache(store.db ?? null);
   if (config.auth && !store.db) {
     store.close();
-    throw new Error("MUSIKE_AUTH=on needs the library in SQLite (Node 22.13 or later, and not MUSIKE_LIBRARY=json).");
+    throw new Error("MUSIKAVA_AUTH=on needs the library in SQLite (Node 22.13 or later, and not MUSIKAVA_LIBRARY=json).");
   }
   const users = config.auth && store.db ? accounts(store.db) : null;
   users?.pruneSessions();
@@ -248,12 +249,12 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const e = err as Error & { statusCode?: number };
     const status = e instanceof HttpError ? e.status : e.statusCode ?? 500;
     if (status >= 500) app.log.error(e);
-    // Musike's own errors are translated into the language the app asked for.
+    // Musikava's own errors are translated into the language the app asked for.
     const error = e instanceof HttpError ? tr(langOf(req), e.text) : e.message;
     if (!reply.sent) reply.code(status).send({ error, code: e instanceof HttpError ? e.code : undefined });
   });
 
-  // Accounts (MUSIKE_AUTH=on): every API route needs a session, except OPEN. The web app's files are public:
+  // Accounts (MUSIKAVA_AUTH=on): every API route needs a session, except OPEN. The web app's files are public:
   // it shows the sign-in screen itself.
   if (users) {
     app.addHook("onRequest", async (req) => {
@@ -306,7 +307,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   app.get("/api/health", async () => ({ ok: true }));
 
-  // `lang`: MUSIKE_LANG, for the phone connecting (the web app served here reads it from the page).
+  // `lang`: MUSIKAVA_LANG, for the phone connecting (the web app served here reads it from the page).
   app.get("/api/auth/status", async (req) =>
     users
       ? { enabled: true, setup: users.needsSetup(), user: req.user, lang: config.appLang }
@@ -482,7 +483,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   app.get("/api/genres", async (req) => ({ genres: await genres(langOf(req)) }));
 
-  // Genres (MusicBrainz and ListenBrainz, or Last.fm while MUSIKE_LASTFM_KEY works): whether they're on and from
+  // Genres (MusicBrainz and ListenBrainz, or Last.fm while MUSIKAVA_LASTFM_KEY works): whether they're on and from
   // where, the genres of a list of artists (the statistics), a genre's artists, songs and albums, and the radio from
   // one genre to another.
   app.get("/api/lastfm", async () => ({ enabled: genresEnabled(), own: lastfmKeyFromSettings(), lastfm: lastfmInUse() }));
@@ -811,7 +812,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   /** How much louder than YouTube's reference the track is (dB), or null: the player evens out the volume with it. */
   app.get("/api/loudness/:id", async (req) => ({ loudnessDb: await loudnessOf(videoId(req.params)).catch(() => null) }));
 
-  /** The video qualities a track comes in here (lines, e.g. 720), under MUSIKE_VIDEO_MAX_HEIGHT. */
+  /** The video qualities a track comes in here (lines, e.g. 720), under MUSIKAVA_VIDEO_MAX_HEIGHT. */
   app.get("/api/video-qualities/:id", async (req) => videoQualities(videoId(req.params)));
 
   /**
@@ -882,11 +883,11 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     return { plays: await libOf(req).playsFor(artist, String(name ?? "").slice(0, 300)) };
   });
 
-  /** Restores a backup file exported by any Musike instance. Big libraries need more than the 1 MB default body. */
+  /** Restores a backup file exported by any Musikava instance. Big libraries need more than the 1 MB default body. */
   app.post("/api/library/import", { bodyLimit: 25 * 1024 * 1024 }, async (req) => {
     const body = (req.body ?? {}) as { backup?: { format?: unknown; version?: unknown; library?: unknown }; mode?: unknown };
     const backup = body.backup;
-    if (backup?.format !== "musike-backup") throw new HttpError(400, msg("notBackup"));
+    if (backup?.format !== "musikava-backup" && backup?.format !== "musike-backup") throw new HttpError(400, msg("notBackup"));
     if (typeof backup.version !== "number" || backup.version > 1) {
       throw new HttpError(400, msg("newerBackup"));
     }
@@ -1025,7 +1026,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     // Wildcard mode resolves files per request, so rebuilding the web app never needs a server restart.
     // index.html goes through page() below, never as a plain file.
     await app.register(fastifyStatic, { root: config.webDist, index: false });
-    // The page, with MUSIKE_LANG in it: the app's language on devices that haven't picked one. Read again when the
+    // The page, with MUSIKAVA_LANG in it: the app's language on devices that haven't picked one. Read again when the
     // web app is rebuilt.
     let shell: { mtime: number; html: string } | null = null;
     const page = async (_req: unknown, reply: FastifyReply) => {
@@ -1033,7 +1034,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       const mtime = (await fs.promises.stat(file)).mtimeMs;
       if (shell?.mtime !== mtime) {
         const html = await fs.promises.readFile(file, "utf8");
-        shell = { mtime, html: html.replace("<head>", `<head>\n    <meta name="musike-lang" content="${config.appLang}" />`) };
+        shell = { mtime, html: html.replace("<head>", `<head>\n    <meta name="musikava-lang" content="${config.appLang}" />`) };
       }
       return reply.header("cache-control", "no-cache").type("text/html; charset=utf-8").send(shell.html);
     };
@@ -1058,7 +1059,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   pruneCache().catch(() => {});
   // Discover on Home asks YouTube Music for a dozen pages (charts, moods, new releases): made ready in the server's
-  // language (MUSIKE_LANG) a little after starting and kept ready, so Home doesn't wait for them, nor does a phone
+  // language (MUSIKAVA_LANG) a little after starting and kept ready, so Home doesn't wait for them, nor does a phone
   // give up on a slow first answer and fall back on its own feed.
   const warmHome = () => void home(config.appLang).catch(() => {});
   const firstWarm = setTimeout(warmHome, 15_000);

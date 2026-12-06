@@ -3,7 +3,7 @@
 // Needs macOS with Xcode 15+ (xcodebuild). The .ipa is not signed on purpose: Sideloadly, AltStore, TrollStore and
 // friends sign it with the user's own certificate when installing.
 //
-// MUSIKE_SERVER_URL=https://musike.example.com builds the app against that Musike server instead of the backend
+// MUSIKAVA_SERVER_URL=https://musikava.example.com builds the app against that Musikava server instead of the backend
 // inside the app; the file is then named Musikava-Setup-<version>-iOS-server.ipa.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -17,7 +17,7 @@ const [major, minor, patch] = version.split(".").map((n) => parseInt(n, 10) || 0
 const build = String(major * 10000 + minor * 100 + patch);
 const app = join(root, "ios", "App");
 const work = join(root, "ios", "build");
-const archive = join(work, "Musike.xcarchive");
+const archive = join(work, "Musikava.xcarchive");
 const staging = join(work, "ipa");
 
 const run = (cmd, args, cwd = app) => {
@@ -27,7 +27,7 @@ const run = (cmd, args, cwd = app) => {
 
 // The web app with the backend running inside the app, then the copy Capacitor makes of it for the Xcode project
 // (from the folder with capacitor.config.ts).
-run("pnpm", ["--filter", "@musike/web", "build:native"], join(root, ".."));
+run("pnpm", ["--filter", "@musikava/web", "build:native"], join(root, ".."));
 run("pnpm", ["exec", "cap", "sync", "ios"], root);
 run("xcodebuild", [
   "-project", "App.xcodeproj",
@@ -51,8 +51,8 @@ if (!existsSync(bundle)) {
 }
 rmSync(staging, { recursive: true, force: true });
 mkdirSync(join(staging, "Payload"), { recursive: true });
-run("cp", ["-R", bundle, join(staging, "Payload", "Musike.app")]);
-const suffix = process.env.MUSIKE_SERVER_URL ? "-server" : "";
+run("cp", ["-R", bundle, join(staging, "Payload", "Musikava.app")]);
+const suffix = process.env.MUSIKAVA_SERVER_URL ? "-server" : "";
 const target = join(root, "..", "release", `Musikava-Setup-${version}-iOS${suffix}.ipa`);
 mkdirSync(dirname(target), { recursive: true });
 rmSync(target, { force: true });

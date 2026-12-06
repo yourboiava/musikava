@@ -3,8 +3,8 @@ import { api, authEvents, type AuthUser } from "../lib/api";
 import { serverLang } from "../i18n";
 
 /** What one browser remembers between users: cleared when someone else signs in, or on sign-out. */
-const PER_USER_KEYS = ["musike:player", "musike:recent-searches"];
-const LAST_USER_KEY = "musike:user";
+const PER_USER_KEYS = ["musikava:player", "musikava:recent-searches"];
+const LAST_USER_KEY = "musikava:user";
 
 function forgetPreviousUser() {
   try {

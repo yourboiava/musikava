@@ -1,8 +1,21 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync } from "node:fs";
 import path from "node:path";
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 
-// The server's database: one SQLite file (data/musike.db), through Node's built-in node:sqlite (Node 22.13+).
+/**
+ * The database in a data folder: musikava.db. Before 1.0 it was musike.db, renamed here the first time (with its
+ * -wal and -shm files), before anything opens it.
+ */
+export function dbFile(dir: string): string {
+  const file = path.join(dir, "musikava.db");
+  const old = path.join(dir, "musike.db");
+  if (!existsSync(file) && existsSync(old)) {
+    for (const ext of ["-wal", "-shm", ""]) if (existsSync(old + ext)) renameSync(old + ext, file + ext);
+  }
+  return file;
+}
+
+// The server's database: one SQLite file (data/musikava.db), through Node's built-in node:sqlite (Node 22.13+).
 
 export type Db = DatabaseSync;
 export type Param = SQLInputValue;
@@ -145,7 +158,7 @@ const MIGRATIONS: string[] = [
   UPDATE users SET last_seen = (SELECT MAX(last_seen) FROM sessions WHERE sessions.user_id = users.id);
   `,
   `
-  -- The owner: the first admin (user 1, who set Musike up and had the library from before accounts). Always an
+  -- The owner: the first admin (user 1, who set Musikava up and had the library from before accounts). Always an
   -- admin; other admins can't demote, reset or delete them.
   ALTER TABLE users ADD COLUMN owner INTEGER NOT NULL DEFAULT 0;
   UPDATE users SET owner = 1, role = 'admin' WHERE id = 1;
@@ -213,7 +226,7 @@ export async function openDb(file: string): Promise<Db> {
 function migrate(db: Db) {
   const version = Number((db.prepare("PRAGMA user_version").get() as Row).user_version);
   if (version > MIGRATIONS.length) {
-    throw new Error(`The database was made by a newer Musike (schema ${version}, this version knows ${MIGRATIONS.length}).`);
+    throw new Error(`The database was made by a newer Musikava (schema ${version}, this version knows ${MIGRATIONS.length}).`);
   }
   for (let v = version; v < MIGRATIONS.length; v++) {
     transaction(db, () => {

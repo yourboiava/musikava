@@ -8,8 +8,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        // The app's one web view (MusikeHost), maybe already started by CarPlay.
-        window?.rootViewController = MusikeHost.controller
+        // The app's one web view (MusikavaHost), maybe already started by CarPlay.
+        window?.rootViewController = MusikavaHost.controller
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)

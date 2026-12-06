@@ -1,4 +1,4 @@
-package app.musike.android;
+package app.musikava.android;
 
 import android.app.Activity;
 import android.app.UiModeManager;
@@ -21,15 +21,15 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * What kind of device the app runs on (web/src/native/android.ts): the same APK serves phones and Android TV. And the
  * cinema view's full screen, which the web view can't keep on its own.
  */
-@CapacitorPlugin(name = "MusikeDevice")
-public class MusikeDevicePlugin extends Plugin {
+@CapacitorPlugin(name = "MusikavaDevice")
+public class MusikavaDevicePlugin extends Plugin {
 
     /**
      * The launcher entries, one per ready-made accent (AndroidManifest.xml, activity-alias ".Launcher<Id>"): one is on
      * at a time, so the launcher shows the icon in that colour. Same ids as ACCENTS in web/src/stores/appearance.ts, plus "rainbow" (the default accent).
      */
     static final String[] ICONS = { "rainbow", "red", "volt", "mint", "aqua", "sky", "violet", "pink", "coral", "amber" };
-    private static final String PREFS = "musike_icon";
+    private static final String PREFS = "musikava_icon";
     private static final String WANTED = "wanted";
 
     /** The icon to show: switched when the app goes to the background, as the launcher redraws (and may close menus). */
@@ -66,7 +66,7 @@ public class MusikeDevicePlugin extends Plugin {
     }
 
     private static void set(PackageManager pm, Context context, String id, int state) {
-        ComponentName alias = new ComponentName(context, "app.musike.android.Launcher" + Character.toUpperCase(id.charAt(0)) + id.substring(1));
+        ComponentName alias = new ComponentName(context, "app.musikava.android.Launcher" + Character.toUpperCase(id.charAt(0)) + id.substring(1));
         if (pm.getComponentEnabledSetting(alias) != state) pm.setComponentEnabledSetting(alias, state, PackageManager.DONT_KILL_APP);
     }
 

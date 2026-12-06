@@ -13,23 +13,23 @@
     <title>Musikava</title>
     <script>
       try {
-        var t = localStorage.getItem("musike:theme");
+        var t = localStorage.getItem("musikava:theme");
         if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
         // Before the app loads, so screen readers and the browser see the chosen language right away.
-        var l = localStorage.getItem("musike:lang");
+        var l = localStorage.getItem("musikava:lang");
         if (l === "en" || l === "pt-BR" || l === "it" || l === "vi") document.documentElement.lang = l;
         // Appearance chosen in Settings, applied before the first paint.
-        var css = localStorage.getItem("musike:accent-css");
+        var css = localStorage.getItem("musikava:accent-css");
         if (css) {
           var s = document.createElement("style");
-          s.id = "musike-accent";
+          s.id = "musikava-accent";
           s.textContent = css;
           document.head.appendChild(s);
           document.documentElement.dataset.accent = "own";
         }
         // The slant of Rewind's backdrop this time (styles.css).
         document.documentElement.style.setProperty("--tilt", Math.round(Math.random() * 360) + "deg");
-        var a = JSON.parse(localStorage.getItem("musike:appearance") || "{}");
+        var a = JSON.parse(localStorage.getItem("musikava:appearance") || "{}");
         if (a.compactSidebar === true) document.documentElement.dataset.rail = "compact";
         if (a.texture === false) document.documentElement.dataset.texture = "off";
       } catch (e) {}

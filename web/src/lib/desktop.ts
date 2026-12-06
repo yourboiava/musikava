@@ -1,4 +1,4 @@
-/** Bridge exposed by the Electron preload script when Musike runs as the desktop app. */
+/** Bridge exposed by the Electron preload script when Musikava runs as the desktop app. */
 type MediaAction = "toggle" | "next" | "previous" | "favorite";
 
 type Failed = { error: string };
@@ -50,7 +50,7 @@ interface DesktopBridge {
   /** Settings > Server (missing in builds that only have this computer's library): the server shown, or null. */
   server?: string | null;
   lastServer?: string;
-  /** Switches to a Musike server, or back to this computer with null: the app starts over there. */
+  /** Switches to a Musikava server, or back to this computer with null: the app starts over there. */
   connect?: (url: string | null) => Promise<{ ok: true } | { error: "invalid" | "unreachable" | "cancelled" }>;
   /** This computer's own library (null when there is none). */
   localLibrary?: () => Promise<unknown>;
@@ -63,7 +63,7 @@ interface DesktopBridge {
     save(name: string, data: Uint8Array): Promise<{ path: string } | { cancelled: true } | Failed>;
   };
   /**
-   * The app's own client for a Musike server (web/src/desktop-client): HTTP without cross-origin limits and files in
+   * The app's own client for a Musikava server (web/src/desktop-client): HTTP without cross-origin limits and files in
    * the app's folder, through the main process (desktop/src/client.ts). Missing in builds before it.
    */
   client?: DesktopClient;
@@ -83,7 +83,7 @@ export interface LanBridge {
   on(channel: "rooms" | "host" | "guest", fn: (m: unknown) => void): () => void;
 }
 
-export const desktop = (window as Window & { musikeDesktop?: DesktopBridge }).musikeDesktop;
+export const desktop = (window as Window & { musikavaDesktop?: DesktopBridge }).musikavaDesktop;
 
 if (desktop) {
   document.documentElement.dataset.desktop = "true";

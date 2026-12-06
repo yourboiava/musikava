@@ -8,15 +8,15 @@ import { search } from "./search.js";
 import type { Track } from "./types.js";
 import { HttpError } from "./types.js";
 
-// Genres from Last.fm (MUSIKE_LASTFM_KEY): YouTube Music says nothing of a song's or an artist's genre, Last.fm's
+// Genres from Last.fm (MUSIKAVA_LASTFM_KEY): YouTube Music says nothing of a song's or an artist's genre, Last.fm's
 // listeners tag them. Used for the genres in the statistics, the genre pages (artists, albums and songs of a genre)
 // and the radio from one genre to another. Without a key none of it shows.
 
-// MUSIKE_LASTFM_URL: for tests (a stand-in for Last.fm). Read through config: the phone has no process.env.
+// MUSIKAVA_LASTFM_URL: for tests (a stand-in for Last.fm). Read through config: the phone has no process.env.
 const BASE = (config as { lastfmUrl?: string }).lastfmUrl || "https://ws.audioscrobbler.com/2.0/";
 const DAY = 24 * 3600_000;
 
-// MUSIKE_LASTFM_KEY, or the key set in the app's own settings where the app is its own server (the desktop app on
+// MUSIKAVA_LASTFM_KEY, or the key set in the app's own settings where the app is its own server (the desktop app on
 // this computer, the phone on its own): see setLastfmKey.
 const envKey = ((config as { lastfmKey?: string }).lastfmKey ?? "").trim();
 let key = envKey;
@@ -27,12 +27,12 @@ let keyFromSettings = false;
  * of its works (since December 2026, a key of a Last.fm Pro account).
  */
 export const genresEnabled = () => true;
-/** Whether the key in use was set in the app's settings (it can be removed there), not MUSIKE_LASTFM_KEY. */
+/** Whether the key in use was set in the app's settings (it can be removed there), not MUSIKAVA_LASTFM_KEY. */
 export const lastfmKeyFromSettings = () => keyFromSettings;
 
 /**
  * Since 1 December 2026 Last.fm answers a key only if the account that made it has Last.fm Pro (except for
- * scrobbling, which Musike doesn't do). Its answer says so in words, with no code of its own: read from the message.
+ * scrobbling, which Musikava doesn't do). Its answer says so in words, with no code of its own: read from the message.
  */
 const wantsPro = (body: { message?: string } | null) => /\bpro\b|subscri/i.test(body?.message ?? "");
 /**
@@ -57,7 +57,7 @@ async function bySource<T>(viaLastfm: () => Promise<T>, viaBrainz: () => Promise
   return viaBrainz();
 }
 
-/** The key from the app's settings (checked first with checkLastfmKey); null goes back to MUSIKE_LASTFM_KEY, if any. */
+/** The key from the app's settings (checked first with checkLastfmKey); null goes back to MUSIKAVA_LASTFM_KEY, if any. */
 export function setLastfmKey(k: string | null) {
   const given = (k ?? "").trim();
   key = given || envKey;
