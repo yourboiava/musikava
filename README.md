@@ -139,7 +139,7 @@ For a home server or a NAS (amd64, arm64). The image has yt-dlp, Deno and FFmpeg
 
 ```bash
 docker compose up -d        # open https://<server> and create the admin
-docker logs musike          # the setup code the admin form asks for
+docker logs musikava        # the setup code the admin form asks for
 docker compose pull && docker compose up -d   # update
 ```
 
@@ -180,7 +180,7 @@ With `MUSIKE_AUTH=on` everyone signs in and has their own library.
 
 - **First visit:** create the admin with the **setup code** printed in the server's log. Without it nobody else can take the admin account first.
 - **Settings > Users:** the admin creates accounts (a temporary password, changed at first sign-in) and resets forgotten passwords. There is no email reset.
-- The first admin is the owner and can't be demoted. A forgotten owner password: `docker compose exec musike node server.mjs reset-password <username>`.
+- The first admin is the owner and can't be demoted. A forgotten owner password: `docker compose exec musikava node server.mjs reset-password <username>`.
 - Passwords are stored as scrypt hashes; sessions last 30 days from last use; sign-in attempts are slowed down after 5 failures and logged (`"event":"login_failed"`).
 - The server refuses cross-origin writes, sends a strict CSP, and stream links for apps are signed per track. Behind a reverse proxy set `MUSIKE_TRUST_PROXY`.
 

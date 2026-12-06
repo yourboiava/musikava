@@ -19,7 +19,7 @@ export interface AppFile {
   size: number;
   /** When the file was uploaded (ms): a community build keeps its tag and often its name. */
   date: number;
-  /** The release's tag (fork-YYYYMMDD-HHMM, or community-build). */
+  /** The release's tag (musikava-<version>, fork-YYYYMMDD-HHMM before 1.0, or community-build). */
   tag: string;
 }
 export type AppFiles = Record<Platform, AppFile | null>;

@@ -2,12 +2,12 @@
 # or by hand (Actions > iOS IPA > Run workflow, where the Mac can be picked). On the Intel Mac by default: since the
 # end of November 2026 GitHub's Apple-silicon Macs hardly ever take the job ("not acquired by Runner of type hosted
 # even after multiple attempts", "capacity constraints"), and the run fails after 15 minutes of waiting. The .ipa is in the run's artifacts; a push
-# to "local" also adds it to the fork-* release made from that commit, if musike-ship release has made it by then (the
+# to "local" also adds it to the musikava-* release made from that commit, if musikava-ship release has made it by then (the
 # Mac build takes about half an hour, the release does not wait for it).
 #
 # A release left without its .ipa (GitHub's Macs busy: "not acquired by Runner", "capacity constraints"):
-# - by hand, with `release` set to its tag (fork-YYYYMMDD-HHMM): that tag is built and the .ipa added to it;
-# - by itself, every 3 hours (on the default branch, "local"): the newest fork-* release without an .ipa, if it's
+# - by hand, with `release` set to its tag (musikava-<version>): that tag is built and the .ipa added to it;
+# - by itself, every 3 hours (on the default branch, "local"): the newest musikava-* release without an .ipa, if it's
 #   less than 3 days old, is built and given its .ipa, on Apple silicon and the Intel Mac in turn. Nothing to do,
 #   it stops after a few seconds on Linux, no Mac asked for.
 #
@@ -31,7 +31,7 @@ on:
         options: [macos-15-intel, macos-15]
         default: macos-15-intel
       release:
-        description: "A release's tag (fork-YYYYMMDD-HHMM): build that tag and add the .ipa to the release. Empty: this branch, artifact only"
+        description: "A release's tag (musikava-<version>): build that tag and add the .ipa to the release. Empty: this branch, artifact only"
         required: false
         default: ""
 
@@ -65,8 +65,8 @@ jobs:
           runner="${RUNNER:-macos-15-intel}"
           if [ "$EVENT" = schedule ]; then
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" > releases.json
-            # The newest fork-* release (not a draft): left alone if it has its .ipa or is 3 days old or more.
-            tag=$(jq -r '[.[] | select(.draft | not) | select(.tag_name | startswith("fork-"))]
+            # The newest musikava-* release (not a draft): left alone if it has its .ipa or is 3 days old or more.
+            tag=$(jq -r '[.[] | select(.draft | not) | select(.tag_name | startswith("musikava-"))]
               | sort_by(.created_at) | last // empty
               | select([.assets[].name | endswith("-iOS.ipa")] | any | not)
               | select(now - (.created_at | fromdateiso8601) < 3 * 86400)
@@ -74,7 +74,7 @@ jobs:
             # Apple silicon and the Intel Mac in turn: one of them is often less busy.
             if [ $((GITHUB_RUN_NUMBER % 2)) -eq 0 ]; then runner=macos-15-intel; else runner=macos-15; fi
           elif [ -n "${RELEASE:-}" ]; then
-            case "$RELEASE" in fork-*) ;; *) echo "::error::Not a fork release tag: $RELEASE"; exit 1 ;; esac
+            case "$RELEASE" in musikava-*) ;; *) echo "::error::Not a fork release tag: $RELEASE"; exit 1 ;; esac
             gh release view "$RELEASE" -R "$GITHUB_REPOSITORY" > /dev/null
             tag="$RELEASE"
           fi
@@ -183,7 +183,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The .ipa added to the release it was built for (on "local", the fork-* release of this commit), or on the community
+  # The .ipa added to the release it was built for (on "local", the musikava-* release of this commit), or on the community
   # branch to the community-build prerelease (the test server's, MUSIKE_UPDATE_CHANNEL=community). Only this job may
   # write to the repository's releases.
   attach:
@@ -205,10 +205,10 @@ jobs:
           set -eu
           ls ipa/*-iOS.ipa
           if [ -z "$TAG" ] && [ "$GITHUB_REF" = refs/heads/local ]; then
-            # The newest fork-* tag on this commit; none yet: the run every 3 hours fills the release in later.
-            TAG=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/fork-" -q "[.[] | select(.object.sha == \"$GITHUB_SHA\") | .ref | ltrimstr(\"refs/tags/\")] | sort | last // empty")
+            # The newest musikava-* tag on this commit; none yet: the run every 3 hours fills the release in later.
+            TAG=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/musikava-" -q "[.[] | select(.object.sha == \"$GITHUB_SHA\") | .ref | ltrimstr(\"refs/tags/\")] | sort | last // empty")
             if [ -z "$TAG" ]; then
-              echo "- no fork-* release on ${GITHUB_SHA::7} yet: the .ipa stays in the artifacts" >> "$GITHUB_STEP_SUMMARY"
+              echo "- no musikava-* release on ${GITHUB_SHA::7} yet: the .ipa stays in the artifacts" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
           elif [ -z "$TAG" ]; then
