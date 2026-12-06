@@ -188,7 +188,7 @@ With `MUSIKE_AUTH=on` everyone signs in and has their own library.
 
 Over https, the devices of one account stay in step (what's playing, on which device, skipping from any of them) and rooms work through the server. Caddy makes its own certificate authority and, the first time the server is visited at an address (`192.168.1.10`, `musikava.lan`...), a certificate for it. Each device trusts that authority **once**, then every certificate it makes is fine, including later ones:
 
-1. Open `http://<server>/musikava-ca.crt` on the device (port 80, or `MUSIKAVA_HTTP_PORT`) and save the file.
+1. Open `http://<server>/musikava-ca.crt` on the device (or `https://<server>/musikava-ca.crt`, accepting the warning) and save the file.
 2. Install it:
    - **Android:** Settings > Security > More security settings > Encryption & credentials > Install a certificate > **CA certificate** (names vary by phone: search "CA certificate" in Settings).
    - **iPhone:** open the downloaded profile in Settings > **Profile Downloaded** > Install, then Settings > General > About > **Certificate Trust Settings** and turn it on.

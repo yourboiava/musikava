@@ -98,14 +98,20 @@ configs:
         respond 200
       }
 
-      http:// {
-        # The authority's certificate, for devices to trust (the README's "HTTPS").
+      # The authority's certificate, for devices to trust (the README's "HTTPS"): on http and on https alike, as a
+      # file to save (a browser may move an http address to https by itself).
+      (ca) {
         handle /musikava-ca.crt {
           root * /data/caddy/pki/authorities/local
           rewrite * /root.crt
           header Content-Type application/x-x509-ca-cert
+          header Content-Disposition "attachment; filename=musikava-ca.crt"
           file_server
         }
+      }
+
+      http:// {
+        import ca
         handle {
           redir https://{host}:${MUSIKAVA_HTTPS_PORT:-443}{uri}
         }
@@ -119,7 +125,10 @@ configs:
         tls internal {
           on_demand
         }
-        reverse_proxy 127.0.0.1:${MUSIKAVA_PORT:-4180}
+        import ca
+        handle {
+          reverse_proxy 127.0.0.1:${MUSIKAVA_PORT:-4180}
+        }
       }
 
 volumes:
