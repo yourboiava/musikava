@@ -1107,7 +1107,6 @@ export const en = {
     upNext: "Up next",
     downloadedTitle: "Downloaded",
     episodes: "Episodes",
-    loadMore: "Older episodes",
     addToList: "Add to Up next",
     removeFromList: "Remove from Up next",
     download: "Download",

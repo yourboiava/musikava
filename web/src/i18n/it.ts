@@ -1096,7 +1096,6 @@ export const it: Messages = {
     upNext: "Da ascoltare",
     downloadedTitle: "Scaricati",
     episodes: "Episodi",
-    loadMore: "Episodi precedenti",
     addToList: "Aggiungi a Da ascoltare",
     removeFromList: "Togli da Da ascoltare",
     download: "Scarica",

@@ -241,21 +241,25 @@ async function videoSearch(query: string): Promise<Track[]> {
   return tracksFrom(await withClient((yt) => yt.music.search(query, { type: "video" })), "video");
 }
 
-function pickClip(candidates: Track[], title: string, artist: string, duration: number): Track | null {
+export function pickClip(candidates: Track[], title: string, artist: string, duration: number): Track | null {
   const wantTitle = norm(title);
   const mainArtist = artist.split(",")[0] ?? "";
+  const artistWords = flat(mainArtist);
   const songWords = flat(title);
   const songRedFlags = NOT_THE_CLIP.test(songWords);
 
   let best: { track: Track; score: number } | null = null;
   for (const c of candidates.slice(0, 10)) {
-    // Must be the artist's own upload of this song; anything else risks covers and fan re-uploads.
-    if (!isArtistChannel(c.artist, mainArtist)) continue;
     const bare = norm(c.title);
     if (!wantTitle || !bare.includes(wantTitle)) continue;
-
     const words = flat(c.title);
-    let score = 0;
+    // The artist's own upload, or a label's (many clips live on the label's channel) when its title names the artist
+    // and says it's the official video; fan re-uploads and covers say neither.
+    const own = isArtistChannel(c.artist, mainArtist);
+    const label = !!artistWords && words.includes(artistWords) && OFFICIAL_CLIP.test(words) && (songRedFlags || !NOT_THE_CLIP.test(words));
+    if (!own && !label) continue;
+
+    let score = own ? 2 : 0;
     // "Artist - Title (Official Video)" reduced to just the title is the cleanest match.
     if (bare.replace(norm(mainArtist), "").trim() === wantTitle) score += 2;
     if (duration && c.duration) {

@@ -30,7 +30,7 @@ export interface PodcastPage extends PodcastCard {
 const PODCASTS_FILTER = "EgWKAQJQAWoMEA4QChADEAQQCRAF";
 export const PODCAST_ID = /^MPSP[A-Za-z0-9_-]{10,60}$/;
 /** A continuation token: base64url-ish, bounded. */
-const MORE = /^[A-Za-z0-9_%=-]{10,1000}$/;
+export const MORE = /^[A-Za-z0-9_%=-]{10,1000}$/;
 
 type Thumb = { url?: string; width?: number };
 
@@ -79,10 +79,16 @@ export function episodeOf(row: any, show: { title: string; author: string }): Ep
   };
 }
 
-/** Shows matching a search. */
-export async function searchPodcasts(query: string, lang?: Lang): Promise<PodcastCard[]> {
-  const r: any = await withClient((yt) => yt.actions.execute("/search", { client: "YTMUSIC", query, params: PODCASTS_FILTER, parse: true }), lang);
-  const items: any[] = r?.contents_memo?.get?.("MusicResponsiveListItem") ?? [];
+/** Shows matching a search, and where the next ones are; with `more`, only those next ones. */
+export async function searchPodcasts(query: string, lang?: Lang, more?: string): Promise<{ podcasts: PodcastCard[]; more?: string }> {
+  if (more !== undefined && !MORE.test(more)) throw new HttpError(400, msg("podcastNotFound"));
+  const r: any = await withClient(
+    (yt) => yt.actions.execute("/search", more ? { client: "YTMUSIC", continuation: more, parse: true } : { client: "YTMUSIC", query, params: PODCASTS_FILTER, parse: true }),
+    lang,
+  );
+  // The first page is a shelf among the contents; the next ones come as the shelf's continuation.
+  const shelf = more ? r?.continuation_contents : r?.contents_memo?.get?.("MusicShelf")?.[0];
+  const items: any[] = (more ? r?.continuation_contents_memo : r?.contents_memo)?.get?.("MusicResponsiveListItem") ?? shelf?.contents ?? [];
   const seen = new Set<string>();
   const cards: PodcastCard[] = [];
   for (const item of items) {
@@ -93,7 +99,8 @@ export async function searchPodcasts(query: string, lang?: Lang): Promise<Podcas
     const author = item.flex_columns?.[1]?.title?.toString?.() ?? "";
     cards.push({ id, title, author, ...picturesOf(item.thumbnail?.contents) });
   }
-  return cards;
+  const next = shelf?.continuation;
+  return { podcasts: cards, more: typeof next === "string" && MORE.test(next) ? next : undefined };
 }
 
 /** A show's page: its header and newest episodes; with `more`, only the next (older) episodes. */

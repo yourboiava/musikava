@@ -257,9 +257,9 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
       if (!YT_PLAYLIST_ID.test(id)) throw fail(400, "invalidYtPlaylist");
       return ytPlaylistPage(id, getLang());
     }, signal),
-  searchPodcasts: (q, signal) => call(() => searchPodcasts(q.trim().slice(0, 200), getLang()), signal),
+  searchPodcasts: (q, more, signal) => call(() => searchPodcasts(q.trim().slice(0, 200), getLang(), more), signal),
   podcast: (id, more, signal) => call(() => podcast(id, getLang(), more), signal),
-  searchLive: (q, signal) => call(() => searchLive(q.trim().slice(0, 200), getLang()), signal),
+  searchLive: (q, more, signal) => call(() => searchLive(q.trim().slice(0, 200), getLang(), more), signal),
   videoFor: (t) => call(() => findVideoFor(t.id, t.title, t.artist, t.duration)),
   lyrics: (t, signal) =>
     call(() => lyricsFor({ id: t.id, title: t.title, artist: t.artist, album: t.album, duration: t.duration }), signal),

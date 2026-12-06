@@ -283,7 +283,7 @@ Server environment variables, all optional:
 - **"Prove you're not a bot":** mostly VPNs and shared networks. Run the `pot` service, try another VPN server, or on mobile data toggle airplane mode. Musikava retries the track after a minute instead of skipping.
 - **Slow starts through the server:** `docker compose logs --since 1h musike | grep "slow stream start"`. High `heldMs` means YouTube holding the VPN's address back; high `resolveMs` means yt-dlp, so keep `MUSIKE_DIRECT_AUDIO` on.
 - **A browser tab doesn't start playing from another device:** browsers need one click on the page after each reload; the tab says **Click to play here**.
-- **No music video:** only videos from the artist's own channel are accepted; the song plays as audio.
+- **Video mode shows the cover instead of a video:** Musikava found no official video for that song. It takes the artist's own upload, or a label's upload titled with the artist and "Official Video"; fan uploads, covers, lyric and live videos are left out, so the song keeps playing as audio.
 - **Android, iPhone and Linux issues:** open an [issue](https://github.com/yourboiava/musike/issues), with Settings > Android Auto's log for the car.
 
 ## Development

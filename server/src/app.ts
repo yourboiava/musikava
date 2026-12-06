@@ -461,7 +461,11 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   // Podcasts and live streams: apart from the music (no stats, no history), see podcasts.ts and live.ts.
 
-  app.get("/api/podcasts/search", async (req) => ({ podcasts: await searchPodcasts(query((req.query as { q?: string }).q), langOf(req)) }));
+  /** Shows for a search; ?more= the next ones (the same goes for live streams). */
+  app.get("/api/podcasts/search", async (req) => {
+    const { q, more } = req.query as { q?: string; more?: string };
+    return searchPodcasts(query(q), langOf(req), typeof more === "string" && more ? more : undefined);
+  });
 
   /** A show and its newest episodes; ?more= the next (older) ones. */
   app.get("/api/podcasts/:id", async (req) => {
@@ -469,7 +473,10 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     return podcast((req.params as { id: string }).id, langOf(req), typeof more === "string" && more ? more : undefined);
   });
 
-  app.get("/api/live/search", async (req) => ({ stations: await searchLive(query((req.query as { q?: string }).q), langOf(req)) }));
+  app.get("/api/live/search", async (req) => {
+    const { q, more } = req.query as { q?: string; more?: string };
+    return searchLive(query(q), langOf(req), typeof more === "string" && more ? more : undefined);
+  });
 
   // Browse by genre: genre → its artists or all its songs → an artist's top songs
 

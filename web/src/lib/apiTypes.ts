@@ -337,11 +337,12 @@ export interface MusikeApi {
   searchArtists(q: string, signal?: AbortSignal): Promise<ArtistCard[]>;
   searchPlaylists(q: string, signal?: AbortSignal): Promise<PlaylistCard[]>;
   ytPlaylist(id: string, signal?: AbortSignal): Promise<YtPlaylistPage>;
-  searchPodcasts(q: string, signal?: AbortSignal): Promise<PodcastCard[]>;
+  /** Shows matching a search; with `more`, the next ones. */
+  searchPodcasts(q: string, more?: string, signal?: AbortSignal): Promise<{ podcasts: PodcastCard[]; more?: string }>;
   /** A show and its newest episodes; with `more`, the next (older) ones. */
   podcast(id: string, more?: string, signal?: AbortSignal): Promise<PodcastPage>;
-  /** Streams live now (24/7 radios) matching a search. */
-  searchLive(q: string, signal?: AbortSignal): Promise<Station[]>;
+  /** Streams live now (24/7 radios) matching a search; with `more`, the next ones. */
+  searchLive(q: string, more?: string, signal?: AbortSignal): Promise<{ stations: Station[]; more?: string }>;
   /** The music video matching a song, or null when YouTube has none. */
   videoFor(t: Track): Promise<Track | null>;
   /** The track's lyrics (timed when the source has them timed), or null when there are none. */

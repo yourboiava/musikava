@@ -1,8 +1,10 @@
 import { BroadcastIcon, StarIcon } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Artwork } from "../components/Artwork";
 import { IconButton } from "../components/IconButton";
 import { EmptyState, PageHeader, Section } from "../components/Page";
+import { ScrollRow } from "../components/ScrollRow";
+import { MoreOnScroll, usePagedSearch, type FetchPage } from "../hooks/usePagedSearch";
 import { useT } from "../i18n";
 import { api } from "../lib/api";
 import { cn } from "../lib/format";
@@ -28,7 +30,12 @@ export function OnAir({ className }: { className?: string }) {
   );
 }
 
-function StationTile({ station }: { station: Station }) {
+/** How many recent stations the page shows, in one row. */
+const RECENT_SHOWN = 6;
+
+const findStations: FetchPage<Station> = (q, more, signal) => api.searchLive(q, more, signal).then((r) => ({ items: r.stations, more: r.more }));
+
+function StationTile({ station, className }: { station: Station; className?: string }) {
   const t = useT();
   const playList = usePlayer((s) => s.playList);
   const playing = usePlayer((s) => selectCurrent(s)?.id === station.id);
@@ -40,7 +47,7 @@ function StationTile({ station }: { station: Station }) {
     playList([station], 0);
   };
   return (
-    <li className="flex flex-col gap-2">
+    <li className={cn("flex flex-col gap-2", className)}>
       <button type="button" onClick={tuneIn} aria-label={t.live.tuneIn(station.title)} className={cn("group relative overflow-hidden rounded-[14px]", playing && "ring-2 ring-accent")}>
         <Artwork src={station.art} fallback={station.thumb} alt="" className="aspect-video w-full transition-transform duration-300 group-hover:scale-[1.03]" iconSize={32} />
         {playing && <OnAir className="absolute top-2 left-2 rounded-full bg-bg/80 px-2 py-1" />}
@@ -76,16 +83,8 @@ export default function Live() {
   const recent = usePodcasts((s) => s.recentStations);
   const current = usePlayer(selectCurrent);
   const [query, setQuery] = useState(t.live.categories[0][1]);
-  const [found, setFound] = useState<Station[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setFound(null);
-    setFailed(false);
-    api.searchLive(query, ctrl.signal).then(setFound, () => !ctrl.signal.aborted && setFailed(true));
-    return () => ctrl.abort();
-  }, [query]);
+  const paged = usePagedSearch(query, findStations);
+  const { items: found, failed } = paged;
 
   const onAir = current?.kind === "live" ? (current as Station) : null;
   return (
@@ -117,9 +116,11 @@ export default function Live() {
         </Section>
       )}
       {recent.length > 0 && (
-        <Section title={t.live.recent}>
-          <Stations items={recent.slice(0, 4)} />
-        </Section>
+        <ScrollRow title={t.live.recent}>
+          {recent.slice(0, RECENT_SHOWN).map((s) => (
+            <StationTile key={s.id} station={s} className="w-64 shrink-0 snap-start md:w-72" />
+          ))}
+        </ScrollRow>
       )}
 
       <Section title={t.live.discover}>
@@ -130,7 +131,10 @@ export default function Live() {
         ) : found === null ? (
           <p className="px-4 text-[14px] text-fg-3 md:px-6">{t.common.loading}</p>
         ) : found.length ? (
-          <Stations items={found} />
+          <>
+            <Stations items={found} />
+            <MoreOnScroll paged={paged} />
+          </>
         ) : (
           <p className="px-4 text-[14px] text-fg-3 md:px-6">{t.live.noResults}</p>
         )}

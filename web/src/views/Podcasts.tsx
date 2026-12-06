@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { Artwork } from "../components/Artwork";
 import { IconButton } from "../components/IconButton";
 import { BackButton, EmptyState, PageHeader, Section } from "../components/Page";
+import { MoreOnScroll, usePagedSearch, type FetchPage } from "../hooks/usePagedSearch";
 import { useT } from "../i18n";
 import { api } from "../lib/api";
 import { cn, formatTime } from "../lib/format";
@@ -77,6 +78,8 @@ function ShowTile({ show }: { show: PodcastCard }) {
   );
 }
 
+const findShows: FetchPage<PodcastCard> = (q, more, signal) => api.searchPodcasts(q, more, signal).then((r) => ({ items: r.podcasts, more: r.more }));
+
 const showGrid = "grid grid-cols-2 gap-4 px-4 sm:grid-cols-3 md:grid-cols-4 md:px-6 lg:grid-cols-5";
 
 /** An episode: play it (the list it's in plays on), put it in Up next or take it out, download it. */
@@ -128,16 +131,8 @@ export default function Podcasts() {
   const entries = useDownloads((s) => s.entries);
   const downloaded = downloadedEpisodes(entries) as Episode[];
   const [query, setQuery] = useState(t.podcasts.categories[0][1]);
-  const [found, setFound] = useState<PodcastCard[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setFound(null);
-    setFailed(false);
-    api.searchPodcasts(query, ctrl.signal).then(setFound, () => !ctrl.signal.aborted && setFailed(true));
-    return () => ctrl.abort();
-  }, [query]);
+  const paged = usePagedSearch(query, findShows);
+  const { items: found, failed } = paged;
 
   return (
     <div className="flex flex-col gap-8 pb-8">
@@ -187,11 +182,14 @@ export default function Podcasts() {
         ) : found === null ? (
           <p className="px-4 text-[14px] text-fg-3 md:px-6">{t.common.loading}</p>
         ) : found.length ? (
-          <ul className={showGrid}>
-            {found.map((s) => (
-              <ShowTile key={s.id} show={s} />
-            ))}
-          </ul>
+          <>
+            <ul className={showGrid}>
+              {found.map((s) => (
+                <ShowTile key={s.id} show={s} />
+              ))}
+            </ul>
+            <MoreOnScroll paged={paged} />
+          </>
         ) : (
           <p className="px-4 text-[14px] text-fg-3 md:px-6">{t.podcasts.noResults}</p>
         )}
@@ -207,6 +205,7 @@ export function PodcastShow() {
   const [page, setPage] = useState<PodcastPage | null>(null);
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [stalled, setStalled] = useState(false);
   const following = usePodcasts((s) => s.followed.some((x) => x.id === id));
   const toggleFollow = usePodcasts((s) => s.toggleFollow);
 
@@ -214,6 +213,7 @@ export function PodcastShow() {
     const ctrl = new AbortController();
     setPage(null);
     setFailed(false);
+    setStalled(false);
     api.podcast(id, undefined, ctrl.signal).then(setPage, () => !ctrl.signal.aborted && setFailed(true));
     return () => ctrl.abort();
   }, [id]);
@@ -221,13 +221,14 @@ export function PodcastShow() {
   const more = async () => {
     if (!page?.more || loadingMore) return;
     setLoadingMore(true);
+    setStalled(false);
     try {
       const next = await api.podcast(id, page.more);
       // Older episodes come without the show's header: they take its names.
       const episodes = next.episodes.map((e) => ({ ...e, artist: page.author || page.title, album: page.title }));
       setPage({ ...page, episodes: [...page.episodes, ...episodes], more: next.more });
     } catch {
-      /* the button stays: another try */
+      setStalled(true); // a button to try again
     } finally {
       setLoadingMore(false);
     }
@@ -264,11 +265,7 @@ export function PodcastShow() {
                 <EpisodeRow key={ep.id} episode={ep} list={page.episodes} index={i} />
               ))}
             </ul>
-            {page.more && (
-              <button type="button" onClick={() => void more()} disabled={loadingMore} className="mx-4 h-10 self-start rounded-full bg-surface-3 px-5 text-[13px] font-medium md:mx-6">
-                {loadingMore ? t.common.loading : t.podcasts.loadMore}
-              </button>
-            )}
+            <MoreOnScroll paged={{ hasMore: !!page.more, loading: loadingMore, stalled, loadMore: () => void more() }} />
           </Section>
         </>
       )}

@@ -126,12 +126,12 @@ export function httpBackend(opts: HttpBackendOptions) {
     searchPlaylists: (q: string, signal?: AbortSignal) =>
       request<{ playlists: PlaylistCard[] }>(`/api/search/playlists?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.playlists),
     ytPlaylist: (id: string, signal?: AbortSignal) => request<YtPlaylistPage>(`/api/yt-playlists/${encodeURIComponent(id)}`, { signal }),
-    searchPodcasts: (q: string, signal?: AbortSignal) =>
-      request<{ podcasts: PodcastCard[] }>(`/api/podcasts/search?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.podcasts),
+    searchPodcasts: (q: string, more?: string, signal?: AbortSignal) =>
+      request<{ podcasts: PodcastCard[]; more?: string }>(`/api/podcasts/search?${new URLSearchParams(more ? { q, more } : { q })}`, { signal }),
     podcast: (id: string, more?: string, signal?: AbortSignal) =>
       request<PodcastPage>(`/api/podcasts/${encodeURIComponent(id)}${more ? `?more=${encodeURIComponent(more)}` : ""}`, { signal }),
-    searchLive: (q: string, signal?: AbortSignal) =>
-      request<{ stations: Station[] }>(`/api/live/search?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.stations),
+    searchLive: (q: string, more?: string, signal?: AbortSignal) =>
+      request<{ stations: Station[]; more?: string }>(`/api/live/search?${new URLSearchParams(more ? { q, more } : { q })}`, { signal }),
     searchArtists: (q: string, signal?: AbortSignal) =>
       request<{ artists: ArtistCard[] }>(`/api/search/artists?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.artists),
     /** The music video matching a song, or null when YouTube has none. */

@@ -1104,7 +1104,6 @@ export const pt: Messages = {
     upNext: "A seguir",
     downloadedTitle: "Baixados",
     episodes: "Episódios",
-    loadMore: "Episódios anteriores",
     addToList: "Adicionar a A seguir",
     removeFromList: "Tirar de A seguir",
     download: "Baixar",
