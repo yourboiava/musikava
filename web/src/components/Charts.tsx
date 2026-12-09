@@ -118,11 +118,16 @@ export function RankBars({
       {items.map((it, i) => (
         <li key={it.key} className="flex items-center gap-3">
           <span className="w-5 shrink-0 text-right text-xs text-fg-3 tabular-nums">{i + 1}</span>
-          {it.art !== undefined && (
-            <span className="size-9 shrink-0 overflow-hidden rounded-full bg-surface-2">
-              {it.art && <img src={it.art} alt="" className="size-full object-cover" loading="lazy" />}
-            </span>
-          )}
+          {it.art !== undefined &&
+            (it.to ? (
+              <Link to={it.to} tabIndex={-1} aria-hidden className="size-9 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                {it.art && <img src={it.art} alt="" className="size-full object-cover" loading="lazy" />}
+              </Link>
+            ) : (
+              <span className="size-9 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                {it.art && <img src={it.art} alt="" className="size-full object-cover" loading="lazy" />}
+              </span>
+            ))}
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="flex items-baseline justify-between gap-2">
               {it.to ? (

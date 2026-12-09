@@ -329,6 +329,7 @@ function Report({ stats, lang }: { stats: Numbers; lang: string }) {
             value: a.count,
             hint: `${t.stats.playsN(a.count)} · ${Math.round(a.minutes)} min`,
             art: a.art,
+            to: a.id ? paths.artist(a.id) : undefined,
           }))}
         />
       </Section>
