@@ -7,7 +7,7 @@ import { BrowserRouter } from "react-router";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App";
 import { AuthGate } from "./components/AuthScreens";
-import { followAccent } from "./lib/appIcon";
+import { showRainbowIcon } from "./lib/appIcon";
 import { desktop } from "./lib/desktop";
 import { startRainbow } from "./lib/rainbow";
 import "./styles.css";
@@ -20,8 +20,8 @@ if (!desktop) registerSW({ immediate: true });
 // Android TV: spatial D-pad navigation + 10-foot styling (no-op elsewhere).
 installTvMode();
 
-// The app's icon in the accent colour: the tab's, the taskbar's, the launcher's.
-followAccent();
+// The app's icon, always the rainbow: the tab's, the taskbar's, the launcher's.
+showRainbowIcon();
 
 // The rainbow accent's field, and the accent icons as windows onto it.
 startRainbow();
