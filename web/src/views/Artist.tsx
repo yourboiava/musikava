@@ -1,4 +1,4 @@
-import { CaretDownIcon, CaretUpIcon, MusicNotesIcon, PlayIcon, ShareNetworkIcon, ShuffleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, CaretUpIcon, CircleNotchIcon, MusicNotesIcon, PlayIcon, ShareNetworkIcon, ShuffleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { share } from "../lib/share";
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router";
@@ -17,6 +17,7 @@ import type { ArtistPage, PlayEntry, Track } from "../lib/types";
 import { usePlayer } from "../player/player";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
+import { toast } from "../stores/ui";
 
 /** Songs shown before "Show more", and after it. */
 const TOP_FEW = 5;
@@ -41,6 +42,46 @@ export function RankedTracks({ tracks }: { tracks: Track[] }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** The artist's mix, as YouTube lists it among their results: their songs and similar artists', played at a tap. */
+function MixCard({ id, name, art }: { id: string; name: string; art: string }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const play = async () => {
+    setBusy(true);
+    try {
+      const tracks = await api.mix(id);
+      if (tracks.length) usePlayer.getState().playList(tracks, 0);
+      else toast(t.artist.mixFailed, "error");
+    } catch {
+      toast(t.artist.mixFailed, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="px-4 pt-6 md:px-6">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void play()}
+        className="group flex w-full max-w-md items-center gap-4 rounded-[18px] bg-surface-2 p-3 text-left ring-1 ring-line transition-[transform,background-color] hover:bg-surface-3 active:scale-[0.99]"
+      >
+        <span className="relative size-16 shrink-0 overflow-hidden rounded-[12px] bg-surface-3">
+          {art && <Artwork src={art} className="size-full" />}
+          <span aria-hidden="true" className="absolute inset-0 bg-linear-to-br from-accent/50 to-black/40" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-[15px] font-semibold">{t.artist.mixTitle(name)}</span>
+          <span className="line-clamp-2 text-xs text-fg-2">{t.artist.mixBody}</span>
+        </span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition-transform group-hover:scale-105">
+          {busy ? <CircleNotchIcon size={20} className="animate-spin" /> : <PlayIcon size={20} weight="fill" />}
+        </span>
+      </button>
+    </section>
   );
 }
 
@@ -169,6 +210,8 @@ export default function Artist() {
         ) : (
           <EmptyState icon={<MusicNotesIcon size={28} />} title={t.artist.noHits} body={t.artist.noHitsBody} />
         ))}
+
+      {data?.mix && <MixCard id={data.mix} name={name} art={state?.art || data.banner} />}
 
       {data && mineTracks.length > 0 && (
         <>

@@ -115,37 +115,40 @@ export function RankBars({
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
     <ol className="flex flex-col gap-2.5">
-      {items.map((it, i) => (
-        <li key={it.key} className="flex items-center gap-3">
-          <span className="w-5 shrink-0 text-right text-xs text-fg-3 tabular-nums">{i + 1}</span>
-          {it.art !== undefined &&
-            (it.to ? (
-              <Link to={it.to} tabIndex={-1} aria-hidden className="size-9 shrink-0 overflow-hidden rounded-full bg-surface-2">
-                {it.art && <img src={it.art} alt="" className="size-full object-cover" loading="lazy" />}
-              </Link>
-            ) : (
+      {items.map((it, i) => {
+        const row = (
+          <>
+            <span className="w-5 shrink-0 text-right text-xs text-fg-3 tabular-nums">{i + 1}</span>
+            {it.art !== undefined && (
               <span className="size-9 shrink-0 overflow-hidden rounded-full bg-surface-2">
                 {it.art && <img src={it.art} alt="" className="size-full object-cover" loading="lazy" />}
               </span>
-            ))}
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="flex items-baseline justify-between gap-2">
-              {it.to ? (
-                <Link to={it.to} className="truncate text-sm font-medium underline-offset-2 hover:underline">
-                  {it.label}
-                </Link>
-              ) : (
-                <span className="truncate text-sm font-medium">{it.label}</span>
-              )}
-              <span className="shrink-0 text-xs text-fg-2 tabular-nums">{it.hint}</span>
+            )}
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex items-baseline justify-between gap-2">
+                <span className={cn("truncate text-sm font-medium", it.to && "underline-offset-2 group-hover:underline")}>{it.label}</span>
+                <span className="shrink-0 text-xs text-fg-2 tabular-nums">{it.hint}</span>
+              </span>
+              <span className="h-1.5 w-full rounded-full bg-surface-2">
+                <span className="block h-full rounded-full bg-accent/80" style={{ width: `${(it.value / max) * 100}%` }} />
+              </span>
+              {it.sub && <span className="truncate text-xs text-fg-3">{it.sub}</span>}
             </span>
-            <span className="h-1.5 w-full rounded-full bg-surface-2">
-              <span className="block h-full rounded-full bg-accent/80" style={{ width: `${(it.value / max) * 100}%` }} />
-            </span>
-            {it.sub && <span className="truncate text-xs text-fg-3">{it.sub}</span>}
-          </span>
-        </li>
-      ))}
+          </>
+        );
+        // With a page to open, the whole row is the link (not only the name and the picture).
+        return (
+          <li key={it.key}>
+            {it.to ? (
+              <Link to={it.to} className="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-1 transition-colors hover:bg-surface-2 active:bg-surface-3">
+                {row}
+              </Link>
+            ) : (
+              <div className="flex items-center gap-3">{row}</div>
+            )}
+          </li>
+        );
+      })}
     </ol>
   );
 }

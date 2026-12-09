@@ -2,9 +2,8 @@ import { create } from "zustand";
 import { getT } from "../i18n";
 import { api, downloads as backend } from "../lib/api";
 import type { DeviceFile, SavedFile } from "../lib/apiTypes";
-import type { FileTags } from "../lib/tags";
 import type { AlbumPage, Track } from "../lib/types";
-import { metaOf, readMissing } from "./fileMeta";
+import { albumKey, metaOf, readMissing, setFileEdit, useFileMeta, type FileMetaState } from "./fileMeta";
 import { useUi } from "./ui";
 
 const openDownloadSettings = () => useUi.getState().setSettingsOpen(true, "library");
@@ -129,6 +128,8 @@ interface DownloadsState {
   cancelAll: () => Promise<void>;
   /** Reads the folder again: the person's own files, and downloads deleted by hand. */
   refresh: () => Promise<void>;
+  /** Deletes a file of the person's own from the device (asked twice before, see FileInfoDialog); false: still there. */
+  removePersonal: (uri: string) => Promise<boolean>;
 }
 
 // ---- Pure helpers (also used by the pages) ---------------------------------------------------------------------
@@ -161,17 +162,21 @@ const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
  * A file of the person's own, as a track the player takes: its tags or the person's edit (stores/fileMeta), else its
  * name and the folder it's in.
  */
-export function personalTrack(f: DeviceFile, meta: FileTags = metaOf(f.path)): Track {
+export function personalTrack(f: DeviceFile, s: FileMetaState = useFileMeta.getState()): Track {
+  const meta = metaOf(f.path, s);
   const dot = f.name.lastIndexOf(".");
   const folder = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "";
+  const artist = meta.artist || folder;
+  // The cover picked for its album (Offline > the album > Edit), if any.
+  const cover = meta.album ? (s.covers[albumKey(meta.albumArtist || artist, meta.album)] ?? "") : "";
   return {
     id: PERSONAL + f.uri,
     title: meta.title || (dot > 0 ? f.name.slice(0, dot) : f.name),
-    artist: meta.artist || folder,
+    artist,
     album: meta.album || undefined,
     duration: 0,
-    thumb: "",
-    art: "",
+    thumb: cover,
+    art: cover,
     kind: "song",
   };
 }
@@ -180,12 +185,12 @@ export function personalTrack(f: DeviceFile, meta: FileTags = metaOf(f.path)): T
  * The person's own files that say their artist or album (tags or edits), as entries Offline groups with the
  * downloads: their artists and albums show up next to the downloaded ones.
  */
-export function personalEntries(files: DeviceFile[], meta: (path: string) => FileTags): Record<string, DownloadEntry> {
+export function personalEntries(files: DeviceFile[], s: FileMetaState): Record<string, DownloadEntry> {
   const out: Record<string, DownloadEntry> = {};
   for (const f of files) {
-    const m = meta(f.path);
+    const m = metaOf(f.path, s);
     if (!m.artist && !m.album) continue;
-    const track = personalTrack(f, m);
+    const track = personalTrack(f, s);
     const album = m.album ? { title: m.album, artist: m.albumArtist || track.artist, n: m.n, year: m.year } : undefined;
     out[track.id] = { track, path: f.path, uri: f.uri, bytes: f.size, mime: f.mime, at: f.modified, album };
   }
@@ -810,6 +815,20 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
     set({ personal, listed: true, missing });
     // Their tags, read in the background (those not read yet): titles, artists and albums fill in as they come.
     if (own) void readMissing(personal, (f) => b.playUrl(f.uri, f.name));
+  },
+
+  removePersonal: async (uri) => {
+    const s = get();
+    const file = s.personal.find((f) => f.uri === uri);
+    const tree = s.settings.musicTree ?? s.settings.tree;
+    if (!backend || !file || !tree) return false;
+    // Only the file: its folders stay, even empty (they're the person's, not Musikava's).
+    await backend.remove({ tree, uri, path: "", dir: "", keep: "" }).catch(() => {});
+    // The platforms don't all say when a delete fails: the folder read again tells.
+    await get().refresh();
+    if (get().personal.some((f) => f.uri === uri)) return false;
+    setFileEdit(file.path, null);
+    return true;
   },
 }));
 

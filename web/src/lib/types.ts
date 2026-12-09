@@ -217,6 +217,8 @@ export interface ArtistPage {
   singles: AlbumCard[];
   /** The page's other shelves, in YouTube Music's order and with its titles. Missing from older servers. */
   shelves?: ArtistShelf[];
+  /** The artist's mix on YouTube Music (api.mix), null or missing when there is none (older servers). */
+  mix?: string | null;
 }
 
 /** A shelf of an artist page: videos (live performances too), playlists or artists. */

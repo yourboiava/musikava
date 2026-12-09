@@ -27,6 +27,7 @@ import {
   home,
   isMoreLink,
   moreSection,
+  mix,
   moods,
   weeklyMix,
   type MixShelf,
@@ -71,7 +72,7 @@ import { podcast, searchPodcasts } from "./podcasts.js";
 import { lyricsFor } from "./lyrics.js";
 import { keepChannel, presentJob, startJob, systemInfo, type Channel } from "./system.js";
 import { refreshTools, type Tools } from "./tools.js";
-import { HttpError, VIDEO_ID } from "./types.js";
+import { HttpError, MIX_ID, VIDEO_ID } from "./types.js";
 import { cacheAudio, cachedAudio, headOf, warmAudio } from "./audioCache.js";
 import { downloadVideo, heightOfFile, loudnessOf, pruneCache, resolveStreams, videoQualities } from "./ytdlp.js";
 
@@ -176,6 +177,8 @@ interface AccountSettings {
   savedColors: string[] | null;
   /** What one wrote for files of one's own (the web app's Edit info), by their path in the music folder. */
   fileEdits: Record<string, FileEdit> | null;
+  /** Covers picked for albums of one's own files: small JPEGs as data URLs, by album. */
+  fileCovers: Record<string, string> | null;
 }
 
 interface FileEdit {
@@ -188,6 +191,18 @@ interface FileEdit {
 }
 
 const FILE_EDITS_MAX = 5000;
+/** The web app makes them 320 px (stores/fileMeta COVER_PX): about 20-40 KB each, 60 of them within the body limit. */
+const FILE_COVERS_MAX = 60;
+const FILE_COVER_CHARS = 60_000;
+const JPEG_DATA_URL = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
+
+function cleanFileCovers(v: unknown): Record<string, string> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const ok = Object.entries(v).filter(
+    ([key, url]) => key && key.length <= 500 && typeof url === "string" && url.length <= FILE_COVER_CHARS && JPEG_DATA_URL.test(url),
+  );
+  return Object.fromEntries(ok.slice(-FILE_COVERS_MAX));
+}
 const FILE_TEXT_KEYS = ["title", "artist", "album", "albumArtist"] as const;
 
 function cleanFileEdits(v: unknown): Record<string, FileEdit> | null {
@@ -220,6 +235,7 @@ function cleanSettings(v: Record<string, unknown>): AccountSettings {
       ? [...new Set(v.savedColors.filter((c): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)).map((c) => c.toLowerCase()))].slice(0, SAVED_COLORS_MAX)
       : null,
     fileEdits: cleanFileEdits(v.fileEdits),
+    fileCovers: cleanFileCovers(v.fileCovers),
   };
 }
 
@@ -687,7 +703,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     try {
       return cleanSettings(JSON.parse(await fs.promises.readFile(settingsOf(req), "utf8")));
     } catch {
-      return { accent: null, profilePeriod: null, greetName: null, lang: null, savedColors: null, fileEdits: null };
+      return { accent: null, profilePeriod: null, greetName: null, lang: null, savedColors: null, fileEdits: null, fileCovers: null };
     }
   };
   app.get("/api/profile/settings", async (req) => readSettings(req));
@@ -790,6 +806,12 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   app.get("/api/search/playlists", async (req) => {
     const { q } = req.query as { q?: string };
     return { playlists: await searchPlaylists(query(q), langOf(req)) };
+  });
+
+  app.get("/api/mix/:pid", async (req) => {
+    const { pid } = req.params as { pid: string };
+    if (!MIX_ID.test(pid)) throw new HttpError(400, msg("invalidYtPlaylist"));
+    return { tracks: await mix(pid, langOf(req)) };
   });
 
   app.get("/api/yt-playlists/:pid", async (req) => {

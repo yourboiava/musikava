@@ -14,7 +14,7 @@ import { TitleBar } from "./components/TitleBar";
 import { desktop } from "./lib/desktop";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Toasts } from "./components/Toasts";
-import { FileInfoDialog } from "./components/FileInfoDialog";
+import { DeleteFileDialog, FileInfoDialog } from "./components/FileInfoDialog";
 import { ItemMenu } from "./components/ItemMenu";
 import { TrackMenu } from "./components/TrackMenu";
 import { FloatingVideo, Theater } from "./components/Video";
@@ -278,6 +278,7 @@ export default function App() {
       <ShareDialog />
       <ForgetDialog />
       <FileInfoDialog />
+      <DeleteFileDialog />
       <RadioReplaceDialog />
       <DownloadDialog />
       <GenreRadioDialog />

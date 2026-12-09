@@ -1,9 +1,10 @@
-import { CloudArrowDownIcon, FileAudioIcon, PlayIcon, ShuffleIcon, TrashIcon } from "@phosphor-icons/react";
-import { useEffect, useMemo } from "react";
-import { useParams } from "react-router";
+import { CloudArrowDownIcon, FileAudioIcon, PencilSimpleIcon, PlayIcon, ShuffleIcon, TrashIcon } from "@phosphor-icons/react";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router";
 import { Artwork } from "../components/Artwork";
 import { askRemoveDownloads } from "../components/Downloads";
 import { IconButton, PlayDisc } from "../components/IconButton";
+import { OfflineAlbumDialog } from "../components/OfflineAlbumDialog";
 import { BackButton, EmptyState, PageHeader } from "../components/Page";
 import { TrackList } from "../components/TrackList";
 import { useT } from "../i18n";
@@ -11,8 +12,8 @@ import { shuffled } from "../lib/format";
 import { paths, type OfflineKind } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
-import { albumsOf, artistsOf, inOrder, personalEntries, personalTrack, playlistEntries, toMb, useDownloads } from "../stores/downloads";
-import { metaOf, useFileMeta } from "../stores/fileMeta";
+import { albumsOf, artistsOf, inOrder, isPersonal, personalEntries, personalTrack, playlistEntries, toMb, useDownloads } from "../stores/downloads";
+import { useFileMeta } from "../stores/fileMeta";
 import { usePlayCounts } from "./Offline";
 
 /**
@@ -29,15 +30,25 @@ export default function OfflineList() {
   const playList = usePlayer((s) => s.playList);
   const counts = usePlayCounts();
   const meta = useFileMeta();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     if ((kind === "files" || kind === "artist" || kind === "album") && !listed) void useDownloads.getState().refresh();
   }, [kind, listed]);
 
-  const { title, sub, art, tracks, collection } = useMemo(() => {
-    const none = { title: "", sub: "", art: "", tracks: [] as Track[], collection: null as string | null };
+  const { title, sub, art, tracks, collection, own } = useMemo(() => {
+    const none = {
+      title: "",
+      sub: "",
+      art: "",
+      tracks: [] as Track[],
+      collection: null as string | null,
+      /** An album made only of your own files: it can be renamed and given a cover. */
+      own: null as { artist: string; paths: string[] } | null,
+    };
     if (kind === "all") return { ...none, title: t.downloads.all, sub: t.downloads.allBody, tracks: inOrder(Object.values(entries)).map((e) => e.track).filter((x) => x.kind !== "episode") };
-    if (kind === "files") return { ...none, title: t.downloads.yourFiles, sub: t.downloads.fileTrack, tracks: personal.map((f) => personalTrack(f, metaOf(f.path, meta))) };
+    if (kind === "files") return { ...none, title: t.downloads.yourFiles, sub: t.downloads.fileTrack, tracks: personal.map((f) => personalTrack(f, meta)) };
     if (kind === "top") {
       const top = Object.values(entries)
         .map((e) => e.track)
@@ -47,7 +58,7 @@ export default function OfflineList() {
       return { ...none, title: t.downloads.mostPlayed, tracks: top };
     }
     // Artists and albums of your own files too (stores/fileMeta), as on the Offline page.
-    const grouped = kind === "artist" || kind === "album" ? { ...entries, ...personalEntries(personal, (p) => metaOf(p, meta)) } : entries;
+    const grouped = kind === "artist" || kind === "album" ? { ...entries, ...personalEntries(personal, meta) } : entries;
     if (kind === "artist") {
       const g = artistsOf(grouped).find((a) => a.key === key);
       return g ? { ...none, title: g.name, art: g.art, tracks: g.entries.map((e) => e.track) } : { ...none, title: key };
@@ -55,7 +66,9 @@ export default function OfflineList() {
     if (kind === "album") {
       const g = albumsOf(grouped).find((a) => a.key === key);
       const c = Object.values(collections).find((x) => x.kind === "album" && x.id === key);
-      return g ? { ...none, title: g.name, sub: g.sub ?? "", art: g.art, tracks: g.entries.map((e) => e.track), collection: c?.key ?? null } : none;
+      if (!g) return none;
+      const own = g.entries.every((e) => isPersonal(e.track.id)) ? { artist: g.entries[0]?.album?.artist ?? "", paths: g.entries.map((e) => e.path) } : null;
+      return { ...none, title: g.name, sub: g.sub ?? "", art: g.art, tracks: g.entries.map((e) => e.track), collection: c?.key ?? null, own };
     }
     const c = collections[key];
     return c ? { ...none, title: c.name, tracks: playlistEntries(c, entries).map((e) => e.track), collection: c.key } : none;
@@ -93,6 +106,11 @@ export default function OfflineList() {
           <IconButton label={t.collection.shuffle} size="lg" onClick={() => playList(shuffled(tracks), 0)}>
             <ShuffleIcon size={24} />
           </IconButton>
+          {own && (
+            <IconButton label={t.downloads.editAlbum} size="lg" onClick={() => setEditing(true)}>
+              <PencilSimpleIcon size={22} />
+            </IconButton>
+          )}
           {c && (
             <IconButton
               label={t.downloads.removeX(c.name)}
@@ -105,6 +123,18 @@ export default function OfflineList() {
             </IconButton>
           )}
         </div>
+      )}
+
+      {own && (
+        <OfflineAlbumDialog
+          open={editing}
+          onClose={() => setEditing(false)}
+          albumKey={key}
+          artist={own.artist}
+          name={title}
+          paths={own.paths}
+          onSaved={(next) => next !== key && navigate(paths.offlineList("album", next), { replace: true })}
+        />
       )}
 
       {tracks.length ? (

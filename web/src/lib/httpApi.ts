@@ -126,6 +126,7 @@ export function httpBackend(opts: HttpBackendOptions) {
     searchPlaylists: (q: string, signal?: AbortSignal) =>
       request<{ playlists: PlaylistCard[] }>(`/api/search/playlists?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.playlists),
     ytPlaylist: (id: string, signal?: AbortSignal) => request<YtPlaylistPage>(`/api/yt-playlists/${encodeURIComponent(id)}`, { signal }),
+    mix: async (id: string, signal?: AbortSignal) => (await request<{ tracks: Track[] }>(`/api/mix/${encodeURIComponent(id)}`, { signal })).tracks,
     searchPodcasts: (q: string, more?: string, signal?: AbortSignal) =>
       request<{ podcasts: PodcastCard[]; more?: string }>(`/api/podcasts/search?${new URLSearchParams(more ? { q, more } : { q })}`, { signal }),
     podcast: (id: string, more?: string, signal?: AbortSignal) =>

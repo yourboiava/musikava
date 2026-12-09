@@ -338,6 +338,8 @@ export interface MusikavaApi {
   searchArtists(q: string, signal?: AbortSignal): Promise<ArtistCard[]>;
   searchPlaylists(q: string, signal?: AbortSignal): Promise<PlaylistCard[]>;
   ytPlaylist(id: string, signal?: AbortSignal): Promise<YtPlaylistPage>;
+  /** An artist's mix (ArtistPage.mix): its tracks. */
+  mix(id: string, signal?: AbortSignal): Promise<Track[]>;
   /** Shows matching a search; with `more`, the next ones. */
   searchPodcasts(q: string, more?: string, signal?: AbortSignal): Promise<{ podcasts: PodcastCard[]; more?: string }>;
   /** A show and its newest episodes; with `more`, the next (older) ones. */
@@ -448,6 +450,8 @@ export interface ProfileSettings {
   savedColors?: string[] | null;
   /** What one wrote for files of one's own (stores/fileMeta), by their path; null: never edited on any device. */
   fileEdits?: Record<string, FileTags> | null;
+  /** Covers picked for albums of one's own files (JPEG data URLs), by album; null: never picked. */
+  fileCovers?: Record<string, string> | null;
 }
 
 export type AppPlatform = "android" | "windows" | "linux" | "ios";

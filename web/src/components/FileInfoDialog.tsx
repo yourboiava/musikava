@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { useT } from "../i18n";
 import type { FileTags } from "../lib/tags";
 import { PERSONAL, useDownloads } from "../stores/downloads";
+import { toast } from "../stores/ui";
 import { metaOf, setFileEdit, useFileMeta } from "../stores/fileMeta";
 import { Modal } from "./Modal";
 
@@ -89,19 +90,20 @@ export function FileInfoDialog() {
             ))}
           </div>
           <p className="text-xs text-fg-3">{t.downloads.infoHint}</p>
+          {/* On its own line: next to the other two it didn't fit a phone's width. */}
+          {edited && (
+            <button
+              type="button"
+              onClick={() => {
+                setFileEdit(file.path, null);
+                close();
+              }}
+              className="self-start rounded-full px-1 py-1 text-left text-sm font-medium text-accent-text hover:underline"
+            >
+              {t.downloads.infoReset}
+            </button>
+          )}
           <div className="flex items-center justify-end gap-2 pt-1">
-            {edited && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFileEdit(file.path, null);
-                  close();
-                }}
-                className="mr-auto h-11 rounded-full px-4 text-sm font-medium text-fg-2 hover:text-fg"
-              >
-                {t.downloads.infoReset}
-              </button>
-            )}
             <button type="button" onClick={close} className="h-11 rounded-full px-5 text-sm font-medium text-fg-2 hover:text-fg">
               {t.common.cancel}
             </button>
@@ -113,6 +115,63 @@ export function FileInfoDialog() {
             </button>
           </div>
         </form>
+      )}
+    </Modal>
+  );
+}
+
+/** The file of your own about to be deleted (its track id), and which of the two questions is asked. */
+const useDeleting = create<{ id: string | null; sure: boolean }>(() => ({ id: null, sure: false }));
+export const openDeleteFile = (id: string) => useDeleting.setState({ id, sure: false });
+
+/**
+ * Deleting a file of your own from the device: asked twice, the second time in red, since it can't be undone (it
+ * isn't Musikava's download, there may be no other copy).
+ */
+export function DeleteFileDialog() {
+  const { id, sure } = useDeleting();
+  const file = useDownloads((s) => (id ? s.personal.find((f) => PERSONAL + f.uri === id) : undefined));
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const close = () => useDeleting.setState({ id: null, sure: false });
+  const remove = async () => {
+    if (!file) return;
+    setBusy(true);
+    const ok = await useDownloads.getState().removePersonal(file.uri);
+    setBusy(false);
+    close();
+    toast(ok ? t.downloads.fileDeleted(file.name) : t.downloads.fileDeleteFailed, ok ? undefined : "error");
+  };
+  return (
+    <Modal open={!!file} onClose={close} title={file ? t.downloads.deleteFileTitle(file.name) : ""}>
+      {file && (
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-fg-2">{sure ? t.downloads.deleteFileSure : t.downloads.deleteFileBody}</p>
+          <p className="truncate text-xs text-fg-3">{file.path}</p>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={close} className="h-11 rounded-full px-5 text-sm font-medium text-fg-2 hover:text-fg">
+              {t.common.cancel}
+            </button>
+            {sure ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void remove()}
+                className="h-11 rounded-full bg-danger px-6 text-sm font-semibold text-white transition-transform active:scale-[0.97] disabled:opacity-50"
+              >
+                {t.downloads.deleteFileForever}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => useDeleting.setState({ sure: true })}
+                className="h-11 rounded-full bg-surface-3 px-6 text-sm font-semibold text-danger hover:bg-surface-4"
+              >
+                {t.downloads.deleteFile}
+              </button>
+            )}
+          </div>
+        </div>
       )}
     </Modal>
   );

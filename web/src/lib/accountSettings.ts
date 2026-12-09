@@ -20,6 +20,8 @@ export interface AccountSettings {
   savedColors: string[] | null;
   /** What one wrote for files of one's own (Edit info), by their path in the music folder; null: never edited. */
   fileEdits: Record<string, FileTags> | null;
+  /** Covers picked for albums of one's own files (data URLs), by album; null: never picked. */
+  fileCovers: Record<string, string> | null;
 }
 
 export const useAccountSettings = create<AccountSettings & { loaded: boolean }>(() => ({
@@ -29,6 +31,7 @@ export const useAccountSettings = create<AccountSettings & { loaded: boolean }>(
   lang: null,
   savedColors: null,
   fileEdits: null,
+  fileCovers: null,
   loaded: false,
 }));
 
@@ -41,7 +44,8 @@ export async function loadAccountSettings() {
     const lang = isLang(s.lang) ? s.lang : null;
     const savedColors = Array.isArray(s.savedColors) ? s.savedColors : null;
     const fileEdits = s.fileEdits && typeof s.fileEdits === "object" && !Array.isArray(s.fileEdits) ? s.fileEdits : null;
-    useAccountSettings.setState({ accent: s.accent, profilePeriod, greetName, lang, savedColors, fileEdits, loaded: true });
+    const fileCovers = s.fileCovers && typeof s.fileCovers === "object" && !Array.isArray(s.fileCovers) ? s.fileCovers : null;
+    useAccountSettings.setState({ accent: s.accent, profilePeriod, greetName, lang, savedColors, fileEdits, fileCovers, loaded: true });
     // The account's language here too, kept as this device's choice: the next start opens in it from the first frame.
     if (lang && (lang !== useI18n.getState().lang || chosen() !== lang)) useI18n.getState().setLang(lang);
     // A language picked on this device before it followed the account: it goes to the account, for the others.
@@ -60,6 +64,9 @@ export async function loadAccountSettings() {
     const edits = useFileMeta.getState().edits;
     if (fileEdits && JSON.stringify(fileEdits) !== JSON.stringify(edits)) useFileMeta.setState({ edits: fileEdits });
     if (!fileEdits && Object.keys(edits).length) saveAccountSettings({ fileEdits: edits });
+    const covers = useFileMeta.getState().covers;
+    if (fileCovers && JSON.stringify(fileCovers) !== JSON.stringify(covers)) useFileMeta.setState({ covers: fileCovers });
+    if (!fileCovers && Object.keys(covers).length) saveAccountSettings({ fileCovers: covers });
   } catch {
     useAccountSettings.setState({ loaded: true });
   }
@@ -98,5 +105,10 @@ useAppearance.subscribe((a, before) => {
 // An edit of one of your own files goes to the account, for your other devices with the same folder.
 useFileMeta.subscribe((now, before) => {
   const s = useAccountSettings.getState();
-  if (s.loaded && now.edits !== before.edits && now.edits !== s.fileEdits) saveAccountSettings({ fileEdits: now.edits });
+  if (!s.loaded) return;
+  const patch: Partial<AccountSettings> = {};
+  if (now.edits !== before.edits && now.edits !== s.fileEdits) patch.fileEdits = now.edits;
+  if (now.covers !== before.covers && now.covers !== s.fileCovers) patch.fileCovers = now.covers;
+  // One request for both: two at once would each write the file over the other's change.
+  if (Object.keys(patch).length) saveAccountSettings(patch);
 });

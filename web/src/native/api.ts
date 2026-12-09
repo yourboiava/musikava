@@ -14,6 +14,7 @@ import {
   genres,
   home,
   isMoreLink,
+  mix as mixTracks,
   moods,
   moreSection,
   weeklyMix,
@@ -50,7 +51,7 @@ import { lyricsFor } from "../../../server/src/lyrics";
 import { podcast, searchPodcasts } from "../../../server/src/podcasts";
 import { discover } from "../../../server/src/profile";
 import { findVideoFor, radio, search, suggestions } from "../../../server/src/search";
-import { HttpError, VIDEO_ID } from "../../../server/src/types";
+import { HttpError, MIX_ID, VIDEO_ID } from "../../../server/src/types";
 import { getLang, getT } from "../i18n";
 import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikavaApi, type ProfileSettings, type ServerLink, type SystemInfo } from "../lib/apiTypes";
 import type { Track } from "../lib/types";
@@ -257,6 +258,11 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
       if (!YT_PLAYLIST_ID.test(id)) throw fail(400, "invalidYtPlaylist");
       return ytPlaylistPage(id, getLang());
     }, signal),
+  mix: (id, signal) =>
+    call(async () => {
+      if (!MIX_ID.test(id)) throw fail(400, "invalidYtPlaylist");
+      return mixTracks(id, getLang());
+    }, signal),
   searchPodcasts: (q, more, signal) => call(() => searchPodcasts(q.trim().slice(0, 200), getLang(), more), signal),
   podcast: (id, more, signal) => call(() => podcast(id, getLang(), more), signal),
   searchLive: (q, more, signal) => call(() => searchLive(q.trim().slice(0, 200), getLang(), more), signal),
@@ -323,6 +329,7 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
         lang: v.lang ?? null,
         savedColors: v.savedColors ?? null,
         fileEdits: v.fileEdits ?? null,
+        fileCovers: v.fileCovers ?? null,
       };
     } catch {
       return { accent: null, profilePeriod: null, greetName: null };

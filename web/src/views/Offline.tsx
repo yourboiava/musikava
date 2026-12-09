@@ -24,7 +24,7 @@ import {
   usedBytes,
   useDownloads,
 } from "../stores/downloads";
-import { metaOf, useFileMeta } from "../stores/fileMeta";
+import { useFileMeta } from "../stores/fileMeta";
 import { useLibrary } from "../stores/library";
 import { openSettings } from "../stores/system";
 
@@ -91,7 +91,7 @@ export default function Offline() {
   // Podcast episodes have their own page (Podcasts): the music's Offline lists only music.
   const all = useMemo(() => inOrder(Object.values(entries)).map((e) => e.track).filter((x) => x.kind !== "episode"), [entries]);
   // Your own files with an artist or an album (their tags, or what you wrote) join the downloads' artists and albums.
-  const grouped = useMemo(() => ({ ...entries, ...personalEntries(personal, (p) => metaOf(p, meta)) }), [entries, personal, meta]);
+  const grouped = useMemo(() => ({ ...entries, ...personalEntries(personal, meta) }), [entries, personal, meta]);
   const artists = useMemo(() => artistsOf(grouped), [grouped]);
   const albums = useMemo(() => albumsOf(grouped), [grouped]);
   const playlists = useMemo(
@@ -106,7 +106,7 @@ export default function Offline() {
         .map((x) => ({ ...x, plays: t.artist.yourPlays(counts.get(x.id) ?? 0) })),
     [all, counts, t],
   );
-  const files = useMemo(() => personal.map((f) => personalTrack(f, metaOf(f.path, meta))), [personal, meta]);
+  const files = useMemo(() => personal.map((f) => personalTrack(f, meta)), [personal, meta]);
   const mb = toMb(usedBytes(entries));
 
   return (

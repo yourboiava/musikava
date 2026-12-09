@@ -35,7 +35,7 @@ import { useLibrary } from "../stores/library";
 import { useRooms } from "../stores/rooms";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
-import { openFileInfo } from "./FileInfoDialog";
+import { openDeleteFile, openFileInfo } from "./FileInfoDialog";
 
 export function Item({ icon, children, onClick, danger }: { icon: ReactNode; children: ReactNode; onClick: () => void; danger?: boolean }) {
   return (
@@ -110,6 +110,11 @@ export function TrackMenu() {
       {personal && (
         <Item icon={<PencilSimpleIcon size={18} />} onClick={run(() => openFileInfo(menu.track.id))}>
           {t.downloads.editInfo}
+        </Item>
+      )}
+      {personal && (
+        <Item danger icon={<TrashIcon size={18} />} onClick={run(() => openDeleteFile(menu.track.id))}>
+          {t.downloads.deleteFile}
         </Item>
       )}
       {!personal && (

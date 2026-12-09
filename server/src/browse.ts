@@ -1,9 +1,9 @@
-import type { Innertube } from "youtubei.js";
+import { YTNodes, type Innertube } from "youtubei.js";
 import { config } from "./config.js";
 import { isLang, msg, tr, youtubeLang, type Lang } from "./i18n.js";
 import { artistIdOf, radio, sized, text, toTrack, videoThumbs, withClient } from "./search.js";
 import type { Track } from "./types.js";
-import { ALBUM_ID, ARTIST_ID, HttpError, VIDEO_ID, YT_PLAYLIST_ID } from "./types.js";
+import { ALBUM_ID, ARTIST_ID, HttpError, MIX_ID, VIDEO_ID, YT_PLAYLIST_ID } from "./types.js";
 
 export { ALBUM_ID, ARTIST_ID, YT_PLAYLIST_ID };
 
@@ -64,6 +64,8 @@ export interface ArtistPage {
   singles: AlbumCard[];
   /** The page's other shelves, in YouTube Music's order and with its (translated) titles. */
   shelves: ArtistShelf[];
+  /** The artist's mix (their songs and similar artists', see `mix`), null when YouTube Music has none. */
+  mix: string | null;
 }
 
 /** A shelf of an artist page: videos (live performances too), playlists (featured on, by the artist) or artists. */
@@ -496,6 +498,8 @@ const artistPage = cached(30 * MINUTE, async (key): Promise<ArtistPage> => {
     ),
   ).slice(0, MAX_HITS);
   if (!name && !tracks.length) throw new HttpError(404, msg("artistNotFound"));
+  // The header's "Radio" button: the same mix YouTube lists among the artist's results ("Mix - Name").
+  const mixId = header?.start_radio_button?.endpoint?.payload?.playlistId;
   return {
     id,
     name,
@@ -505,8 +509,24 @@ const artistPage = cached(30 * MINUTE, async (key): Promise<ArtistPage> => {
     albums,
     singles: releaseShelves[1] ? albumCards(itemsOf(releaseShelves[1])) : [],
     shelves: artistShelves(page.sections),
+    mix: typeof mixId === "string" && MIX_ID.test(mixId) ? mixId : null,
   };
 });
+
+/** An artist's mix: its tracks, as YouTube Music's player would queue them (about 50). */
+const mixPage = cached(30 * MINUTE, async (key): Promise<Track[]> => {
+  const { lang, id } = parseKey(key);
+  const res: any = await withClient(
+    (yt) => new YTNodes.NavigationEndpoint({ watchPlaylistEndpoint: { playlistId: id } }).call(yt.actions, { client: "YTMUSIC", parse: true }),
+    lang,
+  ).catch(() => {
+    throw new HttpError(502, msg("artistUnavailable"));
+  });
+  const items: any[] = res?.contents_memo?.getType(YTNodes.PlaylistPanel)?.[0]?.contents ?? [];
+  return uniqueTracks(items.map((i) => toTrack(i?.type === "PlaylistPanelVideoWrapper" ? i.primary : i, "song")));
+});
+
+export const mix = (id: string, lang: Lang) => mixPage(keyOf(lang, id));
 
 export const artist = (id: string, lang: Lang) => artistPage(keyOf(lang, id));
 

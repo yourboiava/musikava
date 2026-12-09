@@ -134,6 +134,8 @@ export const ARTIST_ID = /^UC[\w-]{22}$/;
 export const ALBUM_ID = /^MPRE[\w-]{6,60}$/;
 /** A YouTube (Music) playlist page, as its browse ID: "VL" and the playlist ID. */
 export const YT_PLAYLIST_ID = /^VL[\w-]{10,80}$/;
+/** An artist's mix on YouTube Music (RDEM...): the "Mix" YouTube shows among an artist's results. */
+export const MIX_ID = /^RD[\w-]{10,80}$/;
 
 /** Machine-readable reason so the web app can offer the right fix (e.g. "update yt-dlp"). */
 export type ErrorCode = "tool_missing" | "maybe_outdated" | "bot_check" | "auth_required" | "password_change_required";
