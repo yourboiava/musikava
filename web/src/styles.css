@@ -162,6 +162,17 @@ html:not([data-accent="own"]) svg[data-rb] > * {
   visibility: hidden;
 }
 
+/* A long press on a link opens its menu (ItemMenu.tsx): not the system's link preview, nor a text selection. */
+a[href] {
+  -webkit-touch-callout: none;
+}
+@media (pointer: coarse) {
+  a[href] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
 /* A pill button is one line high: its words never wrap (a narrow phone split "Salva playlist" mid-word). */
 button.rounded-full:is(.h-8, .h-9, .h-10, .h-11, .h-12) {
   white-space: nowrap;

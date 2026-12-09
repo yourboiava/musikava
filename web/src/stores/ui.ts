@@ -30,6 +30,17 @@ export interface TrackMenuState {
   noRadio?: boolean;
 }
 
+/** What a long press or a right click on a link to an album, an artist or a playlist opens (ItemMenu.tsx). */
+export interface ItemMenuState {
+  kind: "album" | "artist" | "ytPlaylist" | "playlist";
+  id: string;
+  title: string;
+  sub?: string;
+  art?: string;
+  x: number;
+  y: number;
+}
+
 type Theme = "dark" | "light";
 export type PanelTab = "playing" | "lyrics" | "queue";
 
@@ -40,6 +51,7 @@ interface UiState {
   panelTab: PanelTab;
   toasts: Toast[];
   menu: TrackMenuState | null;
+  itemMenu: ItemMenuState | null;
   /** Tracks waiting for the "add to playlist" dialog: one from a track menu, many from the list search. */
   addToPlaylist: Track[] | null;
   /** A track to take off your listening (the "remove or damnatio memoriae" dialog). */
@@ -61,6 +73,8 @@ interface UiState {
   dismissToast: (id: number) => void;
   openMenu: (m: TrackMenuState) => void;
   closeMenu: () => void;
+  openItemMenu: (m: ItemMenuState) => void;
+  closeItemMenu: () => void;
   openAddToPlaylist: (tracks: Track[] | null) => void;
   openForget: (track: Track | null) => void;
   setShortcutsOpen: (open: boolean) => void;
@@ -90,6 +104,7 @@ export const useUi = create<UiState>((set, get) => ({
   panelTab: "playing",
   toasts: [],
   menu: null,
+  itemMenu: null,
   addToPlaylist: null,
   forgetting: null,
   shortcutsOpen: false,
@@ -150,6 +165,8 @@ export const useUi = create<UiState>((set, get) => ({
 
   openMenu: (menu) => set({ menu }),
   closeMenu: () => set({ menu: null }),
+  openItemMenu: (itemMenu) => set({ itemMenu, menu: null }),
+  closeItemMenu: () => set({ itemMenu: null }),
   openAddToPlaylist: (addToPlaylist) => set({ addToPlaylist, menu: null }),
   openForget: (forgetting) => set({ forgetting, menu: null }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),

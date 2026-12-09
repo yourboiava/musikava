@@ -35,7 +35,7 @@ import { useRooms } from "../stores/rooms";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 
-function Item({ icon, children, onClick, danger }: { icon: ReactNode; children: ReactNode; onClick: () => void; danger?: boolean }) {
+export function Item({ icon, children, onClick, danger }: { icon: ReactNode; children: ReactNode; onClick: () => void; danger?: boolean }) {
   return (
     <button
       type="button"
@@ -59,9 +59,6 @@ export function TrackMenu() {
   const openAddToPlaylist = useUi((s) => s.openAddToPlaylist);
   const inRoom = useRooms((s) => s.room?.role === "guest");
   const isFavorite = useLibrary((s) => (menu ? s.favorites.some((t) => t.id === menu.track.id) : false));
-  const isMd = useMediaQuery(MD);
-  const box = useRef<HTMLDivElement>(null);
-  const sheet = useRef<HTMLDivElement>(null);
   const t = useT();
   const lastfm = useLastfm();
   const navigate = useNavigate();
@@ -69,30 +66,6 @@ export function TrackMenu() {
   const downloaded = useDownloads((s) => (menu ? !!s.entries[menu.track.id] : false));
   // A file of your own: it plays, and nothing else (it isn't on YouTube, nor in your library).
   const personal = !!menu && isPersonal(menu.track.id);
-  const [pos, setPos] = useState({ left: 0, top: 0 });
-  // The phone's sheet closes when pulled down, like the Now Playing sheet.
-  const y = useSwipeDown(sheet, close, !!menu && !isMd);
-
-  useLayoutEffect(() => {
-    if (!menu || !isMd || !box.current) return;
-    const { width, height } = box.current.getBoundingClientRect();
-    setPos({
-      left: Math.min(menu.x, window.innerWidth - width - 12),
-      top: menu.y + height > window.innerHeight - 12 ? Math.max(12, menu.y - height) : menu.y,
-    });
-  }, [menu, isMd]);
-
-  useEffect(() => {
-    if (!menu) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("resize", close);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", close);
-    };
-  }, [menu, close]);
-
   const run = (fn: () => void) => () => {
     fn();
     close();
@@ -207,16 +180,74 @@ export function TrackMenu() {
     </div>
   );
 
+  return (
+    <MenuShell
+      at={menu && { x: menu.x, y: menu.y }}
+      onClose={close}
+      header={menu && { art: menu.track.thumb, title: menu.track.title, sub: menu.track.artist }}
+    >
+      {content}
+    </MenuShell>
+  );
+}
+
+/**
+ * The frame of a menu: a popover at the pointer on wide screens, a sheet from the bottom (pulled down to close) on
+ * phones, with the item's picture and names on top. `at` null: closed.
+ */
+export function MenuShell({
+  at,
+  onClose,
+  header,
+  round,
+  children,
+}: {
+  at: { x: number; y: number } | null;
+  onClose: () => void;
+  header: { art?: string; title: string; sub?: string } | null;
+  /** An artist: the picture round. */
+  round?: boolean;
+  children: ReactNode;
+}) {
+  const isMd = useMediaQuery(MD);
+  const box = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: 0, top: 0 });
+  const y = useSwipeDown(sheet, onClose, !!at && !isMd);
+
+  const open = !!at;
+  const ax = at?.x ?? 0;
+  const ay = at?.y ?? 0;
+  useLayoutEffect(() => {
+    if (!open || !isMd || !box.current) return;
+    const { width, height } = box.current.getBoundingClientRect();
+    setPos({
+      left: Math.min(ax, window.innerWidth - width - 12),
+      top: ay + height > window.innerHeight - 12 ? Math.max(12, ay - height) : ay,
+    });
+  }, [open, ax, ay, isMd]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onClose);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onClose);
+    };
+  }, [open, onClose]);
+
   return createPortal(
     <AnimatePresence>
-      {menu && (
+      {at && header && (
         <div className="fixed inset-0 z-50" onContextMenu={(e) => e.preventDefault()}>
           <motion.div
             className={cn("absolute inset-0", isMd ? "bg-transparent" : "bg-scrim")}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={close}
+            onClick={onClose}
           />
           {isMd ? (
             <motion.div
@@ -228,7 +259,7 @@ export function TrackMenu() {
               style={pos}
               className="absolute w-64 origin-top-left rounded-2xl border border-line-strong bg-surface-2 p-1.5 shadow-[0_16px_48px_rgb(0_0_0/0.45)]"
             >
-              {content}
+              {children}
             </motion.div>
           ) : (
             <motion.div
@@ -242,14 +273,14 @@ export function TrackMenu() {
                 <div className="island-core p-2">
                   <div className="mx-auto mt-1 mb-2 h-1 w-9 rounded-full bg-surface-4" />
                   <div className="flex items-center gap-3 px-3 pb-3">
-                    <Artwork src={menu.track.thumb} className="size-12 rounded-[10px]" />
+                    <Artwork src={header.art ?? ""} className={cn("size-12", round ? "rounded-full" : "rounded-[10px]")} />
                     <div className="min-w-0">
-                      <p className="truncate font-medium">{menu.track.title}</p>
-                      <p className="truncate text-sm text-fg-2">{menu.track.artist}</p>
+                      <p className="truncate font-medium">{header.title}</p>
+                      {header.sub && <p className="truncate text-sm text-fg-2">{header.sub}</p>}
                     </div>
                   </div>
                   <div className="mx-3 mb-1 h-px bg-line" />
-                  {content}
+                  {children}
                 </div>
               </motion.div>
             </motion.div>
