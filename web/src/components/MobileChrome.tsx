@@ -1,4 +1,5 @@
 import { BooksIcon, BroadcastIcon, MicrophoneStageIcon, CloudArrowDownIcon, HouseIcon, MagnifyingGlassIcon, UserCircleIcon } from "@phosphor-icons/react";
+import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { cn } from "../lib/format";
 import { useT } from "../i18n";
@@ -63,6 +64,67 @@ export function TabBar() {
   );
 }
 
+/** Sideways this far first makes it a swipe on the mini player; up or down first, nothing (the page scrolls). */
+const SWIPE_START = 12;
+/** Let go past this share of the bar's width and the track changes. */
+const SWIPE_COMMIT = 0.25;
+
+/**
+ * The mini player's sideways swipe (touch only): to the right, the next track; to the left, the previous one. The
+ * title follows the finger; past a quarter of the bar it changes, before it goes back. Taps still open Now Playing.
+ */
+function useTrackSwipe(onNext: () => void, onPrev: () => void) {
+  const [dx, setDx] = useState(0);
+  const gesture = useRef<{ id: number; x: number; y: number; width: number; moving: boolean } | null>(null);
+  const ended = useRef(0);
+  const reset = () => {
+    gesture.current = null;
+    setDx(0);
+  };
+  return {
+    dx,
+    handlers: {
+      onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
+        if (e.pointerType !== "touch") return;
+        gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, width: e.currentTarget.offsetWidth, moving: false };
+      },
+      onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => {
+        const g = gesture.current;
+        if (!g || g.id !== e.pointerId) return;
+        const mx = e.clientX - g.x;
+        if (!g.moving) {
+          if (Math.abs(e.clientY - g.y) > SWIPE_START && Math.abs(e.clientY - g.y) >= Math.abs(mx)) return reset();
+          if (Math.abs(mx) < SWIPE_START) return;
+          g.moving = true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }
+        setDx(mx);
+      },
+      onPointerUp: (e: ReactPointerEvent<HTMLDivElement>) => {
+        const g = gesture.current;
+        if (!g || g.id !== e.pointerId) return;
+        const mx = e.clientX - g.x;
+        if (g.moving) {
+          ended.current = Date.now();
+          if (Math.abs(mx) >= g.width * SWIPE_COMMIT) {
+            navigator.vibrate?.(8);
+            (mx > 0 ? onNext : onPrev)();
+          }
+        }
+        reset();
+      },
+      onPointerCancel: reset,
+      // The click that follows a swipe isn't a tap on the bar.
+      onClickCapture: (e: ReactMouseEvent) => {
+        if (Date.now() - ended.current < 400) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      },
+    },
+  };
+}
+
 export function MiniPlayer() {
   // This device's track, or the one playing on the device it controls.
   const track = usePlayer(selectShown);
@@ -71,6 +133,7 @@ export function MiniPlayer() {
   const status = usePlayer(selectShownStatus);
   const statusText = useStatusText();
   const toggle = usePlayer((s) => s.toggle);
+  const swipe = useTrackSwipe(usePlayer((s) => s.next), usePlayer((s) => s.prev));
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
@@ -80,13 +143,14 @@ export function MiniPlayer() {
   return (
     <div className="fixed inset-x-2 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20">
       <div className="island p-1! shadow-[0_10px_30px_rgb(0_0_0/0.35)]">
-        <div className="island-core relative flex h-14 items-center gap-3 overflow-hidden pr-1 pl-1.5">
+        <div {...swipe.handlers} className="island-core relative flex h-14 touch-pan-y items-center gap-3 overflow-hidden pr-1 pl-1.5">
           <button
             type="button"
             // The page stays as it is behind the sheet: its address (a search's query) and what it was opened with (a
             // Discover shelf has its songs only there; without them it went back to Home, closing the sheet).
             onClick={() => navigate({ pathname: location.pathname, search: location.search, hash: NOW_PLAYING_HASH }, { state: location.state })}
-            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            className={cn("flex min-w-0 flex-1 items-center gap-3 text-left", swipe.dx === 0 && "transition-transform duration-200")}
+            style={swipe.dx ? { transform: `translateX(${swipe.dx}px)`, opacity: Math.max(0.3, 1 - Math.abs(swipe.dx) / 300) } : undefined}
             aria-label={t.player.openNowPlaying(track.title)}
           >
             <Artwork src={track.thumb} className="size-11 rounded-[10px]" />
