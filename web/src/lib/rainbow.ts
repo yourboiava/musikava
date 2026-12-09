@@ -24,8 +24,9 @@ const rnd = (min: number, max: number) => min + Math.random() * (max - min);
 const n1 = (v: number) => Math.round(v * 10) / 10;
 
 /** A closed smooth curve through random points (Catmull-Rom drawn as cubic Béziers), in the field's 0..100 square. */
-function wander(points: number, spread: number, centre: Point = [0, 0]): string {
+function wander(points: number, spread: number, centre: Point = [0, 0], through?: Point): string {
   const p: Point[] = Array.from({ length: points }, () => [centre[0] + rnd(-spread, spread), centre[1] + rnd(-spread, spread)]);
+  if (through) p[0] = through;
   const at = (i: number) => p[(i + points) % points];
   let d = `M${n1(p[0][0])} ${n1(p[0][1])}`;
   for (let i = 0; i < points; i++) {
@@ -37,43 +38,73 @@ function wander(points: number, spread: number, centre: Point = [0, 0]): string 
   return d + "Z";
 }
 
-/** Values for a slow breathing (radius, opacity): random levels, looping back to the first. */
-function breath(min: number, max: number, count: number): string {
-  const v = Array.from({ length: count }, () => n1(rnd(min, max)));
+/** Values for a slow breathing (radius): `first`, then random levels, looping back to it. */
+function breath(min: number, max: number, count: number, first: number): string {
+  const v = [first, ...Array.from({ length: count - 1 }, () => n1(rnd(min, max)))];
   return [...v, v[0]].join(";");
+}
+
+/** One blob of the field: its colour and size, where it starts, how it wanders (drawn once per start). */
+interface Blob {
+  color: string;
+  r: number;
+  start: Point;
+  far: string;
+  farDur: number;
+  near: string;
+  nearDur: number;
+  breath: string;
+  breathDur: number;
+}
+
+/** This start's blobs, at random; the moving field and the still one are drawn from the same. */
+function blobsOf(colors: readonly string[]): Blob[] {
+  return Array.from({ length: BLOBS }, (_, i) => {
+    const r = n1(rnd(24, 40));
+    const start: Point = [rnd(0, 100), rnd(0, 100)];
+    return {
+      color: colors[i < colors.length ? i : Math.floor(Math.random() * colors.length)]!,
+      r,
+      start,
+      // The far loop passes through the start point, so the moving field begins where the still one is.
+      far: wander(PATH_POINTS, 55, [50, 50], start),
+      farDur: n1(rnd(70, 140)),
+      near: wander(5, 12, [0, 0], [0, 0]),
+      nearDur: n1(rnd(11, 31)),
+      breath: breath(r * 0.7, r * 1.3, 5, r),
+      breathDur: n1(rnd(17, 43)),
+    };
+  });
 }
 
 /**
  * The field as an SVG document. Each blob drifts along a long random loop and, inside it, along a short one: two
  * loops of unrelated lengths, so the whole never visibly repeats. Durations are drawn per blob for the same reason.
- * Still (reduced motion): the same kind of field, not moving.
+ * Still (reduced motion, or the window not in front): the same blobs where the moving field starts.
+ * `nonce` makes a new image, so a moving field shown again starts from the beginning (where the still one is).
  */
-export function rainbowField(colors: readonly string[], still: boolean): string {
+function fieldOf(colors: readonly string[], blobs: readonly Blob[], tilt: number, still: boolean, nonce = 0): string {
   const defs: string[] = [];
-  const blobs: string[] = [];
-  for (let i = 0; i < BLOBS; i++) {
-    const color = colors[i < colors.length ? i : Math.floor(Math.random() * colors.length)];
+  const shapes: string[] = [];
+  blobs.forEach((b, i) => {
     defs.push(
-      `<radialGradient id="g${i}"><stop offset="0" stop-color="${color}"/><stop offset=".45" stop-color="${color}" stop-opacity=".85"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`,
+      `<radialGradient id="g${i}"><stop offset="0" stop-color="${b.color}"/><stop offset=".45" stop-color="${b.color}" stop-opacity=".85"/><stop offset="1" stop-color="${b.color}" stop-opacity="0"/></radialGradient>`,
     );
-    const r = n1(rnd(24, 40));
-    const start: Point = [rnd(0, 100), rnd(0, 100)];
     if (still) {
-      blobs.push(`<circle cx="${n1(start[0])}" cy="${n1(start[1])}" r="${r}" fill="url(#g${i})"/>`);
-      continue;
+      shapes.push(`<circle cx="${n1(b.start[0])}" cy="${n1(b.start[1])}" r="${b.r}" fill="url(#g${i})"/>`);
+      return;
     }
-    const far = `<animateMotion dur="${n1(rnd(70, 140))}s" repeatCount="indefinite" path="${wander(PATH_POINTS, 55, [50, 50])}"/>`;
-    const near = `<animateMotion dur="${n1(rnd(11, 31))}s" repeatCount="indefinite" path="${wander(5, 12)}"/>`;
-    const size = `<animate attributeName="r" dur="${n1(rnd(17, 43))}s" repeatCount="indefinite" values="${breath(r * 0.7, r * 1.3, 5)}" calcMode="spline" keySplines="${Array(5).fill(".45 0 .55 1").join(";")}"/>`;
-    blobs.push(`<g>${far}<g>${near}<circle r="${r}" fill="url(#g${i})">${size}</circle></g></g>`);
-  }
+    const far = `<animateMotion dur="${b.farDur}s" repeatCount="indefinite" path="${b.far}"/>`;
+    const near = `<animateMotion dur="${b.nearDur}s" repeatCount="indefinite" path="${b.near}"/>`;
+    const size = `<animate attributeName="r" dur="${b.breathDur}s" repeatCount="indefinite" values="${b.breath}" calcMode="spline" keySplines="${Array(5).fill(".45 0 .55 1").join(";")}"/>`;
+    shapes.push(`<g>${far}<g>${near}<circle r="${b.r}" fill="url(#g${i})">${size}</circle></g></g>`);
+  });
   // Under the blobs, the seven colours as a band at a random slant, so no spot of the field is ever empty.
-  const tilt = Math.round(rnd(0, 360));
   const stops = colors.map((c, i) => `<stop offset="${n1(i / (colors.length - 1))}" stop-color="${c}"/>`).join("");
   defs.push(`<linearGradient id="base" gradientTransform="rotate(${tilt} .5 .5)">${stops}</linearGradient>`);
   const svg =
-    `<svg xmlns="${NS}" viewBox="0 0 100 100" preserveAspectRatio="none">` +
-    `<defs>${defs.join("")}</defs><rect x="-50" y="-50" width="200" height="200" fill="url(#base)"/>${blobs.join("")}</svg>`;
+    `<svg xmlns="${NS}" viewBox="0 0 100 100" preserveAspectRatio="none"><!--${nonce}-->` +
+    `<defs>${defs.join("")}</defs><rect x="-50" y="-50" width="200" height="200" fill="url(#base)"/>${shapes.join("")}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
@@ -117,12 +148,31 @@ function scan() {
   for (const svg of want) hole(svg);
 }
 
-/** Makes this start's field and keeps the accent icons as holes onto it. */
+/**
+ * Makes this start's field and keeps the accent icons as holes onto it. The field moves only while the window is in
+ * front: every moving frame repaints each coloured element on the main thread (~9% of it on a PC), for nobody when
+ * another window has the focus. Hidden pages (minimized, the phone's app in the background) aren't drawn anyway.
+ */
 export function startRainbow() {
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const root = document.documentElement.style;
-  root.setProperty("--rb-field-dark", rainbowField(RAINBOW, still));
-  root.setProperty("--rb-field-light", rainbowField(RAINBOW_LIGHT, still));
+  const fields = [
+    { name: "--rb-field-dark", colors: RAINBOW },
+    { name: "--rb-field-light", colors: RAINBOW_LIGHT },
+  ].map((f) => ({ ...f, blobs: blobsOf(f.colors), tilt: Math.round(rnd(0, 360)) }));
+  let shown: boolean | null = null;
+  let nonce = 0;
+  const show = (moving: boolean) => {
+    if (moving === shown) return;
+    shown = moving;
+    nonce++;
+    for (const f of fields) root.setProperty(f.name, fieldOf(f.colors, f.blobs, f.tilt, !moving, nonce));
+  };
+  const follow = () => show(!reduced && document.hasFocus() && document.visibilityState === "visible");
+  follow();
+  window.addEventListener("focus", follow);
+  window.addEventListener("blur", follow);
+  document.addEventListener("visibilitychange", follow);
 
   let queued = false;
   const later = () => {
