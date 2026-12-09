@@ -179,6 +179,8 @@ interface AccountSettings {
   fileEdits: Record<string, FileEdit> | null;
   /** Covers picked for albums of one's own files: small JPEGs as data URLs, by album. */
   fileCovers: Record<string, string> | null;
+  /** Files of one's own taken out of the app without deleting them, by path: when (ms). */
+  fileHidden: Record<string, number> | null;
 }
 
 interface FileEdit {
@@ -195,6 +197,12 @@ const FILE_EDITS_MAX = 5000;
 const FILE_COVERS_MAX = 60;
 const FILE_COVER_CHARS = 60_000;
 const JPEG_DATA_URL = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
+
+function cleanFileHidden(v: unknown): Record<string, number> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const ok = Object.entries(v).filter(([path, at]) => path && path.length <= 500 && Number.isFinite(at) && (at as number) > 0);
+  return Object.fromEntries(ok.slice(-FILE_EDITS_MAX));
+}
 
 function cleanFileCovers(v: unknown): Record<string, string> | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
@@ -236,6 +244,7 @@ function cleanSettings(v: Record<string, unknown>): AccountSettings {
       : null,
     fileEdits: cleanFileEdits(v.fileEdits),
     fileCovers: cleanFileCovers(v.fileCovers),
+    fileHidden: cleanFileHidden(v.fileHidden),
   };
 }
 
@@ -703,7 +712,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     try {
       return cleanSettings(JSON.parse(await fs.promises.readFile(settingsOf(req), "utf8")));
     } catch {
-      return { accent: null, profilePeriod: null, greetName: null, lang: null, savedColors: null, fileEdits: null, fileCovers: null };
+      return { accent: null, profilePeriod: null, greetName: null, lang: null, savedColors: null, fileEdits: null, fileCovers: null, fileHidden: null };
     }
   };
   app.get("/api/profile/settings", async (req) => readSettings(req));

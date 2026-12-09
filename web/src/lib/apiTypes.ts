@@ -452,6 +452,8 @@ export interface ProfileSettings {
   fileEdits?: Record<string, FileTags> | null;
   /** Covers picked for albums of one's own files (JPEG data URLs), by album; null: never picked. */
   fileCovers?: Record<string, string> | null;
+  /** Files of one's own taken out of Musikava (not deleted), by path: when; null: never. */
+  fileHidden?: Record<string, number> | null;
 }
 
 export type AppPlatform = "android" | "windows" | "linux" | "ios";

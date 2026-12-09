@@ -181,6 +181,9 @@ export function personalTrack(f: DeviceFile, s: FileMetaState = useFileMeta.getS
   };
 }
 
+/** The person's own files shown (true) or taken out of Musikava with Disable (false; Offline > Disabled). */
+export const ownFiles = (files: DeviceFile[], s: FileMetaState, shown = true) => files.filter((f) => !s.hidden[f.path] === shown);
+
 /**
  * The person's own files that say their artist or album (tags or edits), as entries Offline groups with the
  * downloads: their artists and albums show up next to the downloaded ones.

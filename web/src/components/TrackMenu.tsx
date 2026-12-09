@@ -13,6 +13,8 @@ import {
   QueueIcon,
   RadioIcon,
   EraserIcon,
+  EyeIcon,
+  EyeSlashIcon,
   ShareNetworkIcon,
   TrashIcon,
   UsersThreeIcon,
@@ -30,10 +32,11 @@ import { useT } from "../i18n";
 import { cn } from "../lib/format";
 import { paths } from "../lib/routes";
 import { usePlayer } from "../player/player";
-import { isPersonal, useDownloads } from "../stores/downloads";
+import { isPersonal, PERSONAL, useDownloads } from "../stores/downloads";
+import { setHidden, useFileMeta } from "../stores/fileMeta";
 import { useLibrary } from "../stores/library";
 import { useRooms } from "../stores/rooms";
-import { useUi } from "../stores/ui";
+import { toast, useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { openDeleteFile, openFileInfo } from "./FileInfoDialog";
 
@@ -68,6 +71,8 @@ export function TrackMenu() {
   const downloaded = useDownloads((s) => (menu ? !!s.entries[menu.track.id] : false));
   // A file of your own: it plays, and nothing else (it isn't on YouTube, nor in your library).
   const personal = !!menu && isPersonal(menu.track.id);
+  const ownPath = useDownloads((s) => (personal ? s.personal.find((f) => PERSONAL + f.uri === menu.track.id)?.path : undefined));
+  const isHidden = useFileMeta((s) => !!ownPath && !!s.hidden[ownPath]);
   const run = (fn: () => void) => () => {
     fn();
     close();
@@ -110,6 +115,17 @@ export function TrackMenu() {
       {personal && (
         <Item icon={<PencilSimpleIcon size={18} />} onClick={run(() => openFileInfo(menu.track.id))}>
           {t.downloads.editInfo}
+        </Item>
+      )}
+      {ownPath && (
+        <Item
+          icon={isHidden ? <EyeIcon size={18} /> : <EyeSlashIcon size={18} />}
+          onClick={run(() => {
+            setHidden(ownPath, !isHidden);
+            toast(isHidden ? t.downloads.fileEnabled(menu.track.title) : t.downloads.fileDisabled(menu.track.title));
+          })}
+        >
+          {isHidden ? t.downloads.enableFile : t.downloads.disableFile}
         </Item>
       )}
       {personal && (

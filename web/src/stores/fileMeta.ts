@@ -12,6 +12,7 @@ import { hasTags, readTags, type FileTags } from "../lib/tags";
 const TAGS_KEY = "musikava:file-tags";
 const EDITS_KEY = "musikava:file-edits";
 const COVERS_KEY = "musikava:file-covers";
+const HIDDEN_KEY = "musikava:file-hidden";
 /** A cover's side in pixels, and how many are kept: small enough to follow the account (server/src/app.ts). */
 export const COVER_PX = 320;
 export const COVERS_MAX = 60;
@@ -29,6 +30,8 @@ export interface FileMetaState {
   edits: Record<string, FileTags>;
   /** Covers picked for albums of your own files, by album (albumKey), as JPEG data URLs. */
   covers: Record<string, string>;
+  /** Files taken out of Musikava without deleting them (Offline > Disabled), by path: when. */
+  hidden: Record<string, number>;
 }
 
 function load<T>(key: string): Record<string, T> {
@@ -48,13 +51,22 @@ function keep(key: string, v: object) {
   }
 }
 
-export const useFileMeta = create<FileMetaState>(() => ({ tags: load(TAGS_KEY), edits: load(EDITS_KEY), covers: load(COVERS_KEY) }));
+export const useFileMeta = create<FileMetaState>(() => ({ tags: load(TAGS_KEY), edits: load(EDITS_KEY), covers: load(COVERS_KEY), hidden: load(HIDDEN_KEY) }));
 
 // Kept on the device as they change (the edits and covers also coming from the account).
 useFileMeta.subscribe((now, before) => {
   if (now.edits !== before.edits) keep(EDITS_KEY, now.edits);
   if (now.covers !== before.covers) keep(COVERS_KEY, now.covers);
+  if (now.hidden !== before.hidden) keep(HIDDEN_KEY, now.hidden);
 });
+
+/** Takes a file out of Musikava (it stays on the device), or puts it back. */
+export function setHidden(path: string, on: boolean) {
+  const hidden = { ...useFileMeta.getState().hidden };
+  if (on) hidden[path] = Date.now();
+  else delete hidden[path];
+  useFileMeta.setState({ hidden });
+}
 
 /** An album of your own files: its artist (the album artist, else the artist) and its title. */
 export const albumKey = (artist: string, title: string) => `${artist}|${title}`;

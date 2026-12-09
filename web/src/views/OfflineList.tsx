@@ -1,4 +1,4 @@
-import { CloudArrowDownIcon, FileAudioIcon, PencilSimpleIcon, PlayIcon, ShuffleIcon, TrashIcon } from "@phosphor-icons/react";
+import { CloudArrowDownIcon, EyeSlashIcon, FileAudioIcon, PencilSimpleIcon, PlayIcon, ShuffleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Artwork } from "../components/Artwork";
@@ -12,7 +12,7 @@ import { shuffled } from "../lib/format";
 import { paths, type OfflineKind } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
-import { albumsOf, artistsOf, inOrder, isPersonal, personalEntries, personalTrack, playlistEntries, toMb, useDownloads } from "../stores/downloads";
+import { albumsOf, artistsOf, inOrder, isPersonal, ownFiles, personalEntries, personalTrack, playlistEntries, toMb, useDownloads } from "../stores/downloads";
 import { useFileMeta } from "../stores/fileMeta";
 import { usePlayCounts } from "./Offline";
 
@@ -34,7 +34,7 @@ export default function OfflineList() {
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
-    if ((kind === "files" || kind === "artist" || kind === "album") && !listed) void useDownloads.getState().refresh();
+    if ((kind === "files" || kind === "hidden" || kind === "artist" || kind === "album") && !listed) void useDownloads.getState().refresh();
   }, [kind, listed]);
 
   const { title, sub, art, tracks, collection, own } = useMemo(() => {
@@ -48,7 +48,8 @@ export default function OfflineList() {
       own: null as { artist: string; paths: string[] } | null,
     };
     if (kind === "all") return { ...none, title: t.downloads.all, sub: t.downloads.allBody, tracks: inOrder(Object.values(entries)).map((e) => e.track).filter((x) => x.kind !== "episode") };
-    if (kind === "files") return { ...none, title: t.downloads.yourFiles, sub: t.downloads.fileTrack, tracks: personal.map((f) => personalTrack(f, meta)) };
+    if (kind === "files") return { ...none, title: t.downloads.yourFiles, sub: t.downloads.fileTrack, tracks: ownFiles(personal, meta).map((f) => personalTrack(f, meta)) };
+    if (kind === "hidden") return { ...none, title: t.downloads.disabled, sub: t.downloads.disabledBody, tracks: ownFiles(personal, meta, false).map((f) => personalTrack(f, meta)) };
     if (kind === "top") {
       const top = Object.values(entries)
         .map((e) => e.track)
@@ -58,7 +59,7 @@ export default function OfflineList() {
       return { ...none, title: t.downloads.mostPlayed, tracks: top };
     }
     // Artists and albums of your own files too (stores/fileMeta), as on the Offline page.
-    const grouped = kind === "artist" || kind === "album" ? { ...entries, ...personalEntries(personal, meta) } : entries;
+    const grouped = kind === "artist" || kind === "album" ? { ...entries, ...personalEntries(ownFiles(personal, meta), meta) } : entries;
     if (kind === "artist") {
       const g = artistsOf(grouped).find((a) => a.key === key);
       return g ? { ...none, title: g.name, art: g.art, tracks: g.entries.map((e) => e.track) } : { ...none, title: key };
@@ -86,14 +87,14 @@ export default function OfflineList() {
           <Artwork src={art} iconSize={56} className="size-40 shrink-0 rounded-[18px] shadow-[0_24px_60px_rgb(0_0_0/0.4)] md:size-48" />
         ) : (
           <span className="grid size-40 shrink-0 place-items-center rounded-[18px] bg-surface-3 text-accent-text md:size-48">
-            {kind === "files" ? <FileAudioIcon size={56} /> : <CloudArrowDownIcon size={56} weight="fill" />}
+            {kind === "hidden" ? <EyeSlashIcon size={56} /> : kind === "files" ? <FileAudioIcon size={56} /> : <CloudArrowDownIcon size={56} weight="fill" />}
           </span>
         )}
         <div className="flex min-w-0 flex-col items-center gap-2 text-center md:items-start md:text-left">
           <h1 className="max-w-full text-[28px] leading-[1.1] font-bold tracking-tight break-words md:text-5xl">{title}</h1>
           {sub && <p className="text-sm text-fg-2">{sub}</p>}
           <p className="font-mono text-[13px] text-fg-2">
-            {kind === "files" ? t.common.tracks(tracks.length) : t.downloads.summary(tracks.length, mb)}
+            {kind === "files" || kind === "hidden" ? t.common.tracks(tracks.length) : t.downloads.summary(tracks.length, mb)}
           </p>
         </div>
       </div>
@@ -139,13 +140,13 @@ export default function OfflineList() {
 
       {tracks.length ? (
         <div className="px-2 md:px-3">
-          <TrackList tracks={tracks} showAlbum={kind !== "album" && kind !== "files"} />
+          <TrackList tracks={tracks} showAlbum={kind !== "album" && kind !== "files" && kind !== "hidden"} />
         </div>
       ) : (
         <EmptyState
-          icon={kind === "files" ? <FileAudioIcon size={28} /> : <CloudArrowDownIcon size={28} />}
-          title={kind === "files" ? t.downloads.yourFiles : t.downloads.empty}
-          body={kind === "files" ? (listed ? t.downloads.noFiles : t.downloads.reading) : t.downloads.emptyBody}
+          icon={kind === "hidden" ? <EyeSlashIcon size={28} /> : kind === "files" ? <FileAudioIcon size={28} /> : <CloudArrowDownIcon size={28} />}
+          title={kind === "hidden" ? t.downloads.disabled : kind === "files" ? t.downloads.yourFiles : t.downloads.empty}
+          body={kind === "hidden" ? t.downloads.noDisabled : kind === "files" ? (listed ? t.downloads.noFiles : t.downloads.reading) : t.downloads.emptyBody}
         />
       )}
     </div>

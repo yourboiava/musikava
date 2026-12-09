@@ -1,4 +1,4 @@
-import { CloudArrowDownIcon, FileAudioIcon, MicrophoneStageIcon, PlayIcon, PlaylistIcon, ShuffleIcon, VinylRecordIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { CloudArrowDownIcon, EyeSlashIcon, FileAudioIcon, MicrophoneStageIcon, PlayIcon, PlaylistIcon, ShuffleIcon, VinylRecordIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Artwork } from "../components/Artwork";
@@ -17,6 +17,7 @@ import {
   albumsOf,
   artistsOf,
   inOrder,
+  ownFiles,
   personalEntries,
   personalTrack,
   playlistEntries,
@@ -84,6 +85,9 @@ export default function Offline() {
   const playList = usePlayer((s) => s.playList);
   const counts = usePlayCounts();
   const meta = useFileMeta();
+  // Your own files, less those taken out with Disable (listed apart, to put back).
+  const shown = useMemo(() => ownFiles(personal, meta), [personal, meta]);
+  const disabled = useMemo(() => ownFiles(personal, meta, false).length, [personal, meta]);
 
   // The person's own files, and downloads deleted by hand: read from the folder each time the page opens.
   useEffect(() => void useDownloads.getState().refresh(), []);
@@ -91,7 +95,7 @@ export default function Offline() {
   // Podcast episodes have their own page (Podcasts): the music's Offline lists only music.
   const all = useMemo(() => inOrder(Object.values(entries)).map((e) => e.track).filter((x) => x.kind !== "episode"), [entries]);
   // Your own files with an artist or an album (their tags, or what you wrote) join the downloads' artists and albums.
-  const grouped = useMemo(() => ({ ...entries, ...personalEntries(personal, meta) }), [entries, personal, meta]);
+  const grouped = useMemo(() => ({ ...entries, ...personalEntries(shown, meta) }), [entries, shown, meta]);
   const artists = useMemo(() => artistsOf(grouped), [grouped]);
   const albums = useMemo(() => albumsOf(grouped), [grouped]);
   const playlists = useMemo(
@@ -106,7 +110,7 @@ export default function Offline() {
         .map((x) => ({ ...x, plays: t.artist.yourPlays(counts.get(x.id) ?? 0) })),
     [all, counts, t],
   );
-  const files = useMemo(() => personal.map((f) => personalTrack(f, meta)), [personal, meta]);
+  const files = useMemo(() => shown.map((f) => personalTrack(f, meta)), [shown, meta]);
   const mb = toMb(usedBytes(entries));
 
   return (
@@ -196,7 +200,7 @@ export default function Offline() {
         </ScrollRow>
       )}
 
-      {(all.length > 0 || files.length > 0) && (
+      {(all.length > 0 || files.length > 0 || disabled > 0) && (
         <ScrollRow title={t.downloads.playlists}>
           {all.length > 0 && (
             <OfflineTile
@@ -213,6 +217,14 @@ export default function Offline() {
               icon={<FileAudioIcon size={40} weight="fill" className="text-accent-text" />}
               name={t.downloads.yourFiles}
               sub={t.common.tracks(files.length)}
+            />
+          )}
+          {disabled > 0 && (
+            <OfflineTile
+              to={paths.offlineList("hidden")}
+              icon={<EyeSlashIcon size={40} className="text-fg-2" />}
+              name={t.downloads.disabled}
+              sub={t.common.tracks(disabled)}
             />
           )}
           {playlists.map((c) => (

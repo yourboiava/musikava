@@ -330,6 +330,7 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
         savedColors: v.savedColors ?? null,
         fileEdits: v.fileEdits ?? null,
         fileCovers: v.fileCovers ?? null,
+        fileHidden: v.fileHidden ?? null,
       };
     } catch {
       return { accent: null, profilePeriod: null, greetName: null };

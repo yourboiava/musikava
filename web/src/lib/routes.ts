@@ -1,7 +1,7 @@
 export type LibraryKind = "playlists" | "artists" | "albums" | "saved";
 
 /** The Offline page's lists: an artist's downloads, an album's, a playlist's, all of them, your own files. */
-export type OfflineKind = "artist" | "album" | "playlist" | "all" | "files" | "top";
+export type OfflineKind = "artist" | "album" | "playlist" | "all" | "files" | "top" | "hidden";
 
 /** Every page's address, in one place. */
 export const paths = {

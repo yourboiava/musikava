@@ -22,6 +22,8 @@ export interface AccountSettings {
   fileEdits: Record<string, FileTags> | null;
   /** Covers picked for albums of one's own files (data URLs), by album; null: never picked. */
   fileCovers: Record<string, string> | null;
+  /** Files of one's own taken out of Musikava (not deleted), by path: when; null: never. */
+  fileHidden: Record<string, number> | null;
 }
 
 export const useAccountSettings = create<AccountSettings & { loaded: boolean }>(() => ({
@@ -32,6 +34,7 @@ export const useAccountSettings = create<AccountSettings & { loaded: boolean }>(
   savedColors: null,
   fileEdits: null,
   fileCovers: null,
+  fileHidden: null,
   loaded: false,
 }));
 
@@ -45,7 +48,8 @@ export async function loadAccountSettings() {
     const savedColors = Array.isArray(s.savedColors) ? s.savedColors : null;
     const fileEdits = s.fileEdits && typeof s.fileEdits === "object" && !Array.isArray(s.fileEdits) ? s.fileEdits : null;
     const fileCovers = s.fileCovers && typeof s.fileCovers === "object" && !Array.isArray(s.fileCovers) ? s.fileCovers : null;
-    useAccountSettings.setState({ accent: s.accent, profilePeriod, greetName, lang, savedColors, fileEdits, fileCovers, loaded: true });
+    const fileHidden = s.fileHidden && typeof s.fileHidden === "object" && !Array.isArray(s.fileHidden) ? s.fileHidden : null;
+    useAccountSettings.setState({ accent: s.accent, profilePeriod, greetName, lang, savedColors, fileEdits, fileCovers, fileHidden, loaded: true });
     // The account's language here too, kept as this device's choice: the next start opens in it from the first frame.
     if (lang && (lang !== useI18n.getState().lang || chosen() !== lang)) useI18n.getState().setLang(lang);
     // A language picked on this device before it followed the account: it goes to the account, for the others.
@@ -67,6 +71,9 @@ export async function loadAccountSettings() {
     const covers = useFileMeta.getState().covers;
     if (fileCovers && JSON.stringify(fileCovers) !== JSON.stringify(covers)) useFileMeta.setState({ covers: fileCovers });
     if (!fileCovers && Object.keys(covers).length) saveAccountSettings({ fileCovers: covers });
+    const hidden = useFileMeta.getState().hidden;
+    if (fileHidden && JSON.stringify(fileHidden) !== JSON.stringify(hidden)) useFileMeta.setState({ hidden: fileHidden });
+    if (!fileHidden && Object.keys(hidden).length) saveAccountSettings({ fileHidden: hidden });
   } catch {
     useAccountSettings.setState({ loaded: true });
   }
@@ -109,6 +116,7 @@ useFileMeta.subscribe((now, before) => {
   const patch: Partial<AccountSettings> = {};
   if (now.edits !== before.edits && now.edits !== s.fileEdits) patch.fileEdits = now.edits;
   if (now.covers !== before.covers && now.covers !== s.fileCovers) patch.fileCovers = now.covers;
+  if (now.hidden !== before.hidden && now.hidden !== s.fileHidden) patch.fileHidden = now.hidden;
   // One request for both: two at once would each write the file over the other's change.
   if (Object.keys(patch).length) saveAccountSettings(patch);
 });
