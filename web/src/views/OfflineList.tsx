@@ -11,7 +11,8 @@ import { shuffled } from "../lib/format";
 import { paths, type OfflineKind } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
-import { albumsOf, artistsOf, inOrder, personalTrack, playlistEntries, toMb, useDownloads } from "../stores/downloads";
+import { albumsOf, artistsOf, inOrder, personalEntries, personalTrack, playlistEntries, toMb, useDownloads } from "../stores/downloads";
+import { metaOf, useFileMeta } from "../stores/fileMeta";
 import { usePlayCounts } from "./Offline";
 
 /**
@@ -27,15 +28,16 @@ export default function OfflineList() {
   const listed = useDownloads((s) => s.listed);
   const playList = usePlayer((s) => s.playList);
   const counts = usePlayCounts();
+  const meta = useFileMeta();
 
   useEffect(() => {
-    if (kind === "files" && !listed) void useDownloads.getState().refresh();
+    if ((kind === "files" || kind === "artist" || kind === "album") && !listed) void useDownloads.getState().refresh();
   }, [kind, listed]);
 
   const { title, sub, art, tracks, collection } = useMemo(() => {
     const none = { title: "", sub: "", art: "", tracks: [] as Track[], collection: null as string | null };
     if (kind === "all") return { ...none, title: t.downloads.all, sub: t.downloads.allBody, tracks: inOrder(Object.values(entries)).map((e) => e.track).filter((x) => x.kind !== "episode") };
-    if (kind === "files") return { ...none, title: t.downloads.yourFiles, sub: t.downloads.fileTrack, tracks: personal.map(personalTrack) };
+    if (kind === "files") return { ...none, title: t.downloads.yourFiles, sub: t.downloads.fileTrack, tracks: personal.map((f) => personalTrack(f, metaOf(f.path, meta))) };
     if (kind === "top") {
       const top = Object.values(entries)
         .map((e) => e.track)
@@ -44,18 +46,20 @@ export default function OfflineList() {
         .map((x) => ({ ...x, plays: t.artist.yourPlays(counts.get(x.id) ?? 0) }));
       return { ...none, title: t.downloads.mostPlayed, tracks: top };
     }
+    // Artists and albums of your own files too (stores/fileMeta), as on the Offline page.
+    const grouped = kind === "artist" || kind === "album" ? { ...entries, ...personalEntries(personal, (p) => metaOf(p, meta)) } : entries;
     if (kind === "artist") {
-      const g = artistsOf(entries).find((a) => a.key === key);
+      const g = artistsOf(grouped).find((a) => a.key === key);
       return g ? { ...none, title: g.name, art: g.art, tracks: g.entries.map((e) => e.track) } : { ...none, title: key };
     }
     if (kind === "album") {
-      const g = albumsOf(entries).find((a) => a.key === key);
+      const g = albumsOf(grouped).find((a) => a.key === key);
       const c = Object.values(collections).find((x) => x.kind === "album" && x.id === key);
       return g ? { ...none, title: g.name, sub: g.sub ?? "", art: g.art, tracks: g.entries.map((e) => e.track), collection: c?.key ?? null } : none;
     }
     const c = collections[key];
     return c ? { ...none, title: c.name, tracks: playlistEntries(c, entries).map((e) => e.track), collection: c.key } : none;
-  }, [kind, key, entries, collections, personal, counts, t]);
+  }, [kind, key, entries, collections, personal, meta, counts, t]);
 
   const mb = toMb(tracks.reduce((n, x) => n + (entries[x.id]?.bytes ?? 0), 0));
   const c = collection ? collections[collection] : undefined;

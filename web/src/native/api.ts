@@ -322,6 +322,7 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
         greetName: v.greetName ?? null,
         lang: v.lang ?? null,
         savedColors: v.savedColors ?? null,
+        fileEdits: v.fileEdits ?? null,
       };
     } catch {
       return { accent: null, profilePeriod: null, greetName: null };

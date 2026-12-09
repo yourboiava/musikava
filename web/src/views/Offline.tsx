@@ -17,12 +17,14 @@ import {
   albumsOf,
   artistsOf,
   inOrder,
+  personalEntries,
   personalTrack,
   playlistEntries,
   toMb,
   usedBytes,
   useDownloads,
 } from "../stores/downloads";
+import { metaOf, useFileMeta } from "../stores/fileMeta";
 import { useLibrary } from "../stores/library";
 import { openSettings } from "../stores/system";
 
@@ -81,14 +83,17 @@ export default function Offline() {
   const folderOk = useDownloads((s) => s.folderOk);
   const playList = usePlayer((s) => s.playList);
   const counts = usePlayCounts();
+  const meta = useFileMeta();
 
   // The person's own files, and downloads deleted by hand: read from the folder each time the page opens.
   useEffect(() => void useDownloads.getState().refresh(), []);
 
   // Podcast episodes have their own page (Podcasts): the music's Offline lists only music.
   const all = useMemo(() => inOrder(Object.values(entries)).map((e) => e.track).filter((x) => x.kind !== "episode"), [entries]);
-  const artists = useMemo(() => artistsOf(entries), [entries]);
-  const albums = useMemo(() => albumsOf(entries), [entries]);
+  // Your own files with an artist or an album (their tags, or what you wrote) join the downloads' artists and albums.
+  const grouped = useMemo(() => ({ ...entries, ...personalEntries(personal, (p) => metaOf(p, meta)) }), [entries, personal, meta]);
+  const artists = useMemo(() => artistsOf(grouped), [grouped]);
+  const albums = useMemo(() => albumsOf(grouped), [grouped]);
   const playlists = useMemo(
     () => Object.values(collections).filter((c) => c.kind === "playlist").sort((a, b) => b.at - a.at),
     [collections],
@@ -101,7 +106,7 @@ export default function Offline() {
         .map((x) => ({ ...x, plays: t.artist.yourPlays(counts.get(x.id) ?? 0) })),
     [all, counts, t],
   );
-  const files = useMemo(() => personal.map(personalTrack), [personal]);
+  const files = useMemo(() => personal.map((f) => personalTrack(f, metaOf(f.path, meta))), [personal, meta]);
   const mb = toMb(usedBytes(entries));
 
   return (

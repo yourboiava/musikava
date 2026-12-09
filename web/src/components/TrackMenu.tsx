@@ -6,6 +6,7 @@ import {
   HeartIcon,
   ListPlusIcon,
   MicrophoneStageIcon,
+  PencilSimpleIcon,
   VinylRecordIcon,
   PlayIcon,
   PlaylistIcon,
@@ -34,6 +35,7 @@ import { useLibrary } from "../stores/library";
 import { useRooms } from "../stores/rooms";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
+import { openFileInfo } from "./FileInfoDialog";
 
 export function Item({ icon, children, onClick, danger }: { icon: ReactNode; children: ReactNode; onClick: () => void; danger?: boolean }) {
   return (
@@ -103,6 +105,11 @@ export function TrackMenu() {
       {lastfm && !personal && (
         <Item icon={<ArrowsLeftRightIcon size={18} />} onClick={run(() => askGenreRadio(null, menu.track))}>
           {t.genres.radioTowards}
+        </Item>
+      )}
+      {personal && (
+        <Item icon={<PencilSimpleIcon size={18} />} onClick={run(() => openFileInfo(menu.track.id))}>
+          {t.downloads.editInfo}
         </Item>
       )}
       {!personal && (

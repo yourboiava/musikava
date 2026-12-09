@@ -2,7 +2,9 @@ import { create } from "zustand";
 import { getT } from "../i18n";
 import { api, downloads as backend } from "../lib/api";
 import type { DeviceFile, SavedFile } from "../lib/apiTypes";
+import type { FileTags } from "../lib/tags";
 import type { AlbumPage, Track } from "../lib/types";
+import { metaOf, readMissing } from "./fileMeta";
 import { useUi } from "./ui";
 
 const openDownloadSettings = () => useUi.getState().setSettingsOpen(true, "library");
@@ -62,7 +64,7 @@ export interface DownloadEntry {
   mime: string;
   at: number;
   /** The album it's filed under, and its number there when known. */
-  album?: { id?: string; title: string; artist: string; n?: number };
+  album?: { id?: string; title: string; artist: string; n?: number; year?: string };
 }
 
 /** A playlist or an album downloaded as a whole: what was in it then. */
@@ -155,11 +157,39 @@ export const collectionKey = (kind: OfflineCollection["kind"], id: string) => `$
 
 const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
-/** A file of the person's own, as a track the player takes: its name, and the folder it's in. */
-export function personalTrack(f: DeviceFile): Track {
+/**
+ * A file of the person's own, as a track the player takes: its tags or the person's edit (stores/fileMeta), else its
+ * name and the folder it's in.
+ */
+export function personalTrack(f: DeviceFile, meta: FileTags = metaOf(f.path)): Track {
   const dot = f.name.lastIndexOf(".");
   const folder = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "";
-  return { id: PERSONAL + f.uri, title: dot > 0 ? f.name.slice(0, dot) : f.name, artist: folder, duration: 0, thumb: "", art: "", kind: "song" };
+  return {
+    id: PERSONAL + f.uri,
+    title: meta.title || (dot > 0 ? f.name.slice(0, dot) : f.name),
+    artist: meta.artist || folder,
+    album: meta.album || undefined,
+    duration: 0,
+    thumb: "",
+    art: "",
+    kind: "song",
+  };
+}
+
+/**
+ * The person's own files that say their artist or album (tags or edits), as entries Offline groups with the
+ * downloads: their artists and albums show up next to the downloaded ones.
+ */
+export function personalEntries(files: DeviceFile[], meta: (path: string) => FileTags): Record<string, DownloadEntry> {
+  const out: Record<string, DownloadEntry> = {};
+  for (const f of files) {
+    const m = meta(f.path);
+    if (!m.artist && !m.album) continue;
+    const track = personalTrack(f, m);
+    const album = m.album ? { title: m.album, artist: m.albumArtist || track.artist, n: m.n, year: m.year } : undefined;
+    out[track.id] = { track, path: f.path, uri: f.uri, bytes: f.size, mime: f.mime, at: f.modified, album };
+  }
+  return out;
 }
 
 /**
@@ -778,6 +808,8 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
       .filter((f) => !downloaded.has(docOf(f.uri)) && (musicTree || !f.path.startsWith(playlists)))
       .sort((a, b) => a.path.localeCompare(b.path));
     set({ personal, listed: true, missing });
+    // Their tags, read in the background (those not read yet): titles, artists and albums fill in as they come.
+    if (own) void readMissing(personal, (f) => b.playUrl(f.uri, f.name));
   },
 }));
 
@@ -807,18 +839,19 @@ export function artistsOf(entries: Record<string, DownloadEntry>): OfflineGroup[
 
 /** The albums with downloads (a whole album or a few of its tracks), newest first. */
 export function albumsOf(entries: Record<string, DownloadEntry>): OfflineGroup[] {
-  const by = new Map<string, { name: string; artist: string; list: DownloadEntry[] }>();
+  const by = new Map<string, { name: string; artist: string; year?: string; list: DownloadEntry[] }>();
   for (const e of Object.values(entries)) {
     if (!e.album?.title) continue;
     const key = e.album.id || `${e.album.artist}|${e.album.title}`;
     const g = by.get(key) ?? { name: e.album.title, artist: e.album.artist, list: [] };
+    g.year ??= e.album.year;
     g.list.push(e);
     by.set(key, g);
   }
   return [...by.entries()]
     .map(([key, g]) => {
       const cover = artOf(g.list);
-      return { key, name: g.name, sub: g.artist, art: cover?.art || cover?.thumb || "", entries: inOrder(g.list) };
+      return { key, name: g.name, sub: g.year ? `${g.artist} · ${g.year}` : g.artist, art: cover?.art || cover?.thumb || "", entries: inOrder(g.list) };
     })
     .sort((a, b) => Math.max(...b.entries.map((e) => e.at)) - Math.max(...a.entries.map((e) => e.at)));
 }

@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { api } from "./api";
 import { isPeriod, type PeriodId } from "./periods";
+import type { FileTags } from "./tags";
 import { useAppearance } from "../stores/appearance";
+import { useFileMeta } from "../stores/fileMeta";
 import { chosen, isLang, useI18n, type Lang } from "../i18n";
 
 // Settings that follow the account to every device, with a server: the accent colour, the colours one saved, the period
@@ -16,6 +18,8 @@ export interface AccountSettings {
   lang: Lang | null;
   /** Colours of one's own; null: never saved on any device. */
   savedColors: string[] | null;
+  /** What one wrote for files of one's own (Edit info), by their path in the music folder; null: never edited. */
+  fileEdits: Record<string, FileTags> | null;
 }
 
 export const useAccountSettings = create<AccountSettings & { loaded: boolean }>(() => ({
@@ -24,6 +28,7 @@ export const useAccountSettings = create<AccountSettings & { loaded: boolean }>(
   greetName: null,
   lang: null,
   savedColors: null,
+  fileEdits: null,
   loaded: false,
 }));
 
@@ -35,7 +40,8 @@ export async function loadAccountSettings() {
     const greetName = typeof s.greetName === "string" ? s.greetName : null;
     const lang = isLang(s.lang) ? s.lang : null;
     const savedColors = Array.isArray(s.savedColors) ? s.savedColors : null;
-    useAccountSettings.setState({ accent: s.accent, profilePeriod, greetName, lang, savedColors, loaded: true });
+    const fileEdits = s.fileEdits && typeof s.fileEdits === "object" && !Array.isArray(s.fileEdits) ? s.fileEdits : null;
+    useAccountSettings.setState({ accent: s.accent, profilePeriod, greetName, lang, savedColors, fileEdits, loaded: true });
     // The account's language here too, kept as this device's choice: the next start opens in it from the first frame.
     if (lang && (lang !== useI18n.getState().lang || chosen() !== lang)) useI18n.getState().setLang(lang);
     // A language picked on this device before it followed the account: it goes to the account, for the others.
@@ -50,6 +56,10 @@ export async function loadAccountSettings() {
     // The colours saved on the account here too; saved here before they followed it: they go to the account.
     if (savedColors && savedColors.join() !== here.savedColors.join()) here.set({ savedColors });
     if (!savedColors && here.savedColors.length) saveAccountSettings({ savedColors: here.savedColors });
+    // The same for the edits of your own files (set on the account's state first, so they aren't sent back).
+    const edits = useFileMeta.getState().edits;
+    if (fileEdits && JSON.stringify(fileEdits) !== JSON.stringify(edits)) useFileMeta.setState({ edits: fileEdits });
+    if (!fileEdits && Object.keys(edits).length) saveAccountSettings({ fileEdits: edits });
   } catch {
     useAccountSettings.setState({ loaded: true });
   }
@@ -83,4 +93,10 @@ useAppearance.subscribe((a, before) => {
       if (name !== useAccountSettings.getState().greetName) saveAccountSettings({ greetName: name });
     }, 800);
   }
+});
+
+// An edit of one of your own files goes to the account, for your other devices with the same folder.
+useFileMeta.subscribe((now, before) => {
+  const s = useAccountSettings.getState();
+  if (s.loaded && now.edits !== before.edits && now.edits !== s.fileEdits) saveAccountSettings({ fileEdits: now.edits });
 });

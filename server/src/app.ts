@@ -174,6 +174,35 @@ interface AccountSettings {
   lang: string | null;
   /** Colours of one's own (Settings > Appearance), #rrggbb; null: never saved on any device. */
   savedColors: string[] | null;
+  /** What one wrote for files of one's own (the web app's Edit info), by their path in the music folder. */
+  fileEdits: Record<string, FileEdit> | null;
+}
+
+interface FileEdit {
+  title?: string;
+  artist?: string;
+  album?: string;
+  albumArtist?: string;
+  year?: string;
+  n?: number;
+}
+
+const FILE_EDITS_MAX = 5000;
+const FILE_TEXT_KEYS = ["title", "artist", "album", "albumArtist"] as const;
+
+function cleanFileEdits(v: unknown): Record<string, FileEdit> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const out: Record<string, FileEdit> = {};
+  for (const [path, raw] of Object.entries(v).slice(0, FILE_EDITS_MAX)) {
+    if (!path || path.length > 500 || !raw || typeof raw !== "object") continue;
+    const r = raw as Record<string, unknown>;
+    const e: FileEdit = {};
+    for (const k of FILE_TEXT_KEYS) if (typeof r[k] === "string" && r[k]) e[k] = (r[k] as string).slice(0, 200);
+    if (typeof r.year === "string" && /^\d{4}$/.test(r.year)) e.year = r.year;
+    if (Number.isInteger(r.n) && (r.n as number) > 0 && (r.n as number) < 1000) e.n = r.n as number;
+    if (Object.keys(e).length) out[path] = e;
+  }
+  return out;
 }
 
 const SAVED_COLORS_MAX = 12;
@@ -190,6 +219,7 @@ function cleanSettings(v: Record<string, unknown>): AccountSettings {
     savedColors: Array.isArray(v.savedColors)
       ? [...new Set(v.savedColors.filter((c): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)).map((c) => c.toLowerCase()))].slice(0, SAVED_COLORS_MAX)
       : null,
+    fileEdits: cleanFileEdits(v.fileEdits),
   };
 }
 
@@ -657,11 +687,12 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     try {
       return cleanSettings(JSON.parse(await fs.promises.readFile(settingsOf(req), "utf8")));
     } catch {
-      return { accent: null, profilePeriod: null, greetName: null, lang: null, savedColors: null };
+      return { accent: null, profilePeriod: null, greetName: null, lang: null, savedColors: null, fileEdits: null };
     }
   };
   app.get("/api/profile/settings", async (req) => readSettings(req));
-  app.put("/api/profile/settings", async (req) => {
+  // Room for the edits of thousands of files of one's own (fileEdits).
+  app.put("/api/profile/settings", { bodyLimit: 4 * 1024 * 1024 }, async (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const next = cleanSettings({ ...(await readSettings(req)), ...body });
     const file = settingsOf(req);

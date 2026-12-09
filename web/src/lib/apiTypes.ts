@@ -1,4 +1,5 @@
 import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, DailyMixSection, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, MoreLink, PlayEntry, Playlist, PlaylistCard, PodcastCard, PodcastPage, Station, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Track, YtPlaylistPage } from "./types";
+import type { FileTags } from "./tags";
 
 /**
  * What the app needs from a backend. The web app and the desktop app talk to the Musikava server over HTTP
@@ -445,6 +446,8 @@ export interface ProfileSettings {
   lang?: string | null;
   /** Colours of one's own; null: never saved on any device. */
   savedColors?: string[] | null;
+  /** What one wrote for files of one's own (stores/fileMeta), by their path; null: never edited on any device. */
+  fileEdits?: Record<string, FileTags> | null;
 }
 
 export type AppPlatform = "android" | "windows" | "linux" | "ios";
