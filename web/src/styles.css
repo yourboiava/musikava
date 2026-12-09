@@ -231,10 +231,35 @@ html:not([data-accent="own"]) .rewind-backdrop {
   }
 
   .scroll-area {
-    scrollbar-width: thin;
-    scrollbar-color: var(--surface-4) transparent;
     /* A list scrolled past its end stops there: the page behind a dialog or a sheet doesn't move. */
     overscroll-behavior: contain;
+  }
+  /*
+   * Only the thumb, no arrows at the ends. Chromium (Electron, Android, Chrome) draws arrows with scrollbar-width set,
+   * and ignores ::-webkit-scrollbar when it is: the standard properties only where the -webkit- ones don't exist.
+   */
+  .scroll-area::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scroll-area::-webkit-scrollbar-button {
+    display: none;
+  }
+  .scroll-area::-webkit-scrollbar-track,
+  .scroll-area::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  .scroll-area::-webkit-scrollbar-thumb {
+    background: var(--surface-4);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    .scroll-area {
+      scrollbar-width: thin;
+      scrollbar-color: var(--surface-4) transparent;
+    }
   }
 
   .safe-bottom {
