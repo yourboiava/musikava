@@ -688,6 +688,7 @@ export const de: Messages = {
       rainbow: "Regenbogen",
       red: "Rot",
       volt: "Volt",
+      green: "Grün",
       mint: "Mint",
       aqua: "Aqua",
       sky: "Himmel",

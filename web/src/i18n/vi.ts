@@ -376,6 +376,7 @@ export const vi: Translation = {
       rainbow: "Cầu vồng",
       red: "Đỏ",
       volt: "Volt",
+      green: "Xanh lá",
       mint: "Bạc hà",
       aqua: "Xanh nước biển",
       sky: "Xanh da trời",

@@ -687,6 +687,7 @@ export const pt: Messages = {
       rainbow: "Arco-íris",
       red: "Vermelho",
       volt: "Volt",
+      green: "Verde",
       mint: "Menta",
       aqua: "Água",
       sky: "Céu",

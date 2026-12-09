@@ -44,6 +44,7 @@ export const ACCENTS = [
   { id: "rainbow", color: DEFAULT_ACCENT },
   { id: "red", color: RED },
   { id: "volt", color: VOLT },
+  { id: "green", color: "#1db954" },
   { id: "mint", color: "#34d399" },
   { id: "aqua", color: "#22d3ee" },
   { id: "sky", color: "#60a5fa" },

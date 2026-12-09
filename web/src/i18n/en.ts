@@ -693,6 +693,7 @@ export const en = {
       rainbow: "Rainbow",
       red: "Red",
       volt: "Volt",
+      green: "Green",
       mint: "Mint",
       aqua: "Aqua",
       sky: "Sky",
