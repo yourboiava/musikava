@@ -27,7 +27,7 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux** 
 - [How it works](#how-it-works)
 - [Features](#features)
 - [Install](#install): [Android](#android) · [Windows](#windows) · [Linux](#linux) · [iPhone](#iphone) · [Docker](#docker)
-- [Guides](#guides): [Accounts](#accounts) · [HTTPS](#https) · [Radio playlist](#radio-playlist) · [Genres](#genres) · [Downloads](#downloads) · [Spotify import](#spotify-import) · [Backup and moving](#backup-and-moving) · [Android Auto](#android-auto) · [CarPlay](#carplay)
+- [Guides](#guides): [Accounts](#accounts) · [HTTPS](#https) · [Radio playlist](#radio-playlist) · [Genres](#genres) · [Downloads](#downloads) · [Music files on the server](#music-files-on-the-server) · [Spotify import](#spotify-import) · [Backup and moving](#backup-and-moving) · [Android Auto](#android-auto) · [CarPlay](#carplay)
 - [Configuration](#configuration)
 - [Troubleshooting](#troubleshooting)
 - [Development](#development)
@@ -56,6 +56,7 @@ The Windows and Linux apps run the same server inside themselves, with their own
 - Switch between audio and the official music video at any time, from the same point; cinema mode, full screen, a floating mini player
 - Video quality up to the server's limit (`MUSIKAVA_VIDEO_MAX_HEIGHT`), changing without a gap
 - Queue with priorities: what you add plays before the rest of the album or radio, **Play next** before everything; drag to reorder, swipe a row on the phone
+- Pick many tracks at once (checkboxes, or a long press on the artwork on a phone): play them, or **...** for the queue, a playlist, favorites, downloads and the server
 - Radio from any track, and an endless radio when the queue ends
 - Timed lyrics ([LRCLIB](https://lrclib.net)), sleep timer, the same volume for every track
 - The next two tracks are fetched ahead, so they start at once
@@ -72,9 +73,12 @@ The Windows and Linux apps run the same server inside themselves, with their own
 **Devices**
 - One library on your server, live on every device; any device can control the one playing (Devices button)
 - [Downloads for offline listening](#downloads) on Android, iPhone, Windows and Linux, plus your own audio files
-- **Android:** Android Auto, Android TV, Share > Musikava from YouTube
+- [Music files on the server](#music-files-on-the-server), shared by every account: your own files uploaded from any device, YouTube tracks saved there; playlists can mix them with YouTube tracks
+- A server without internet still plays its own files and your downloads; what it can't reach is greyed out
+- **Android:** Android Auto, Android TV, Share > Musikava from YouTube, a video goes on in a small window when you leave the app
+- The lock screen and notification show and drive the device that plays, also when the phone controls another one
 - **iPhone:** CarPlay (needs an Apple permission, see [CarPlay](#carplay))
-- **Settings > Update the app:** the server keeps the latest build of each app for its devices
+- **Settings > Update the app:** the server keeps the latest build of each app for its devices; the apps say when a new version is out (on their own, they ask GitHub)
 
 **Look**
 - Light and dark themes, a rainbow or any accent colour (presets, picker, saved colours on your account), configurable Home
@@ -88,6 +92,7 @@ Downloads are in [the latest release](https://github.com/yourboiava/musikava/rel
 |---|---|---|
 | Android 7+ (phone, TV, Auto) | `...-Android.apk` | Yes |
 | Windows 10/11 | `...-Windows.exe` | Yes |
+| Windows 10/11, light (test) | `...-Lite-Setup-...-Windows-x64.exe` | Yes, connected to a server |
 | Linux x64 / arm64 | `...-Linux-x64.AppImage`, `.deb` | **No** |
 | iPhone | `...-iOS.ipa` (not signed) | **No** |
 | Server | `ghcr.io/yourboiava/musikava:latest` | Yes |
@@ -105,6 +110,8 @@ To open YouTube links in Musikava: **Settings > Apps > Musikava > Open by defaul
 ### Windows
 
 Run the installer. It installs for your user only (no admin), and keeps the library when updating. "Windows protected your PC": **More info > Run anyway** (the installer isn't code-signed). On first start the app downloads yt-dlp, Deno and FFmpeg. Data lives in `%APPDATA%\Musikava` (moved from `%APPDATA%\Musike` at the first start of 1.0), never deleted by updates or uninstalling; a copy of the library is kept before each update in `backups`.
+
+**Light app (test):** `Musikava-Lite-Setup-<version>-Windows-x64.exe` is the same app in a much smaller shell (Tauri and Windows' own WebView2 instead of Electron, about 4 MB to download). On its own it downloads Node at the first start. It shares `%APPDATA%\Musikava` with the Electron app: don't run both on their own at the same time. A Last.fm key saved by the Electron app must be entered again. It will replace the Electron app in a later release.
 
 ### Linux
 
@@ -220,6 +227,26 @@ In the Android, iPhone, Windows and Linux apps: **Download** on a track, album o
 - **Your own music:** audio files from a folder of yours show in **Offline > Your files**.
 - From the server when connected to one, straight from YouTube otherwise.
 
+### Music files on the server
+
+Music kept on the server, for every account: **Offline > On the server**. Two ways in:
+
+- **Your own files:** **Upload to the server** in a file's menu (Offline > Your files), from any device, in pieces of 4 MB (big files too). Or copy them by hand into the music folder: the server reads it at start and every 15 minutes.
+- **YouTube tracks:** **Save on the server** in a track's menu: the server downloads it and plays it from its disk from then on.
+
+They play on every device, download like any track, and go in favorites and playlists next to YouTube tracks. The one who uploaded a file (or an admin) can edit its info and cover, or delete it. A file of your own on a phone plays on another device only once it's on the server. Off until both folders are set (and the library is in SQLite, the default):
+
+```yaml
+    volumes:
+      - /media/music:/music   # uploads and your own files
+      - /media/saved:/saved   # tracks saved from YouTube
+    environment:
+      MUSIKAVA_MUSIC_DIR: "/music"
+      MUSIKAVA_SAVED_DIR: "/saved"
+```
+
+The container runs as user 1000: `sudo chown -R 1000:1000 /media/music /media/saved` on the host.
+
 ### Spotify import
 
 1. **Settings > Import from Spotify > Open Exportify**, sign in and **Export All** (a zip of CSV files).
@@ -264,6 +291,7 @@ Server environment variables, all optional:
 | `MUSIKAVA_VIDEO_MAX_HEIGHT` | `1080` | Highest video quality (`2160` for 4K) |
 | `MUSIKAVA_BACKUPS` | `7` | Daily library copies kept (0: none) |
 | `MUSIKAVA_LIBRARY` | automatic | `sqlite` or `json` |
+| `MUSIKAVA_MUSIC_DIR` / `MUSIKAVA_SAVED_DIR` | | [Music files on the server](#music-files-on-the-server): uploads and own files / tracks saved from YouTube |
 | `MUSIKAVA_LASTFM_KEY` | | Last.fm key (Pro), optional |
 | `MUSIKAVA_UPDATE_REPO` | `yourboiava/musikava` | Repository whose builds the server keeps for **Update the app** (empty: off) |
 | `MUSIKAVA_UPDATE_CHANNEL` | `release` | `community`: the `community-build` prerelease, rebuilt on every push to `community` (for a test server) |

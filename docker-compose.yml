@@ -13,6 +13,10 @@ services:
     volumes:
       - musikava-data:/data # library: playlists, favorites, history (from musike-data: see the 1.0 release notes)
       - musikava-cache:/cache # HD videos already downloaded
+      # Music files on the server, for every account (README, "Music files on the server"), with the two
+      # MUSIKAVA_*_DIR below; the folders owned by user 1000 (sudo chown -R 1000:1000 /media/music /media/saved).
+      # - /media/music:/music
+      # - /media/saved:/saved
     environment:
       # Accounts, each with its own library: open Musikava and create the admin, with the setup code from
       # "docker logs musikava".
@@ -34,6 +38,8 @@ services:
       # MUSIKAVA_VIDEO_MAX_HEIGHT: "2160" # offer video up to 4K (default 1080)
       # MUSIKAVA_BACKUPS: "14"            # daily library copies kept in /data/backups (default 7)
       # YTDLP_CHANNEL: "nightly"   # keeps yt-dlp up to date on that channel
+      # MUSIKAVA_MUSIC_DIR: "/music"     # uploads and files of your own (with the volumes above)
+      # MUSIKAVA_SAVED_DIR: "/saved"     # tracks saved from YouTube
       # Caddy is the proxy in front: it says which address and protocol (https) each request came with.
       MUSIKAVA_TRUST_PROXY: "true"
     depends_on: [pot]
