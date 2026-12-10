@@ -1678,7 +1678,8 @@ document.addEventListener("visibilitychange", () => document.visibilityState ===
 
 // Media Session: lock-screen, headset and notification controls.
 
-function setMetadata(track: Track) {
+/** The phone's notification and lock screen: the track shown (the other device's while this one controls it). */
+function systemTrack(track: Track) {
   systemMedia?.setTrack({
     title: track.title,
     artist: track.artist,
@@ -1686,6 +1687,10 @@ function setMetadata(track: Track) {
     artwork: track.art || track.thumb,
     duration: track.duration || undefined,
   });
+}
+
+function setMetadata(track: Track) {
+  if (!usePlayer.getState().remote) systemTrack(track);
   if (!("mediaSession" in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({
     title: track.title,
@@ -1705,7 +1710,9 @@ function setMetadata(track: Track) {
  *  reporting a pause between tracks would let Android stop the app in the background. */
 function syncSystemMedia() {
   if (!systemMedia) return;
-  const { status, position, duration } = usePlayer.getState();
+  const s = usePlayer.getState();
+  if (s.remote) return systemMedia.setState({ playing: s.remote.playing, position: s.remote.position, duration: s.remote.duration });
+  const { status, position, duration } = s;
   systemMedia.setState({ playing: status === "playing" || status === "loading", position, duration });
 }
 
@@ -1738,26 +1745,34 @@ systemMedia?.onCarConnection?.((on) => {
 
 if (systemMedia) {
   const p = () => usePlayer.getState();
-  // The notification, the lock screen and headphone or car buttons show and drive this device's own player, even
-  // while it controls another device.
-  systemMedia.onAction((action, position) =>
-    locally(() => {
-      if (action === "otherAudioEnded") {
-        // The app that took the sound is quiet again: the music goes on, unless the person did something since.
-        const at = interruptedAt;
-        stopWaitingForOthers();
-        if (at && Date.now() - at < INTERRUPTION_MAX_MS && p().status === "paused") p().toggle();
-        return;
-      }
-      // A button pressed (even Pause while already paused) is the person's choice: no going on by itself after.
+  // The notification, the lock screen and headphone or car buttons show and drive the device that plays: this one,
+  // or the one it controls (Spotify Connect's way). Without that, they showed this phone's stopped player, unusable.
+  systemMedia.onAction((action, position) => {
+    if (action === "otherAudioEnded") {
+      // The app that took the sound is quiet again: the music goes on, unless the person did something since.
+      const at = interruptedAt;
       stopWaitingForOthers();
-      if (action === "play" && p().status !== "playing") p().toggle();
-      else if (action === "pause" && p().status === "playing") p().toggle();
-      else if (action === "next") p().next();
-      else if (action === "previous") p().prev();
-      else if (action === "seek" && position != null) p().seek(position);
-    }),
-  );
+      if (at && Date.now() - at < INTERRUPTION_MAX_MS && p().status === "paused") locally(() => p().toggle());
+      return;
+    }
+    // A button pressed (even Pause while already paused) is the person's choice: no going on by itself after.
+    stopWaitingForOthers();
+    const status = selectShownStatus(p());
+    if (action === "play" && status !== "playing") p().toggle();
+    else if (action === "pause" && status === "playing") p().toggle();
+    else if (action === "next") p().next();
+    else if (action === "previous") p().prev();
+    else if (action === "seek" && position != null) p().seek(position);
+  });
+  // Controlling another device, or no longer: the lock screen follows its track, its play/pause and where it is.
+  usePlayer.subscribe((s, prev) => {
+    if (!s.remote && !prev.remote) return;
+    const shown = selectShown(s);
+    if (!!s.remote !== !!prev.remote || shown?.id !== selectShown(prev)?.id) {
+      if (shown) systemTrack(shown);
+    }
+    syncSystemMedia();
+  });
 }
 
 if ("mediaSession" in navigator) {
