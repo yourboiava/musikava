@@ -37,6 +37,7 @@ import {
   ytPlaylist,
   YT_PLAYLIST_ID,
 } from "./browse.js";
+import { oneAtATime, writeAtomic } from "./atomicWrite.js";
 import { config } from "./config.js";
 import {
   allGenres,
@@ -772,13 +773,14 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // Room for the edits of thousands of files of one's own (fileEdits).
   app.put("/api/profile/settings", { bodyLimit: 4 * 1024 * 1024 }, async (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const next = cleanSettings({ ...(await readSettings(req)), ...body });
     const file = settingsOf(req);
-    await fs.promises.mkdir(path.dirname(file), { recursive: true });
-    // Written whole, then renamed over: a stop halfway never leaves a cut file (read back as no settings at all).
-    await fs.promises.writeFile(`${file}.tmp`, JSON.stringify(next));
-    await fs.promises.rename(`${file}.tmp`, file);
-    return next;
+    // One save at a time per account: two devices saving together neither collide nor drop each other's change.
+    return oneAtATime(file, async () => {
+      const next = cleanSettings({ ...(await readSettings(req)), ...body });
+      await fs.promises.mkdir(path.dirname(file), { recursive: true });
+      await writeAtomic(file, JSON.stringify(next));
+      return next;
+    });
   });
 
   // The apps' latest builds (appUpdates.ts): what there is, a link the system's browser can open, and the file.

@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { createHash } from "node:crypto";
+import { writeAtomic } from "./atomicWrite.js";
 import { assetsOf, emptyFiles, fetchRelease, githubFiles, PLATFORMS, versionOf, type AppFile, type AppFiles, type Platform } from "./appReleases.js";
 
 /**
@@ -37,8 +38,7 @@ export function appUpdates(dataDir: string, repo: string, channel: "release" | "
   };
 
   const write = async (files: AppFiles) => {
-    await fs.promises.writeFile(path.join(dir, `${MANIFEST}.tmp`), JSON.stringify(files));
-    await fs.promises.rename(path.join(dir, `${MANIFEST}.tmp`), path.join(dir, MANIFEST));
+    await writeAtomic(path.join(dir, MANIFEST), JSON.stringify(files));
   };
 
   /**
