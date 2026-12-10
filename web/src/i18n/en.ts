@@ -551,6 +551,9 @@ export const en = {
     countShort: (n: number, total: number) => `${n} of ${total}`,
     count: (n: number, total: number) => `${n} of ${count(total, "song", "songs")}`,
     remove: "Remove",
+    more: "More actions",
+    playNextDone: (n: number) => `${count(n, "song", "songs")} play next`,
+    queuedDone: (n: number) => `${count(n, "song", "songs")} added to the queue`,
   },
 
   genre: {

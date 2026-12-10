@@ -547,6 +547,9 @@ export const es: Messages = {
     countShort: (n, total) => `${n} de ${total}`,
     count: (n, total) => `${n} de ${count(total, "canción", "canciones")}`,
     remove: "Quitar",
+    more: "Más acciones",
+    playNextDone: (n) => `${count(n, "canción suena", "canciones suenan")} a continuación`,
+    queuedDone: (n) => `${count(n, "canción añadida", "canciones añadidas")} a la cola`,
   },
 
   genre: {

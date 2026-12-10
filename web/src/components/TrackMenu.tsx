@@ -79,7 +79,7 @@ async function saveOnServer(track: Track) {
  * The file behind a play address, read a piece at a time with Range (every platform's address answers it), so a big
  * file is never whole in memory. An address that ignores Range: read whole once.
  */
-async function rangedSource(src: string): Promise<UploadSource> {
+export async function rangedSource(src: string): Promise<UploadSource> {
   const head = await fetch(src, { headers: { Range: "bytes=0-0" }, cache: "no-store" });
   const total = Number(/\/(\d+)$/.exec(head.headers.get("content-range") ?? "")?.[1]);
   if (head.status !== 206 || !Number.isFinite(total)) {

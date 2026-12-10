@@ -547,6 +547,9 @@ export const fr: Messages = {
     countShort: (n, total) => `${n} sur ${total}`,
     count: (n, total) => `${n} sur ${count(total, "morceau", "morceaux")}`,
     remove: "Retirer",
+    more: "Plus d'actions",
+    playNextDone: (n) => `${count(n, "titre sera lu", "titres seront lus")} ensuite`,
+    queuedDone: (n) => `${count(n, "titre ajouté", "titres ajoutés")} à la file d'attente`,
   },
 
   genre: {

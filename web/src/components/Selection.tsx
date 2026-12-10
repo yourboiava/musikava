@@ -1,11 +1,11 @@
-import { CheckIcon, DownloadSimpleIcon, HeartIcon, PlayIcon, PlaylistIcon, VideoCameraIcon } from "@phosphor-icons/react";
+import { CheckIcon, HeartIcon, PlayIcon, VideoCameraIcon } from "@phosphor-icons/react";
 import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { TOUCH, useMediaQuery } from "../hooks/useMediaQuery";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { isShownTrack, usePlayer } from "../player/player";
-import { availableNow, useAvailability, useDownloads } from "../stores/downloads";
+import { availableNow, useAvailability } from "../stores/downloads";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
 import { useUi } from "../stores/ui";
@@ -14,6 +14,7 @@ import { swipeToQueue } from "./swipeActions";
 import { Swipe } from "./Swipe";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
+import { SelectionMenu } from "./SelectionMenu";
 
 /** Was this right click or long press on `el`? (On a phone's long press the event carries the finger's position.) */
 export function pressedOn(el: Element | null, e: MouseEvent) {
@@ -46,7 +47,7 @@ export function Action({
   icon: ReactNode;
   label: string;
   phoneLabel?: string;
-  onClick: () => void;
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   primary?: boolean;
 }) {
@@ -86,7 +87,7 @@ export function SelectedCount({ n, total }: { n: number; total: number }) {
 }
 
 /**
- * Sticky bar under the page header: select all, then play, favorite or add the selection to a playlist.
+ * Sticky bar under the page header: select all, then play the selection or open its "..." menu (queue, playlist, favorites, downloads, the server).
  * With nothing selected, "Play all" plays every track, and the actions that need a selection stay hidden
  * (greyed out, they looked like buttons that do nothing).
  */
@@ -97,7 +98,7 @@ export function SelectionBar({
   onToggleAll,
   label,
   className,
-  extra,
+  onRemove,
   noFavorite,
   noPageHeader,
 }: {
@@ -107,17 +108,14 @@ export function SelectionBar({
   onToggleAll: () => void;
   label: ReactNode;
   className?: string;
-  /** More actions for the picked tracks (e.g. remove them from this playlist). */
-  extra?: ReactNode;
+  /** Takes the picked tracks out of this list (a playlist, favorites): a "Remove" in the "..." menu. */
+  onRemove?: (chosen: Track[]) => void;
   /** No "Favorite" (on the Favorites page itself). */
   noFavorite?: boolean;
   /** The page has no header bar on a computer (a hero title instead): the bar sticks to the very top there. */
   noPageHeader?: boolean;
 }) {
   const playList = usePlayer((s) => s.playList);
-  const addFavorites = useLibrary((s) => s.addFavorites);
-  const openAddToPlaylist = useUi((s) => s.openAddToPlaylist);
-  const canDownload = useDownloads((s) => s.supported);
   const toPlay = chosen.length ? chosen : all;
   const t = useT();
 
@@ -150,16 +148,7 @@ export function SelectionBar({
           disabled={!toPlay.length}
           onClick={() => playList(toPlay, 0)}
         />
-        {chosen.length > 0 && (
-          <>
-            {!noFavorite && <Action icon={<HeartIcon size={16} />} label={t.common.favorite} onClick={() => void addFavorites(chosen)} />}
-            <Action icon={<PlaylistIcon size={16} />} label={t.common.playlist} onClick={() => openAddToPlaylist(chosen)} />
-            {canDownload && (
-              <Action icon={<DownloadSimpleIcon size={16} />} label={t.downloads.download} onClick={() => void useDownloads.getState().download(chosen)} />
-            )}
-            {extra}
-          </>
-        )}
+        {chosen.length > 0 && <SelectionMenu chosen={chosen} noFavorite={noFavorite} onRemove={onRemove} />}
       </div>
     </div>
   );

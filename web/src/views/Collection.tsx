@@ -9,7 +9,6 @@ import { Artwork } from "../components/Artwork";
 import { Modal } from "../components/Modal";
 import { ReorderList } from "../components/ReorderList";
 import { EmptyState, PageHeader } from "../components/Page";
-import { Action } from "../components/Selection";
 import { TrackList } from "../components/TrackList";
 import { useT } from "../i18n";
 import { cn, shuffled } from "../lib/format";
@@ -251,21 +250,15 @@ export default function Collection({ kind }: Props) {
             selection={{
               noFavorite: kind === "favorites",
               noPageHeader: true,
-              extra:
+              remove:
                 kind === "history"
                   ? undefined
-                  : (chosen, done) => (
-                      <Action
-                        icon={<TrashIcon size={16} />}
-                        label={t.selection.remove}
-                        onClick={() => {
-                          const ids = chosen.map((x) => x.id);
-                          done();
-                          if (kind === "favorites") void lib.removeFavorites(ids);
-                          else if (playlist) void lib.removeManyFromPlaylist(playlist.id, ids);
-                        }}
-                      />
-                    ),
+                  : (chosen, done) => {
+                      const ids = chosen.map((x) => x.id);
+                      done();
+                      if (kind === "favorites") void lib.removeFavorites(ids);
+                      else if (playlist) void lib.removeManyFromPlaylist(playlist.id, ids);
+                    },
             }}
           />
         ) : (

@@ -153,8 +153,9 @@ interface PlayerState {
    */
   playFrom: (tracks: Track[], start: number) => void;
   playTrack: (track: Track) => void;
-  playNext: (track: Track) => void;
-  addToQueue: (track: Track) => void;
+  /** One track, or several picked together (kept in their order, one message for all). */
+  playNext: (track: Track | Track[]) => void;
+  addToQueue: (track: Track | Track[]) => void;
   removeAt: (i: number) => void;
   jumpTo: (i: number) => void;
   clearUpcoming: () => void;
@@ -1276,41 +1277,50 @@ export const usePlayer = create<PlayerState>((set, get) => {
     },
 
     playNext: (track) => {
+      const tracks = Array.isArray(track) ? track : [track];
+      if (!tracks.length) return;
+      const t = getT();
+      const said = () => toast(tracks.length === 1 ? t.player.playsNext(tracks[0].title) : t.selection.playNextDone(tracks.length));
       const r = elsewhere();
       if (r) {
-        r.playNext(track);
-        return toast(getT().player.playsNext(track.title));
+        // Each goes right after the current one: the last first keeps them in order.
+        for (const x of [...tracks].reverse()) r.playNext(x);
+        return said();
       }
       const s = get();
-      if (!s.queue.length) return get().playList([track]);
+      if (!s.queue.length) return get().playList(tracks);
       const insert = s.index + 1;
-      const entry = { ...track };
-      byYou.add(entry);
+      const entries = tracks.map((x) => ({ ...x }));
+      for (const e of entries) byYou.add(e);
       set({
-        queue: [...s.queue.slice(0, insert), entry, ...s.queue.slice(insert)],
-        original: s.original ? [...s.original, entry] : null,
+        queue: [...s.queue.slice(0, insert), ...entries, ...s.queue.slice(insert)],
+        original: s.original ? [...s.original, ...entries] : null,
       });
-      toast(getT().player.playsNext(track.title));
+      said();
     },
 
     addToQueue: (track) => {
+      const tracks = Array.isArray(track) ? track : [track];
+      if (!tracks.length) return;
+      const t = getT();
+      const said = () => toast(tracks.length === 1 ? t.player.addedToQueue(tracks[0].title) : t.selection.queuedDone(tracks.length));
       const r = elsewhere();
       if (r) {
-        r.addToQueue(track);
-        return toast(getT().player.addedToQueue(track.title));
+        for (const x of tracks) r.addToQueue(x);
+        return said();
       }
       const s = get();
-      if (!s.queue.length) return get().playList([track]);
+      if (!s.queue.length) return get().playList(tracks);
       // After what you queued before, ahead of the rest of the album or playlist and of what a radio added.
       const insert = afterYours(s.queue, s.index);
-      const entry = { ...track };
-      byYou.add(entry);
+      const entries = tracks.map((x) => ({ ...x }));
+      for (const e of entries) byYou.add(e);
       set({
-        queue: [...s.queue.slice(0, insert), entry, ...s.queue.slice(insert)],
-        original: s.original ? [...s.original, entry] : null,
+        queue: [...s.queue.slice(0, insert), ...entries, ...s.queue.slice(insert)],
+        original: s.original ? [...s.original, ...entries] : null,
       });
       warmUpcoming();
-      toast(getT().player.addedToQueue(track.title));
+      said();
     },
 
     reorderUpcoming: (tracks) => {

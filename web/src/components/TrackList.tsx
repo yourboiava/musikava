@@ -1,5 +1,5 @@
 import { ClockIcon, DotsThreeIcon, HeartIcon, VideoCameraIcon } from "@phosphor-icons/react";
-import { memo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { memo, useRef, useState, type MouseEvent } from "react";
 import { TOUCH, useMediaQuery } from "../hooks/useMediaQuery";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
@@ -207,8 +207,8 @@ const TrackRow = memo(function TrackRow({
 
 /** Picking tracks from a list (Favorites, your playlists, history): the selection bar's extras. */
 export interface ListSelection {
-  /** More actions for the picked tracks, e.g. removing them; `done` clears the selection. */
-  extra?: (chosen: Track[], done: () => void) => ReactNode;
+  /** Takes the picked tracks out of this list (the "..." menu's "Remove"); `done` clears the selection. */
+  remove?: (chosen: Track[], done: () => void) => void;
   /** No "Favorite" action (the Favorites page itself). */
   noFavorite?: boolean;
   /** The page shows no header bar on a computer: the selection bar sticks to the top. */
@@ -287,7 +287,7 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
           label={chosen.length ? <SelectedCount n={chosen.length} total={tracks.length} /> : <Short phone={t.selection.all} wide={t.selection.selectAll} />}
           noFavorite={selection?.noFavorite}
           noPageHeader={selection?.noPageHeader}
-          extra={selection?.extra?.(chosen, () => setPicked(new Set()))}
+          onRemove={selection?.remove ? (c) => selection.remove?.(c, () => setPicked(new Set())) : undefined}
         />
       )}
       {header && (
