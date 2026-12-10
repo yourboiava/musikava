@@ -196,6 +196,27 @@ const MIGRATIONS: string[] = [
     at INTEGER NOT NULL
   );
   `,
+  `
+  -- Music files on the server (serverFiles.ts), shared by every account: 'own' under MUSIKAVA_MUSIC_DIR, 'saved' from
+  -- YouTube under MUSIKAVA_SAVED_DIR. path is relative to that folder; owner NULL for a file put there by hand. tags
+  -- (as read from the file) and edits (made in the app) are JSON; the file itself is never changed.
+  CREATE TABLE server_files (
+    id           TEXT    PRIMARY KEY,
+    kind         TEXT    NOT NULL CHECK (kind IN ('own', 'saved')),
+    path         TEXT    NOT NULL,
+    owner        INTEGER REFERENCES users (id) ON DELETE SET NULL,
+    video_id     TEXT,
+    tags         TEXT    NOT NULL DEFAULT '{}',
+    edits        TEXT    NOT NULL DEFAULT '{}',
+    custom_cover INTEGER NOT NULL DEFAULT 0,
+    duration     INTEGER NOT NULL DEFAULT 0,
+    size         INTEGER NOT NULL,
+    mtime        INTEGER NOT NULL,
+    added_at     INTEGER NOT NULL,
+    UNIQUE (kind, path)
+  );
+  CREATE INDEX server_files_video ON server_files (video_id);
+  `,
 ];
 
 /** node:sqlite, loaded only when used. Its one-time "experimental feature" warning stays out of the logs. */

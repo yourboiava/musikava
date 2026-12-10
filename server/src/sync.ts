@@ -107,7 +107,8 @@ export interface DeviceInfo {
 }
 
 /** What changed in an account's library: the lists (favorites, saved, playlists), the Recent list, the history. */
-export type LibraryPart = "library" | "recent" | "history" | "settings";
+/** "files": the music files on the server (serverFiles.ts), the same for every account. */
+export type LibraryPart = "library" | "recent" | "history" | "settings" | "files";
 
 export type ServerMessage =
   | { type: "devices"; you: string; active: string | null; devices: DeviceInfo[] }
@@ -493,6 +494,11 @@ export function syncHub(opts: SyncOptions = {}) {
       c.parts.add(part);
       c.from.add(from ?? "");
       if (history) c.history = history;
+    },
+
+    /** A change for every account (the files on the server): each one's devices are told, but the one that made it. */
+    changedForAll(part: LibraryPart, from?: string) {
+      for (const user of accounts.keys()) this.changed(user, part, from);
     },
 
     /** Devices connected right now, all accounts together. */

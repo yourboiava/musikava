@@ -7,6 +7,14 @@ export type Lang = "en" | "pt-BR" | "it" | "vi" | "de" | "fr" | "es";
 type Params = Record<string, string | number>;
 
 const en = {
+  fileNotFound: "File not found.",
+  notMusicFile: "Not a music file Musikava plays (MP3, M4A, AAC, FLAC, OGG, Opus, WAV).",
+  fileTooBig: "The file is too big (300 MB at most).",
+  fileEmpty: "The file is empty.",
+  fileNotYours: "Only who added this file can change it.",
+  fileNotYoursDelete: "Only who added this file, or an admin, can delete it.",
+  saveFailed: "The track couldn't be fetched from YouTube.",
+  filesOff: "Files on the server are off (MUSIKAVA_MUSIC_DIR and MUSIKAVA_SAVED_DIR).",
   invalidVideoId: "Invalid video ID.",
   badImage: "That image can't be used: a JPEG, PNG or WebP under 500 KB.",
   emptyQuery: "Type something to search.",
@@ -103,6 +111,14 @@ const en = {
 export type MsgKey = keyof typeof en;
 
 const pt: Record<MsgKey, string> = {
+  fileNotFound: "Arquivo não encontrado.",
+  notMusicFile: "Não é um arquivo de música que o Musikava toca (MP3, M4A, AAC, FLAC, OGG, Opus, WAV).",
+  fileTooBig: "O arquivo é grande demais (no máximo 300 MB).",
+  fileEmpty: "O arquivo está vazio.",
+  fileNotYours: "Só quem adicionou este arquivo pode alterá-lo.",
+  fileNotYoursDelete: "Só quem adicionou este arquivo, ou um admin, pode apagá-lo.",
+  saveFailed: "Não foi possível baixar a faixa do YouTube.",
+  filesOff: "Os arquivos no servidor estão desligados (MUSIKAVA_MUSIC_DIR e MUSIKAVA_SAVED_DIR).",
   invalidVideoId: "ID de vídeo inválido.",
   badImage: "Essa imagem não pode ser usada: um JPEG, PNG ou WebP com menos de 500 KB.",
   emptyQuery: "Digite algo para buscar.",
@@ -197,6 +213,14 @@ const pt: Record<MsgKey, string> = {
 };
 
 const it: Record<MsgKey, string> = {
+  fileNotFound: "File non trovato.",
+  notMusicFile: "Non è un file musicale che Musikava riproduce (MP3, M4A, AAC, FLAC, OGG, Opus, WAV).",
+  fileTooBig: "Il file è troppo grande (al massimo 300 MB).",
+  fileEmpty: "Il file è vuoto.",
+  fileNotYours: "Solo chi ha aggiunto questo file può modificarlo.",
+  fileNotYoursDelete: "Solo chi ha aggiunto questo file, o un admin, può eliminarlo.",
+  saveFailed: "Non è stato possibile scaricare il brano da YouTube.",
+  filesOff: "I file sul server sono spenti (MUSIKAVA_MUSIC_DIR e MUSIKAVA_SAVED_DIR).",
   invalidVideoId: "ID video non valido.",
   emptyQuery: "Scrivi qualcosa per cercare.",
   searchFailed: "La ricerca non è disponibile al momento ({detail}). Riprova tra un istante.",
@@ -344,6 +368,14 @@ const vi: Partial<Record<MsgKey, string>> = {
 };
 
 const de: Record<MsgKey, string> = {
+  fileNotFound: "Datei nicht gefunden.",
+  notMusicFile: "Keine Musikdatei, die Musikava abspielt (MP3, M4A, AAC, FLAC, OGG, Opus, WAV).",
+  fileTooBig: "Die Datei ist zu groß (höchstens 300 MB).",
+  fileEmpty: "Die Datei ist leer.",
+  fileNotYours: "Nur wer diese Datei hinzugefügt hat, kann sie ändern.",
+  fileNotYoursDelete: "Nur wer diese Datei hinzugefügt hat, oder ein Admin, kann sie löschen.",
+  saveFailed: "Der Titel konnte nicht von YouTube geladen werden.",
+  filesOff: "Dateien auf dem Server sind aus (MUSIKAVA_MUSIC_DIR und MUSIKAVA_SAVED_DIR).",
   invalidVideoId: "Ungültige Video-ID.",
   badImage: "Dieses Bild geht nicht: JPEG, PNG oder WebP unter 500 KB.",
   emptyQuery: "Gib etwas ein, um zu suchen.",
@@ -438,6 +470,14 @@ const de: Record<MsgKey, string> = {
 };
 
 const fr: Record<MsgKey, string> = {
+  fileNotFound: "Fichier introuvable.",
+  notMusicFile: "Ce n'est pas un fichier musical que Musikava lit (MP3, M4A, AAC, FLAC, OGG, Opus, WAV).",
+  fileTooBig: "Le fichier est trop gros (300 Mo au plus).",
+  fileEmpty: "Le fichier est vide.",
+  fileNotYours: "Seule la personne qui a ajouté ce fichier peut le modifier.",
+  fileNotYoursDelete: "Seule la personne qui a ajouté ce fichier, ou un admin, peut le supprimer.",
+  saveFailed: "Le titre n'a pas pu être récupéré sur YouTube.",
+  filesOff: "Les fichiers sur le serveur sont désactivés (MUSIKAVA_MUSIC_DIR et MUSIKAVA_SAVED_DIR).",
   invalidVideoId: "ID de vidéo non valide.",
   badImage: "Cette image ne peut pas être utilisée : il faut un JPEG, PNG ou WebP de moins de 500 Ko.",
   emptyQuery: "Tape quelque chose pour rechercher.",
@@ -532,6 +572,14 @@ const fr: Record<MsgKey, string> = {
 };
 
 const es: Record<MsgKey, string> = {
+  fileNotFound: "Archivo no encontrado.",
+  notMusicFile: "No es un archivo de música que Musikava reproduzca (MP3, M4A, AAC, FLAC, OGG, Opus, WAV).",
+  fileTooBig: "El archivo es demasiado grande (300 MB como máximo).",
+  fileEmpty: "El archivo está vacío.",
+  fileNotYours: "Solo quien añadió este archivo puede cambiarlo.",
+  fileNotYoursDelete: "Solo quien añadió este archivo, o un admin, puede borrarlo.",
+  saveFailed: "No se pudo obtener la pista de YouTube.",
+  filesOff: "Los archivos en el servidor están desactivados (MUSIKAVA_MUSIC_DIR y MUSIKAVA_SAVED_DIR).",
   invalidVideoId: "ID de video no válido.",
   badImage: "No se puede usar esa imagen: tiene que ser JPEG, PNG o WebP de menos de 500 KB.",
   emptyQuery: "Escribe algo para buscar.",

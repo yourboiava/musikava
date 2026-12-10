@@ -57,6 +57,13 @@ export const config = {
   allowedOrigins: (process.env.MUSIKAVA_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   /** Where the library lives: "sqlite" (data/musikava.db) or "json" (data/library.json). Unset: SQLite when Node has it. */
   library: (["sqlite", "json"].includes(process.env.MUSIKAVA_LIBRARY ?? "") ? process.env.MUSIKAVA_LIBRARY : "auto") as "sqlite" | "json" | "auto",
+  /**
+   * Music files on the server, for every account (Offline > On the server): MUSIKAVA_MUSIC_DIR holds the ones uploaded
+   * from the apps or put there by hand, MUSIKAVA_SAVED_DIR the tracks the server saves from YouTube. Both needed, and
+   * the library in SQLite; unset, the feature is off.
+   */
+  musicDir: process.env.MUSIKAVA_MUSIC_DIR || null,
+  savedDir: process.env.MUSIKAVA_SAVED_DIR || null,
   cacheDir: process.env.MUSIKAVA_CACHE_DIR ?? path.join(root, "cache"),
   /** HD video cache limit; least recently played videos are evicted first. */
   cacheMaxBytes: Number(process.env.MUSIKAVA_CACHE_MAX_MB ?? 2048) * 1024 * 1024,

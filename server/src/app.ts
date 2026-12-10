@@ -65,6 +65,8 @@ import { appUpdates, isPlatform } from "./appUpdates.js";
 import { openServerLibrary } from "./storage.js";
 import { proxyStream, serveFile, serveHead } from "./stream.js";
 import { syncHub, type LibraryPart } from "./sync.js";
+import { FILE_ID, sanitizeEdits, serverFiles, type Who } from "./serverFiles.js";
+import type { Readable } from "node:stream";
 import { langOf, msg, tr } from "./i18n.js";
 import { searchLive } from "./live.js";
 import { serveLive } from "./liveStream.js";
@@ -113,8 +115,16 @@ const sessionCookie = (token: string, secure: boolean, maxAge: number) =>
   `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 
 /** Routes that work signed out (health: Docker's check), and the ones left while a new password is due. */
-const OPEN = new Set(["/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/setup", "/api/auth/logout"]);
+// A file's cover: <img> can't send a session, and the id (random, only listed to those signed in) is the key.
+const OPEN = new Set(["/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/setup", "/api/auth/logout", "/api/files/:fid/cover"]);
 const WHILE_PASSWORD_DUE = new Set(["/api/auth/status", "/api/auth/password", "/api/auth/logout"]);
+
+/** A track the stream route plays: a YouTube one, or a music file on the server ("srv:..."). */
+function playableId(params: unknown): string {
+  const id = (params as { id?: string }).id ?? "";
+  if (!VIDEO_ID.test(id) && !FILE_ID.test(id)) throw new HttpError(400, msg("invalidVideoId"));
+  return id;
+}
 
 function videoId(params: unknown): string {
   const id = (params as { id?: string }).id ?? "";
@@ -292,6 +302,24 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   const checkingPassword = passwordGate();
   /** Each signed-in user's own library; the one library when accounts are off. */
   const libOf = (req: FastifyRequest) => (req.user ? store.forUser(req.user.id) : store.library);
+  /** Music files on the server (serverFiles.ts): only with both folders set and the library in SQLite. */
+  const files =
+    config.musicDir && config.savedDir && store.db
+      ? serverFiles(store.db, {
+          musicDir: config.musicDir,
+          savedDir: config.savedDir,
+          dataDir: config.dataDir,
+          audioOf: async (id) => {
+            await cacheAudio(id);
+            return cachedAudio(id);
+          },
+        })
+      : null;
+  // Files put in the folders by hand show up at start and every quarter of an hour.
+  const scanFiles = () => files?.scan().catch((err) => console.error("Music folders not read:", err));
+  void scanFiles();
+  const keepScanning = files ? setInterval(scanFiles, 15 * 60_000) : null;
+  keepScanning?.unref();
 
   const found = await refreshTools();
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "warn" }, trustProxy: config.trustProxy });
@@ -898,6 +926,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
    * it's its turn it plays from the server's disk, at once. The player asks for the next tracks of its queue.
    */
   app.post("/api/prefetch/:id/audio", async (req, reply) => {
+    // A file on the server is on its disk already.
+    if (FILE_ID.test(playableId(req.params))) return reply.code(202).send({ queued: false });
     const id = videoId(req.params);
     cacheAudio(id).catch((err) => req.log.debug({ videoId: id, err: String(err) }, "Audio fetched ahead failed"));
     return reply.code(202).send({ queued: true });
@@ -908,13 +938,18 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
    * starts at once. The answer doesn't wait for it.
    */
   app.post("/api/warm/:id/audio", async (req, reply) => {
+    if (FILE_ID.test(playableId(req.params))) return reply.code(202).send({ queued: false });
     warmAudio(videoId(req.params));
     return reply.code(202).send({ queued: true });
   });
 
   /** From the cache when it was fetched ahead, its first bytes from memory when warmed, else from YouTube. */
   app.get("/api/stream/:id/audio", async (req, reply) => {
-    const id = videoId(req.params);
+    const id = playableId(req.params);
+    // A file on the server, or a YouTube track the server saved: from its disk, without asking YouTube.
+    const local = files ? await files.audio(id) : null;
+    if (local) return serveFile(req, reply, local.file, local.mime);
+    if (FILE_ID.test(id)) throw new HttpError(404, msg("fileNotFound"));
     const cached = cachedAudio(id);
     if (cached) return serveFile(req, reply, cached.file, cached.mime);
     const head = await headOf(id);
@@ -933,6 +968,67 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       if (resolved.video) return proxyStream(req, reply, id, "video");
     }
     return serveFile(req, reply, await downloadVideo(id, height || 360, gone(reply)), "video/mp4");
+  });
+
+  // Music files on the server (serverFiles.ts): the same for every account.
+
+  const filesOn = () => {
+    if (!files) throw new HttpError(404, msg("filesOff"));
+    return files;
+  };
+  const who = (req: FastifyRequest): Who => ({
+    id: req.user?.id ?? DEFAULT_USER,
+    admin: !req.user || req.user.role === "admin",
+    name: req.user?.username ?? "local",
+  });
+  const fileId = (req: FastifyRequest) => `srv:${(req.params as { fid?: string }).fid ?? ""}`;
+  const filesChanged = (req: FastifyRequest) => sync.changedForAll("files", deviceOf(req));
+
+  app.get("/api/files", async (req) => ({ files: filesOn().list(who(req)) }));
+
+  // An upload is the file itself as the body (no multipart), streamed to disk; its name in a header.
+  app.addContentTypeParser("application/octet-stream", (_req, payload, done) => done(null, payload));
+  app.post("/api/files", async (req) => {
+    const raw = req.headers["x-musikava-file-name"];
+    let name = "";
+    try {
+      name = typeof raw === "string" ? decodeURIComponent(raw) : "";
+    } catch {
+      // A broken name: refused below as not music.
+    }
+    const file = await filesOn().upload(who(req), path.basename(name), req.body as Readable);
+    filesChanged(req);
+    return { file };
+  });
+
+  app.post("/api/files/save", async (req) => {
+    const file = await filesOn().save(who(req), library.sanitizeTrack((req.body as { track?: unknown } | null)?.track));
+    filesChanged(req);
+    return { file };
+  });
+
+  app.patch("/api/files/:fid", async (req) => {
+    const file = filesOn().edit(who(req), fileId(req), sanitizeEdits(req.body));
+    filesChanged(req);
+    return { file };
+  });
+
+  app.put("/api/files/:fid/cover", { bodyLimit: 1_048_576 }, async (req) => {
+    const file = await filesOn().setCover(who(req), fileId(req), (req.body as { image?: unknown } | null)?.image);
+    filesChanged(req);
+    return { file };
+  });
+
+  app.delete("/api/files/:fid", async (req, reply) => {
+    await filesOn().remove(who(req), fileId(req));
+    filesChanged(req);
+    return reply.code(204).send();
+  });
+
+  app.get("/api/files/:fid/cover", async (req, reply) => {
+    const cover = await filesOn().cover(fileId(req));
+    if (!cover) throw new HttpError(404, msg("fileNotFound"));
+    return reply.header("content-type", cover.mime).header("cache-control", "private, max-age=3600").send(cover.bytes);
   });
 
   // Library
@@ -1141,6 +1237,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     accounts: !users ? "off" : users.needsSetup() ? "setup" : "on",
     setupCode: users?.needsSetup() ? code : null,
     close: async () => {
+      if (keepScanning) clearInterval(keepScanning);
       clearTimeout(firstWarm);
       clearInterval(keepWarm);
       stopChannel();
