@@ -55,7 +55,8 @@ function readable(color: Rgb, target: Rgb, surface: Rgb, ratio = 4.5): Rgb {
 export function inkFor(hex: string): string {
   if (hex === DEFAULT_ACCENT) return "#0b0c0f"; // dark reads on every colour of the rainbow
   const base = toRgb(hex);
-  return contrast(base, BLACK) >= contrast(base, WHITE) ? "#0b0c0f" : "#ffffff";
+  // Black whenever it reads well (4:1), even if white would read a little better: the red stays black on its buttons.
+  return contrast(base, BLACK) >= Math.min(4, contrast(base, WHITE)) ? "#0b0c0f" : "#ffffff";
 }
 
 /**
