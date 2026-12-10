@@ -664,12 +664,24 @@ export const en = {
 
   appUpdate: {
     title: "Update the app",
-    body: "The latest version this server keeps for this app, from its last release.",
     download: "Download",
-    none: "The server has no file for this app yet.",
     ios: "The IPA isn't signed: install it with AltStore or Sideloadly.",
-    others: "Apps for other devices",
     file: (tag: string, date: string, size: string) => `${tag}, ${date}, ${size}`,
+    body: "Installers for the apps, kept by this server from its last release.",
+    bodyGithub: "Installers for the apps, from the latest release on GitHub.",
+    none: "No file for this app yet.",
+    others: "Other apps",
+    thisApp: "This app",
+    installed: "Installed",
+    latest: "Latest",
+    newer: "Update available",
+    upToDate: "Up to date",
+    fromServer: "from the server",
+    fromGithub: "from GitHub",
+    phones: "Phones",
+    computers: "Computers",
+    lite: "Windows (light, test)",
+    allFiles: "All files (.deb, arm64) on GitHub",
   },
 
   customize: {

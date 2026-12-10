@@ -44,6 +44,8 @@ export interface DesktopFiles {
 
 interface DesktopBridge {
   platform: string;
+  /** The light Windows app (desktop-lite, Tauri), not the Electron one. */
+  lite?: boolean;
   setTheme: (theme: "dark" | "light") => void;
   /** Missing in desktop builds older than 1.2. */
   setLanguage?: (lang: string) => void;

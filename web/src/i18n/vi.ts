@@ -354,12 +354,24 @@ export const vi: Translation = {
 
   appUpdate: {
     title: "Cập nhật ứng dụng",
-    body: "Phiên bản mới nhất của ứng dụng này mà máy chủ lưu, từ bản phát hành cuối.",
     download: "Tải xuống",
-    none: "Máy chủ chưa có tệp cho ứng dụng này.",
     ios: "IPA chưa được ký: cài bằng AltStore hoặc Sideloadly.",
-    others: "Ứng dụng cho thiết bị khác",
     file: (tag, date, size) => `${tag}, ${date}, ${size}`,
+    body: "Bộ cài của các ứng dụng, do máy chủ này lưu từ bản phát hành cuối.",
+    bodyGithub: "Bộ cài của các ứng dụng, từ bản phát hành mới nhất trên GitHub.",
+    none: "Chưa có tệp cho ứng dụng này.",
+    others: "Ứng dụng khác",
+    thisApp: "Ứng dụng này",
+    installed: "Đã cài",
+    latest: "Mới nhất",
+    newer: "Có bản cập nhật",
+    upToDate: "Đã cập nhật",
+    fromServer: "từ máy chủ",
+    fromGithub: "từ GitHub",
+    phones: "Điện thoại",
+    computers: "Máy tính",
+    lite: "Windows (nhẹ, thử nghiệm)",
+    allFiles: "Tất cả tệp (.deb, arm64) trên GitHub",
   },
 
   customize: {

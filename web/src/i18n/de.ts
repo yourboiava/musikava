@@ -659,12 +659,24 @@ export const de: Messages = {
 
   appUpdate: {
     title: "App aktualisieren",
-    body: "Die neueste Version, die dieser Server für diese App bereithält, aus seinem letzten Release.",
     download: "Herunterladen",
-    none: "Der Server hat noch keine Datei für diese App.",
     ios: "Die IPA ist nicht signiert: Installiere sie mit AltStore oder Sideloadly.",
-    others: "Apps für andere Geräte",
     file: (tag, date, size) => `${tag}, ${date}, ${size}`,
+    body: "Installer der Apps, von diesem Server aus seinem letzten Release bereitgehalten.",
+    bodyGithub: "Installer der Apps, aus dem neuesten Release auf GitHub.",
+    none: "Noch keine Datei für diese App.",
+    others: "Andere Apps",
+    thisApp: "Diese App",
+    installed: "Installiert",
+    latest: "Neueste",
+    newer: "Update verfügbar",
+    upToDate: "Aktuell",
+    fromServer: "vom Server",
+    fromGithub: "von GitHub",
+    phones: "Telefone",
+    computers: "Computer",
+    lite: "Windows (leicht, Test)",
+    allFiles: "Alle Dateien (.deb, arm64) auf GitHub",
   },
 
   customize: {

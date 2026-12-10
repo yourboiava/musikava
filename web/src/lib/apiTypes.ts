@@ -456,11 +456,15 @@ export interface ProfileSettings {
   fileHidden?: Record<string, number> | null;
 }
 
-export type AppPlatform = "android" | "windows" | "linux" | "ios";
+export type AppPlatform = "android" | "windows" | "windowsLite" | "linux" | "ios";
 export interface AppFile {
   name: string;
   size: number;
   date: number;
   tag: string;
+  /** From a musikava-<version> tag; null for the community build. */
+  version: string | null;
+  /** A link to GitHub, when no server keeps the file (then opened as is). */
+  url?: string;
 }
 export type AppFiles = Record<AppPlatform, AppFile | null>;

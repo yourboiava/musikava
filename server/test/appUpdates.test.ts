@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assetsOf } from "../src/appUpdates.ts";
+import { isNewer, versionOf } from "../src/appReleases.ts";
 
 const asset = (name: string, url = `https://github.com/yourboiava/musikava/releases/download/t/${name}`) => ({ name, size: 10, browser_download_url: url });
 
@@ -37,4 +38,37 @@ test("a file's date is its upload, so a community build re-uploaded under the sa
     assets: [{ ...asset("Musikava-Setup-1.0.0-Android.apk"), updated_at: "2026-12-05T15:00:00Z" }],
   });
   assert.equal(out.android?.date, Date.parse("2026-12-05T15:00:00Z"));
+});
+
+test("the light Windows app is its own platform, never taken for the Electron one", () => {
+  const out = assetsOf({
+    tag_name: "musikava-1.1.0",
+    assets: [asset("Musikava-Lite-Setup-1.1.0-Windows-x64.exe"), asset("Musikava-Setup-1.1.0.exe")],
+  });
+  assert.equal(out.windows?.name, "Musikava-Setup-1.1.0.exe");
+  assert.equal(out.windowsLite?.name, "Musikava-Lite-Setup-1.1.0-Windows-x64.exe");
+  const lite = assetsOf({ assets: [asset("Musikava-Lite-Setup-1.1.0-Windows-x64.exe")] });
+  assert.equal(lite.windows, undefined);
+});
+
+test("the version comes from a musikava tag, and GitHub's SHA-256 is kept only when well formed", () => {
+  const sha = "a".repeat(64);
+  const out = assetsOf({
+    tag_name: "musikava-1.1.0-20261210",
+    assets: [
+      { ...asset("Musikava-Setup-1.1.0-Android.apk"), digest: `sha256:${sha.toUpperCase()}` },
+      { ...asset("Musikava.ipa"), digest: "md5:abc" },
+    ],
+  });
+  assert.equal(out.android?.version, "1.1.0");
+  assert.equal(out.android?.sha256, sha);
+  assert.equal(out.ios?.sha256, null);
+  assert.equal(assetsOf({ tag_name: "community-build", assets: [asset("x.apk")] }).android?.version, null);
+});
+
+test("versions compare by number, not as text", () => {
+  assert.equal(isNewer("1.10.0", "1.9.2"), true);
+  assert.equal(isNewer("1.1.0", "1.1.0"), false);
+  assert.equal(isNewer("1.0.9", "1.1.0"), false);
+  assert.equal(versionOf("fork-20261205-1400"), null);
 });

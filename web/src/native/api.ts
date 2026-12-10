@@ -1,5 +1,5 @@
 import { Capacitor } from "@capacitor/core";
-import { APP_NAME } from "../lib/brand";
+import { APP_NAME, UPDATE_REPO } from "../lib/brand";
 import { App } from "@capacitor/app";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
@@ -52,6 +52,7 @@ import { podcast, searchPodcasts } from "../../../server/src/podcasts";
 import { discover } from "../../../server/src/profile";
 import { findVideoFor, radio, search, suggestions } from "../../../server/src/search";
 import { HttpError, MIX_ID, VIDEO_ID } from "../../../server/src/types";
+import { githubFiles } from "../../../server/src/appReleases";
 import { getLang, getT } from "../i18n";
 import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikavaApi, type ProfileSettings, type ServerLink, type SystemInfo } from "../lib/apiTypes";
 import type { Track } from "../lib/types";
@@ -346,8 +347,8 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
     }
     return v;
   },
-  // The phone on its own has no server to update from.
-  appUpdates: async () => null,
+  // The phone on its own: the release's files, straight from GitHub.
+  appUpdates: (signal?: AbortSignal) => githubFiles(UPDATE_REPO, "release", signal),
   appUpdateUrl: async () => {
     throw fail(404, "noAppUpdate");
   },

@@ -730,7 +730,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   // The apps' latest builds (appUpdates.ts): what there is, a link the system's browser can open, and the file.
   const updates = appUpdates(config.dataDir, config.updateRepo ?? "", config.updateChannel, app.log);
-  app.get("/api/app/updates", async () => updates.files());
+  // A server that keeps the files hands them out; one that doesn't (the desktop app's own) links to the release.
+  const keepsUpdates = !!config.updateRepo && !opts.portFallback;
+  app.get("/api/app/updates", async () => (keepsUpdates || !config.updateRepo ? updates.files() : updates.links()));
   app.post("/api/app/updates/:platform/link", async (req) => {
     const { platform } = req.params as { platform: string };
     if (!isPlatform(platform) || !updates.pathOf(platform)) throw new HttpError(404, msg("noAppUpdate"));
@@ -1131,7 +1133,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   const stopChannel = config.ytdlpChannel ? keepChannel(config.ytdlpChannel) : () => {};
   const stopBackups = keepBackups(store);
   // Not in the Windows app's own server (it picks a free port): it has no devices to update.
-  const stopUpdates = config.updateRepo && !opts.portFallback ? updates.keep() : () => {};
+  const stopUpdates = keepsUpdates ? updates.keep() : () => {};
   return {
     port,
     tools: found,

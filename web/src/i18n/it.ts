@@ -656,12 +656,24 @@ export const it: Messages = {
 
   appUpdate: {
     title: "Aggiorna app",
-    body: "L'ultima versione di questa app tenuta dal server, dalla sua ultima release.",
     download: "Scarica",
-    none: "Il server non ha ancora un file per questa app.",
     ios: "L'IPA non è firmata: si installa con AltStore o Sideloadly.",
-    others: "App per gli altri dispositivi",
     file: (tag, date, size) => `${tag}, ${date}, ${size}`,
+    body: "Gli installer delle app, tenuti da questo server dalla sua ultima release.",
+    bodyGithub: "Gli installer delle app, dall'ultima release su GitHub.",
+    none: "Ancora nessun file per questa app.",
+    others: "Altre app",
+    thisApp: "Questa app",
+    installed: "Installata",
+    latest: "Ultima",
+    newer: "Aggiornamento disponibile",
+    upToDate: "Aggiornata",
+    fromServer: "dal server",
+    fromGithub: "da GitHub",
+    phones: "Telefoni",
+    computers: "Computer",
+    lite: "Windows (leggera, prova)",
+    allFiles: "Tutti i file (.deb, arm64) su GitHub",
   },
 
   customize: {
