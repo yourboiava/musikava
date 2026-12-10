@@ -320,6 +320,8 @@ export const en = {
 
   video: {
     maximize: "Maximize video",
+    popOut: "Pop out video",
+    popIn: "Back into the app",
     maximizeKey: "Maximize (F)",
     label: (title: string) => `Video: ${title}`,
     fullscreen: "Full screen",

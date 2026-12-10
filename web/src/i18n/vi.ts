@@ -198,6 +198,8 @@ export const vi: Translation = {
 
   video: {
     maximize: "Phóng to video",
+    popOut: "Tách video",
+    popIn: "Đưa về ứng dụng",
     maximizeKey: "Phóng to (F)",
     label: (title) => `Video: ${title}`,
     fullscreen: "Toàn màn hình",

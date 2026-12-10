@@ -1,4 +1,4 @@
-import { ArrowsInIcon, ArrowsOutIcon, ArrowsOutSimpleIcon, CornersInIcon, CornersOutIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowsInIcon, ArrowsOutIcon, ArrowsOutSimpleIcon, CornersInIcon, CornersOutIcon, PictureInPictureIcon, XIcon } from "@phosphor-icons/react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -6,6 +6,7 @@ import { create } from "zustand";
 import { MD, useMediaQuery } from "../hooks/useMediaQuery";
 import { useT } from "../i18n";
 import { appFullscreen, systemMedia } from "../lib/api";
+import { desktop } from "../lib/desktop";
 import { cn } from "../lib/format";
 import { playingVideoId, selectCurrent, usePlayer, useStatusText, videoBox, videoEl } from "../player/player";
 import { useUi } from "../stores/ui";
@@ -29,13 +30,67 @@ holder.style.cssText = "position:fixed;left:0;bottom:0;width:2px;height:2px;opac
 document.body.appendChild(holder);
 holder.appendChild(videoBox);
 
-const useSlots = create<{ top: number }>(() => ({ top: 0 }));
+const useSlots = create<{ top: number; poppedOut: boolean }>(() => ({ top: 0, poppedOut: false }));
+
+/** The video is out in the system's own window (picture-in-picture), above every app, even with Musikava minimized. */
+const isPoppedOut = () => !!document.pictureInPictureElement && videoBox.contains(document.pictureInPictureElement);
 
 function place() {
   const best = [...slots.values()].sort((a, b) => b.priority - a.priority)[0];
+  useSlots.setState({ top: best?.priority ?? 0 });
+  // Moved while out, the video could be pulled back from its window: it stays put until it comes back.
+  if (isPoppedOut()) return;
   const target = best?.el ?? holder;
   if (videoBox.parentElement !== target) target.appendChild(videoBox);
-  useSlots.setState({ top: best?.priority ?? 0 });
+}
+
+const syncPopOut = () => {
+  useSlots.setState({ poppedOut: isPoppedOut() });
+  place();
+};
+for (const v of videoBox.querySelectorAll("video")) {
+  v.addEventListener("enterpictureinpicture", syncPopOut);
+  v.addEventListener("leavepictureinpicture", syncPopOut);
+}
+
+// Back to audio only: the window would show a still frame.
+usePlayer.subscribe((s) => {
+  if (s.mediaKind !== "video" && isPoppedOut()) void document.exitPictureInPicture().catch(() => {});
+});
+
+/** On the computer (the desktop apps, and a browser there), where the engine has picture-in-picture. */
+const canPopOut = !!document.pictureInPictureEnabled && (!!desktop || !matchMedia("(pointer: coarse)").matches);
+
+/** Out into its own window, or back. Out from the cinema view, that closes: the video is elsewhere now. */
+async function togglePopOut() {
+  if (isPoppedOut()) return document.exitPictureInPicture().catch(() => {});
+  try {
+    await videoEl.requestPictureInPicture();
+    useUi.getState().setTheater(false);
+  } catch {
+    /* no video loaded yet, or the engine refused: nothing changes */
+  }
+}
+
+function PopOutButton({ className }: { className: string }) {
+  const t = useT();
+  const out = useSlots((s) => s.poppedOut);
+  if (!canPopOut) return null;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        void togglePopOut();
+      }}
+      aria-label={out ? t.video.popIn : t.video.popOut}
+      title={out ? t.video.popIn : t.video.popOut}
+      aria-pressed={out}
+      className={className}
+    >
+      <PictureInPictureIcon size={18} />
+    </button>
+  );
 }
 
 const openTheater = () => useUi.getState().setTheater(true);
@@ -82,6 +137,9 @@ export function VideoSlot({
     >
       <div ref={ref} className="absolute inset-0" />
       {expandable && (
+        <PopOutButton className="absolute top-2 right-13 grid size-9 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-[opacity,transform] duration-200 active:scale-90 md:opacity-0 md:group-hover/video:opacity-100 md:focus-visible:opacity-100" />
+      )}
+      {expandable && (
         <button
           type="button"
           onClick={openTheater}
@@ -108,9 +166,10 @@ export function FloatingVideo() {
   const track = usePlayer((s) => (s.mediaKind === "video" && !s.remote ? (s.queue[s.index]?.id ?? null) : null));
   const top = useSlots((s) => s.top);
   const closedOn = useFloating((s) => s.closedOn);
+  const poppedOut = useSlots((s) => s.poppedOut);
   const t = useT();
   const isMd = useMediaQuery(MD);
-  const show = !!track && top < SLOT.panel && closedOn !== track;
+  const show = !!track && top < SLOT.panel && closedOn !== track && !poppedOut;
   const x = useMotionValue(useFloating.getState().x);
   const y = useMotionValue(useFloating.getState().y);
   const bounds = useRef<HTMLDivElement>(null);
@@ -169,6 +228,7 @@ export function FloatingVideo() {
             >
               <XIcon size={15} />
             </button>
+            <PopOutButton className="absolute top-1.5 right-1.5 grid size-8 place-items-center rounded-full bg-black/60 text-white opacity-100 backdrop-blur-sm transition-opacity md:opacity-0 md:group-hover:opacity-100" />
           </motion.div>
         )}
       </AnimatePresence>
@@ -320,6 +380,9 @@ export function Theater() {
                 <p className="truncate text-lg font-semibold tracking-tight md:text-xl">{track.title}</p>
                 <p className="truncate text-sm text-white/70">{statusText ?? track.artist}</p>
               </div>
+              {!fullscreen && (
+                <PopOutButton className="grid size-10 place-items-center rounded-full text-white/85 hover:bg-white/15 hover:text-white" />
+              )}
               <IconButton
                 label={fullscreen ? t.video.exitFullscreen : t.video.fullscreen}
                 onClick={toggleFullscreen}

@@ -735,6 +735,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (loaded !== mine) return finish(false);
       const playing = !from.paused;
       videoEl = to;
+      // Out in its own window (Video.tsx): the window follows the picture to the new element.
+      if (document.pictureInPictureElement === from) void to.requestPictureInPicture().catch(() => {});
       showPlaying();
       to.muted = get().muted;
       applyVolume();

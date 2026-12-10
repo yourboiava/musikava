@@ -316,6 +316,8 @@ export const es: Messages = {
 
   video: {
     maximize: "Maximizar el video",
+    popOut: "Separar el video",
+    popIn: "Volver a la app",
     maximizeKey: "Maximizar (F)",
     label: (title) => `Video: ${title}`,
     fullscreen: "Pantalla completa",
