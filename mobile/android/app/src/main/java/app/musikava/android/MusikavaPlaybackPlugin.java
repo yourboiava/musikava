@@ -159,6 +159,16 @@ public class MusikavaPlaybackPlugin extends Plugin {
         call.resolve();
     }
 
+    /** A video playing in the page or not: with one, leaving the app shows it in a small window (MainActivity). */
+    @PluginMethod
+    public void setVideo(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        main.post(() -> {
+            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).videoChanged(on);
+        });
+        call.resolve();
+    }
+
     @PluginMethod
     public void update(PluginCall call) {
         String title = call.getString("title");

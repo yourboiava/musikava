@@ -18,7 +18,7 @@ import { Toasts } from "./components/Toasts";
 import { DeleteFileDialog, FileInfoDialog } from "./components/FileInfoDialog";
 import { ItemMenu } from "./components/ItemMenu";
 import { TrackMenu } from "./components/TrackMenu";
-import { FloatingVideo, Theater } from "./components/Video";
+import { FloatingVideo, PipVideo, Theater } from "./components/Video";
 import { MD, useMediaQuery } from "./hooks/useMediaQuery";
 import { useShortcuts } from "./hooks/useShortcuts";
 import { getT } from "./i18n";
@@ -277,6 +277,7 @@ export default function App() {
       <NowPlayingSheet open={sheetOpen} onClose={closeSheet} />
       <FloatingVideo />
       <Theater />
+      <PipVideo />
       <TrackMenu />
       <ItemMenu />
       <AddToPlaylistDialog />

@@ -5,9 +5,9 @@ import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { MD, useMediaQuery } from "../hooks/useMediaQuery";
 import { useT } from "../i18n";
-import { appFullscreen } from "../lib/api";
+import { appFullscreen, systemMedia } from "../lib/api";
 import { cn } from "../lib/format";
-import { selectCurrent, usePlayer, useStatusText, videoBox, videoEl } from "../player/player";
+import { playingVideoId, selectCurrent, usePlayer, useStatusText, videoBox, videoEl } from "../player/player";
 import { useUi } from "../stores/ui";
 import { FavoriteButton, QualityButton, Scrubber, Transport, Volume } from "./Controls";
 import { IconButton } from "./IconButton";
@@ -17,7 +17,7 @@ import { IconButton } from "./IconButton";
  * re-parented into the highest-priority mounted slot; moving a media element within the document does not interrupt
  * playback.
  */
-export const SLOT = { theater: 50, sheet: 30, panel: 20, floating: 5 } as const;
+export const SLOT = { pip: 100, theater: 50, sheet: 30, panel: 20, floating: 5 } as const;
 
 const slots = new Map<number, { el: HTMLElement; priority: number }>();
 let seq = 0;
@@ -360,6 +360,33 @@ export function Theater() {
         </motion.div>
       )}
     </AnimatePresence>,
+    document.body,
+  );
+}
+
+/**
+ * Android's picture-in-picture: the phone is told when a video plays (MainActivity then shrinks the app to a window on
+ * leaving it, instead of the video stopping), and while in that window the page shows only the video, whole.
+ */
+export function PipVideo() {
+  const [pip, setPip] = useState(false);
+  useEffect(() => {
+    if (!systemMedia?.setVideo) return;
+    const tell = () => systemMedia?.setVideo?.(usePlayer.getState().status === "playing" && !!playingVideoId());
+    tell();
+    const stop = usePlayer.subscribe(tell);
+    const onPip = (e: Event) => setPip(!!(e as Event & { on?: boolean }).on);
+    window.addEventListener("musikavaPip", onPip);
+    return () => {
+      stop();
+      window.removeEventListener("musikavaPip", onPip);
+    };
+  }, []);
+  if (!pip) return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[100] bg-black">
+      <VideoSlot priority={SLOT.pip} className="size-full" />
+    </div>,
     document.body,
   );
 }

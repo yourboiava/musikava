@@ -269,6 +269,8 @@ export interface SystemMedia {
    * iOS does this on its own (the audio session's interruption ends), so it has none.
    */
   watchOtherAudio?(on: boolean): void;
+  /** Android: a video playing in the page or not, so leaving the app keeps it on in a small window. */
+  setVideo?(on: boolean): void;
   /** The phone showing the app in a car (Android Auto, CarPlay) or not: now, and at each change. */
   onCarConnection?(fn: (connected: boolean) => void): void;
 }

@@ -50,6 +50,8 @@ interface PlaybackPlugin {
   carLog(options: { line: string }): Promise<void>;
   /** The system page for one of the permissions in CarInfo: "background", "battery". */
   openCarSettings(options: { which: "background" | "battery" }): Promise<void>;
+  /** A video playing in the page: leaving the app shows it in a small window (picture-in-picture). */
+  setVideo(options: { on: boolean }): Promise<void>;
   /** Waits for another app's sound to end (see SystemMedia.watchOtherAudio); the answer is an "otherAudioEnded" action. */
   watchOtherAudio(options: { on: boolean }): Promise<void>;
   browseResult(options: {
@@ -76,6 +78,7 @@ export const Playback = registerPlugin<PlaybackPlugin>("MusikavaPlayback", {
     carLog: noop,
     openCarSettings: noop,
     watchOtherAudio: noop,
+    setVideo: noop,
   }),
 });
 
@@ -105,6 +108,8 @@ function worthSending(playing: boolean, position: number, duration: number): boo
   return true;
 }
 
+let videoSent = false;
+
 const lengthOf = (duration: number | undefined) => (duration && Number.isFinite(duration) && duration > 0 ? duration : 0);
 
 const androidMedia: SystemMedia = {
@@ -123,6 +128,11 @@ const androidMedia: SystemMedia = {
   },
   watchOtherAudio(on) {
     void Playback.watchOtherAudio({ on }).catch(() => {});
+  },
+  setVideo(on) {
+    if (on === videoSent) return;
+    videoSent = on;
+    void Playback.setVideo({ on }).catch(() => {});
   },
   onCarConnection(fn) {
     void Playback.addListener("carConnection", (e) => fn(!!e.connected));
