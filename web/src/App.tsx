@@ -12,6 +12,7 @@ import { PlayerBar } from "./components/PlayerBar";
 import { Rail } from "./components/Rail";
 import { TitleBar } from "./components/TitleBar";
 import { desktop } from "./lib/desktop";
+import { AppUpdatePrompt } from "./components/AppUpdateSection";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Toasts } from "./components/Toasts";
 import { DeleteFileDialog, FileInfoDialog } from "./components/FileInfoDialog";
@@ -292,6 +293,7 @@ export default function App() {
       <RoomsDialog />
       <RoomAddDialog />
       <SettingsDialog />
+      <AppUpdatePrompt />
       <Toasts />
     </div>
   );

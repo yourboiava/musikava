@@ -686,6 +686,10 @@ export const en = {
     computers: "Computers",
     lite: "Windows (light, test)",
     allFiles: "All files (.deb, arm64) on GitHub",
+    prompt: (v: string) => `New version ${v}`,
+    promptBody: (v: string) => `You have ${v}. Download the new one and install it over this app: your library stays.`,
+    update: "Update",
+    later: "Later",
   },
 
   customize: {

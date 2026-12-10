@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { ArrowSquareOutIcon, CaretRightIcon, DownloadSimpleIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { Modal } from "./Modal";
 import { isNewer, RELEASES_PAGE } from "../../../server/src/appReleases";
 import { getLang, useT } from "../i18n";
 import { api, type AppFile, type AppFiles, type AppPlatform } from "../lib/api";
@@ -28,6 +29,76 @@ function open(href: string, download: boolean) {
   Object.assign(document.createElement("a"), { href, ...(inApp() || !download ? { target: "_blank", rel: "noopener" } : { download: "" }) }).click();
 }
 
+/** The file of a platform opened for download: GitHub's link, or a signed one from the server. */
+async function downloadFile(f: AppFile, p: AppPlatform) {
+  open(f.url ?? (await api.appUpdateUrl(p)), true);
+}
+
+const CHECK_MS = 3 * 3600_000;
+const LATER_KEY = "musikava:updateLater";
+
+/**
+ * In the apps: at start and every few hours, a newer build of this app (the server's, or GitHub's on its own) is
+ * offered once per version. "Later" keeps quiet until the next version; Settings > Update the app still has it.
+ */
+export function AppUpdatePrompt() {
+  const t = useT();
+  const [offer, setOffer] = useState<{ p: AppPlatform; f: AppFile; version: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const p = thisApp();
+    if (!p) return;
+    const check = () =>
+      api.appUpdates().then(
+        (files) => {
+          const f = files?.[p];
+          const version = f?.version;
+          if (!f || !version || !isNewer(version, __APP_VERSION__) || localStorage.getItem(LATER_KEY) === version) return;
+          setOffer({ p, f, version });
+        },
+        () => {},
+      );
+    const first = setTimeout(check, 8000);
+    const every = setInterval(check, CHECK_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(every);
+    };
+  }, []);
+  if (!offer) return null;
+  const later = () => {
+    localStorage.setItem(LATER_KEY, offer.version);
+    setOffer(null);
+  };
+  return (
+    <Modal open onClose={later} title={t.appUpdate.prompt(offer.version)}>
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-fg-2">{t.appUpdate.promptBody(__APP_VERSION__)}</p>
+        {offer.p === "ios" && <p className="text-xs text-fg-3">{t.appUpdate.ios}</p>}
+        {error && <p className="text-xs text-danger">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={later} className="h-11 rounded-full px-5 text-sm font-medium text-fg-2 hover:text-fg">
+            {t.appUpdate.later}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              downloadFile(offer.f, offer.p).then(
+                () => setOffer(null),
+                (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+              )
+            }
+            className="flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-accent-ink"
+          >
+            <DownloadSimpleIcon size={18} weight="bold" />
+            {t.appUpdate.update}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 /**
  * Settings > Update the app: the builds the server keeps (server/src/appUpdates.ts), or, with no server (an app on
  * its own), the latest release's files on GitHub. This app first, with its version against the latest; the others
@@ -53,7 +124,7 @@ export function AppUpdateSection() {
     setBusy(p);
     setError(null);
     try {
-      open(f.url ?? (await api.appUpdateUrl(p)), true);
+      await downloadFile(f, p);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

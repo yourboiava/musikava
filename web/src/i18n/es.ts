@@ -681,6 +681,10 @@ export const es: Messages = {
     computers: "Ordenadores",
     lite: "Windows (ligera, prueba)",
     allFiles: "Todos los archivos (.deb, arm64) en GitHub",
+    prompt: (v) => `Nueva versión ${v}`,
+    promptBody: (v) => `Tienes la ${v}. Descarga la nueva e instálala encima de esta app: tu biblioteca se queda.`,
+    update: "Actualizar",
+    later: "Más tarde",
   },
 
   customize: {

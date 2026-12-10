@@ -678,6 +678,10 @@ export const it: Messages = {
     computers: "Computer",
     lite: "Windows (leggera, prova)",
     allFiles: "Tutti i file (.deb, arm64) su GitHub",
+    prompt: (v) => `Nuova versione ${v}`,
+    promptBody: (v) => `Hai la ${v}. Scarica la nuova e installala sopra questa app: la libreria resta.`,
+    update: "Aggiorna",
+    later: "Più tardi",
   },
 
   customize: {

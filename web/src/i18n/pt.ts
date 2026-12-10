@@ -680,6 +680,10 @@ export const pt: Messages = {
     computers: "Computadores",
     lite: "Windows (leve, teste)",
     allFiles: "Todos os arquivos (.deb, arm64) no GitHub",
+    prompt: (v) => `Nova versão ${v}`,
+    promptBody: (v) => `Você tem a ${v}. Baixe a nova e instale por cima deste app: sua biblioteca fica.`,
+    update: "Atualizar",
+    later: "Mais tarde",
   },
 
   customize: {
