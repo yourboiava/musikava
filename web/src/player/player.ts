@@ -6,8 +6,8 @@ import { APP_NAME } from "../lib/brand";
 import { desktop } from "../lib/desktop";
 import { shuffled, varied } from "../lib/format";
 import type { Track } from "../lib/types";
-import { isPersonal, localSource, useDownloads } from "../stores/downloads";
-import { isServerFile } from "../stores/serverFiles";
+import { isPersonal, localSource, PERSONAL, useDownloads } from "../stores/downloads";
+import { isServerFile, useServerFiles } from "../stores/serverFiles";
 
 /** A file, not a YouTube track: no video, no loudness or prefetch from YouTube (a file on the server is on its disk). */
 const isFile = (id: string) => isPersonal(id) || isServerFile(id);
@@ -421,6 +421,24 @@ export const usePlayer = create<PlayerState>((set, get) => {
     for (let i = 0; i < from; i += 1) if (playsOffline(queue[i])) return i;
     return null;
   };
+  /**
+   * A file that can't play here whatever the network: one of your own from another device (in a playlist), or one gone
+   * from the server. Only when the lists are known (the device's folder read, the server's files listed).
+   */
+  const isGone = (track: Track | undefined): boolean => {
+    if (!track) return false;
+    const d = useDownloads.getState();
+    if (isPersonal(track.id)) return d.listed && !d.personal.some((f) => PERSONAL + f.uri === track.id);
+    const files = useServerFiles.getState().files;
+    return isServerFile(track.id) && !!files && !files.some((f) => f.id === track.id) && !localSource(track.id);
+  };
+  /** The next track in the queue that isn't gone (wrapping once), or null when none is. */
+  const nextNotGone = (from: number): number | null => {
+    const queue = get().queue;
+    for (let i = from + 1; i < queue.length; i += 1) if (!isGone(queue[i])) return i;
+    for (let i = 0; i < from; i += 1) if (!isGone(queue[i])) return i;
+    return null;
+  };
   /** Skips made in a row because a track couldn't be reached offline; reset once something plays. */
   let offlineSkips = 0;
   /**
@@ -505,6 +523,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const s = get();
     const track = s.queue[index];
     if (!track) return;
+    // A file that isn't here (a playlist from another device): on to the next one that is, without an error each.
+    if (isGone(track)) {
+      const next = nextNotGone(index);
+      if (next === null) {
+        activeMedia()?.pause();
+        set({ index, status: "error", statusText: { error: getT().downloads.notDownloaded }, position: 0 });
+      } else load(next, opts);
+      return;
+    }
     // No connection: only what's on this device can play. Straight to the next track that can, rather than an
     // error for each one in between.
     if (useDownloads.getState().supported && !navigator.onLine && !playsOffline(track)) {

@@ -111,7 +111,8 @@ export function TrackMenu() {
   const lastfm = useLastfm();
   const navigate = useNavigate();
   const canDownload = useDownloads((s) => s.supported);
-  const downloaded = useDownloads((s) => (menu ? !!s.entries[menu.track.id] : false));
+  // A download deleted by hand since: "Download" again (the queue takes the missing ones), not "Remove".
+  const downloaded = useDownloads((s) => (menu ? !!s.entries[menu.track.id] && !s.missing.has(menu.track.id) : false));
   // A file of your own: it plays, and nothing else (it isn't on YouTube, nor in your library).
   const personal = !!menu && isPersonal(menu.track.id);
   const ownPath = useDownloads((s) => (personal ? s.personal.find((f) => PERSONAL + f.uri === menu.track.id)?.path : undefined));
