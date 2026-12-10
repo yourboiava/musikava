@@ -48,9 +48,29 @@ const syncPopOut = () => {
   useSlots.setState({ poppedOut: isPoppedOut() });
   place();
 };
+/**
+ * The window's X pauses the video as it closes (the engine does that): only the window goes, the song plays on.
+ * The pause and the closing come within a moment of each other, in either order.
+ */
+const CLOSE_PAUSE_MS = 600;
+let pausedOutAt = 0;
+let leftAt = 0;
+const playOn = () => {
+  const player = usePlayer.getState();
+  if (player.status === "paused") player.toggle();
+};
 for (const v of videoBox.querySelectorAll("video")) {
   v.addEventListener("enterpictureinpicture", syncPopOut);
-  v.addEventListener("leavepictureinpicture", syncPopOut);
+  v.addEventListener("leavepictureinpicture", () => {
+    leftAt = Date.now();
+    syncPopOut();
+    if (leftAt - pausedOutAt < CLOSE_PAUSE_MS) setTimeout(playOn, 0);
+  });
+  v.addEventListener("pause", () => {
+    if (v.ended) return;
+    if (isPoppedOut()) pausedOutAt = Date.now();
+    else if (Date.now() - leftAt < CLOSE_PAUSE_MS) setTimeout(playOn, 0);
+  });
 }
 
 // Back to audio only: the window would show a still frame.
