@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>Musikava</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0b0c0f;
+        color: #eceef2;
+        font: 14px/1.4 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+        user-select: none;
+      }
+      main {
+        box-sizing: border-box;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 14px;
+        padding: 32px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0;
+        color: #9ba1ad;
+      }
+      .bar {
+        height: 6px;
+        border-radius: 3px;
+        background: rgb(255 255 255 / 0.08);
+        overflow: hidden;
+      }
+      .bar > div {
+        height: 100%;
+        width: 0;
+        background: #e11d2a;
+        transition: width 0.2s;
+      }
+      .error {
+        color: #ff7a6b;
+      }
+      button {
+        align-self: flex-start;
+        border: 0;
+        border-radius: 999px;
+        padding: 8px 16px;
+        background: #e11d2a;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid #eceef2;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Musikava</h1>
+      <p id="what"></p>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar"><div id="fill"></div></div>
+      <p id="error" class="error" hidden></p>
+      <button id="retry" type="button" hidden></button>
+    </main>
+    <script>
+      // Shown by the light app's shell the first time it starts: it downloads the Node runtime the app runs on.
+      const it = (navigator.language || "").toLowerCase().startsWith("it");
+      const T = it
+        ? { what: "Primo avvio: scarico il motore dell'app (circa 40 MB), una volta sola.", retry: "Riprova" }
+        : { what: "First start: downloading the app's engine (about 40 MB), once only.", retry: "Try again" };
+      document.documentElement.lang = it ? "it" : "en";
+      document.getElementById("what").textContent = T.what;
+      const retry = document.getElementById("retry");
+      retry.textContent = T.retry;
+      retry.onclick = () => {
+        retry.hidden = true;
+        document.getElementById("error").hidden = true;
+        window.__TAURI_INTERNALS__.invoke("boot_retry");
+      };
+      window.progress = (done, total) => {
+        const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+        document.getElementById("fill").style.width = pct + "%";
+        document.getElementById("bar").setAttribute("aria-valuenow", String(pct));
+      };
+      window.fail = (message) => {
+        const e = document.getElementById("error");
+        e.textContent = message;
+        e.hidden = false;
+        retry.hidden = false;
+      };
+    </script>
+  </body>
+</html>

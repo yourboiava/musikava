@@ -70,7 +70,7 @@ jobs:
               || gh release view community-build -R "$R" > /dev/null
           fi
           # The one before it goes first: its name may differ (another version), and the server takes the first match.
-          for old in $(gh release view community-build -R "$R" --json assets -q '.assets[].name | select(test("[.]exe$"; "i"))'); do
+          for old in $(gh release view community-build -R "$R" --json assets -q '.assets[].name | select(test("[.]exe$"; "i")) | select(test("-Lite-"; "i") | not)'); do
             gh release delete-asset community-build "$old" -R "$R" -y
           done
           gh release upload community-build out/* --clobber -R "$R"

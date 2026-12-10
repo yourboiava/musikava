@@ -1,5 +1,5 @@
 import type { DownloadsBackend, SavedFile } from "./apiTypes";
-import type { DesktopFiles } from "./desktop";
+import { desktop, type DesktopFiles } from "./desktop";
 import { coded, extensionOf, rangeLoop } from "./rangeLoop";
 
 /**
@@ -131,7 +131,7 @@ export function desktopDownloads(files: DesktopFiles, source: DownloadsBackend["
       return ok(await files.list(tree)).files;
     },
     keepAwake: async (on) => files.keepAwake(on),
-    playUrl: (uri, name) => `musikava-media://file/${base64url(uri)}/${encodeURIComponent(name)}`,
+    playUrl: (uri, name) => `${desktop?.mediaBase ?? "musikava-media://file"}/${base64url(uri)}/${encodeURIComponent(name)}`,
     settings: { read: () => files.readSettings(), write: (json) => files.writeSettings(json) },
   };
 }

@@ -211,8 +211,8 @@ export default function App() {
   };
 
   return (
-    <div className={cn("grain flex h-dvh flex-col bg-bg md:gap-2 md:p-2", desktop && "md:pt-0")}>
-      {desktop && <TitleBar />}
+    <div className={cn("grain flex h-dvh flex-col bg-bg md:gap-2 md:p-2", desktop && !desktop.lite && "md:pt-0")}>
+      {desktop && !desktop.lite && <TitleBar />}
       <div className="flex min-h-0 flex-1 md:gap-2">
         <Rail />
         <main

@@ -1,0 +1,20 @@
+{
+  "name": "musikava-desktop-lite",
+  "productName": "Musikava Lite",
+  "version": "1.0.0",
+  "description": "Musikava for Windows, light: a Tauri shell over the system's WebView2.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "node scripts/bundle.mjs",
+    "dist": "pnpm --filter @musikava/web build && pnpm --filter @musikava/web build:desktop && node scripts/bundle.mjs && tauri build",
+    "dev": "pnpm --filter @musikava/web build && pnpm --filter @musikava/web build:desktop && node scripts/bundle.mjs && tauri build --debug",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.0",
+    "@types/node": "^22.20.5",
+    "esbuild": "0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

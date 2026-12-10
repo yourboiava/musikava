@@ -46,6 +46,8 @@ interface DesktopBridge {
   platform: string;
   /** The light Windows app (desktop-lite, Tauri), not the Electron one. */
   lite?: boolean;
+  /** The light app: where its downloads play from (a loopback address), in place of the musikava-media: scheme. */
+  mediaBase?: string;
   setTheme: (theme: "dark" | "light") => void;
   /** Missing in desktop builds older than 1.2. */
   setLanguage?: (lang: string) => void;

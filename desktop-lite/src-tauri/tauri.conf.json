@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Musikava Lite",
+  "version": "../package.json",
+  "identifier": "app.musikava.lite",
+  "build": {
+    "frontendDist": "../dist/ui"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Musikava",
+    "copyright": "Musikava, a fork of Musike by Ernani Neto",
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "resources": {
+      "../dist/host/": "host/",
+      "../../web/dist/": "web/",
+      "../../web/dist-desktop/": "web-client/"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": { "installMode": "currentUser" }
+    }
+  }
+}

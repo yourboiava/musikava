@@ -1,0 +1,85 @@
+# The light Windows app (desktop-lite: a Tauri shell, the app's Node fetched at first start), built next to the
+# Electron one while both are tested: on every push to "local" or "community" that touches the app, or by hand.
+# Its own app ID (app.musikava.lite) and install folder: it installs beside the Electron app, with the same data.
+name: Windows app (light)
+
+on:
+  push:
+    branches: [local, community]
+    paths: ["web/**", "server/src/**", "desktop/**", "desktop-lite/**", "pnpm-lock.yaml", ".github/workflows/windows-lite.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-lite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    outputs:
+      artifact: musikava-windows-lite-${{ github.ref_name }}-${{ github.run_number }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-lite/src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter musikava-desktop-lite dist
+      - name: Name and size
+        shell: bash
+        run: |
+          set -eu
+          v=$(node -p "require('./desktop-lite/package.json').version")
+          mkdir -p release
+          cp desktop-lite/src-tauri/target/release/bundle/nsis/*-setup.exe "release/Musikava-Lite-Setup-$v-Windows-x64.exe"
+          exe="release/Musikava-Lite-Setup-$v-Windows-x64.exe"
+          size=$(stat -c %s "$exe")
+          { echo "### Windows (light)"; echo "- $(basename "$exe"), $((size / 1048576)) MB"; echo "- commit: ${GITHUB_SHA::7}"; } >> "$GITHUB_STEP_SUMMARY"
+          # The point of this app: past 15 MB something heavy got in.
+          if [ "$size" -gt 15728640 ]; then echo "::error::installer is $size bytes, over 15 MB"; exit 1; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: musikava-windows-lite-${{ github.ref_name }}-${{ github.run_number }}
+          path: release/*-Windows-x64.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  # On the community branch: the file also goes to the community-build prerelease (never "latest"), which a test
+  # server with MUSIKAVA_UPDATE_CHANNEL=community hands to its apps (Settings > Update the app).
+  community:
+    needs: installer
+    if: github.ref == 'refs/heads/community'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.installer.outputs.artifact }}
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          set -eu
+          if ! gh release view community-build -R "$R" > /dev/null 2>&1; then
+            # Two builds may get here at once: the second one's create fails, the release is there all the same.
+            gh release create community-build -R "$R" --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "Community build" --notes "The community branch's latest builds, for testing. Not a release." \
+              || gh release view community-build -R "$R" > /dev/null
+          fi
+          # The one before it goes first: its name may differ (another version), and the server takes the first match.
+          for old in $(gh release view community-build -R "$R" --json assets -q '.assets[].name | select(test("-Lite-.*[.]exe$"; "i"))'); do
+            gh release delete-asset community-build "$old" -R "$R" -y
+          done
+          gh release upload community-build out/* --clobber -R "$R"
+          echo "- in the community-build prerelease (commit ${GITHUB_SHA::7})" >> "$GITHUB_STEP_SUMMARY"

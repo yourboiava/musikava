@@ -89,6 +89,8 @@ export function securityHeaders(app: FastifyInstance, webDist: string) {
       reply.header("cache-control", "no-store");
     }
     if (String(reply.getHeader("content-type") ?? "").startsWith("text/html")) {
+      // The light Windows app plays its downloads from its own loopback address (desktop-lite/host/electron.ts).
+      const media = process.env.MUSIKAVA_MEDIA_SRC === "loopback" ? " http://127.0.0.1:*" : "";
       reply.header(
         "content-security-policy",
         [
@@ -96,9 +98,9 @@ export function securityHeaders(app: FastifyInstance, webDist: string) {
           `script-src 'self' ${hashes().join(" ")}`.trim(),
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob: https:",
-          "media-src 'self' blob: data:",
+          `media-src 'self' blob: data:${media}`,
           "font-src 'self' data:",
-          "connect-src 'self'",
+          `connect-src 'self'${media}`,
           "worker-src 'self'",
           "manifest-src 'self'",
           "object-src 'none'",
