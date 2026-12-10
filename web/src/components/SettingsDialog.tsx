@@ -165,7 +165,7 @@ export function SettingsDialog() {
   );
 
   return (
-    <Modal open={open} onClose={() => setOpen(false)} title={t.settings.title}>
+    <Modal open={open} onClose={() => setOpen(false)} title={t.settings.title} wide>
       <div role="tablist" aria-label={t.settings.title} className="scroll-area -mx-2 mb-3 flex gap-1.5 overflow-x-auto px-2 py-1.5">
         {tabs.map((id) => (
           <button

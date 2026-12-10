@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { MD, useMediaQuery } from "../hooks/useMediaQuery";
 import { useSwipeDown } from "../hooks/useSwipeDown";
 import { useT } from "../i18n";
+import { cn } from "../lib/format";
 import { IconButton } from "./IconButton";
 
 /**
@@ -16,9 +17,11 @@ interface Props {
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** Wider on a computer: Settings, whose tabs fit one row then. */
+  wide?: boolean;
 }
 
-export function Modal({ open, onClose, title, children }: Props) {
+export function Modal({ open, onClose, title, children, wide = false }: Props) {
   const isMd = useMediaQuery(MD);
   const reduce = useReducedMotion();
   const t = useT();
@@ -76,7 +79,7 @@ export function Modal({ open, onClose, title, children }: Props) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={from}
             transition={{ type: "spring", stiffness: 420, damping: 38 }}
-            className="relative flex max-h-full min-h-0 w-full flex-col md:max-w-md"
+            className={cn("relative flex max-h-full min-h-0 w-full flex-col", wide ? "md:max-w-xl" : "md:max-w-md")}
           >
             <motion.div
               ref={sheet}
