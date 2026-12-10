@@ -242,6 +242,8 @@ export function httpBackend(opts: HttpBackendOptions) {
       save: (track: Track) => request<{ file: ServerFile }>("/api/files/save", { method: "POST", json: { track } }).then((r) => r.file),
       coverUrl: (id: string) => `${opts.base}/api/files/${id.slice(4)}/cover`,
     },
+    // An older server doesn't say: as if it does.
+    reachesYoutube: () => request<{ youtube?: boolean }>("/api/health").then((r) => r.youtube !== false),
     profileImage: (signal?: AbortSignal) => request<{ image: string | null }>("/api/profile/image", { signal }).then((r) => r.image),
     setProfileImage: (image: string | null) =>
       request<{ image: string | null }>("/api/profile/image", { method: "PUT", json: { image } }).then((r) => r.image),

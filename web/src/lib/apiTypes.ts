@@ -413,6 +413,8 @@ export interface MusikavaApi {
   /** Music files on the server (server/src/serverFiles.ts): only a Musikava server has them, and only when set up. */
   files?: ServerFilesApi;
   /** The profile picture (a data: URL), or null for the default. */
+  /** Whether the server reaches YouTube itself (it may be up with its internet down). Only where there is a server. */
+  reachesYoutube?(): Promise<boolean>;
   profileImage(signal?: AbortSignal): Promise<string | null>;
   setProfileImage(image: string | null): Promise<string | null>;
   /** Off Recently played only. */

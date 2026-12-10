@@ -15,12 +15,17 @@ export interface AvailabilityState {
   personal: ReadonlySet<string>;
   /** The server's files by track id ("srv:..."); null when not known (off, or not listed yet). */
   server: ReadonlySet<string> | null;
+  /** false: the server is there but can't reach YouTube (no internet of its own). Not known: as if it can. */
+  youtube?: boolean;
+  /** The YouTube tracks the server keeps a copy of: they play from it without YouTube. */
+  saved?: ReadonlySet<string>;
 }
 
 export function availability(id: string, s: AvailabilityState): Availability {
   if (id.startsWith("local:")) return s.personal.has(id) ? "ok" : "gone";
   if (s.downloaded(id)) return "ok";
   if (!s.online) return s.missing(id) ? "gone" : "offline";
-  if (id.startsWith("srv:") && s.server && !s.server.has(id)) return "gone";
+  if (id.startsWith("srv:")) return s.server && !s.server.has(id) ? "gone" : "ok";
+  if (s.youtube === false && !s.saved?.has(id)) return s.missing(id) ? "gone" : "offline";
   return "ok";
 }

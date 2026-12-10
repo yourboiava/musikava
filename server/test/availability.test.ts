@@ -24,6 +24,15 @@ test("without a network only what's downloaded plays", () => {
   assert.equal(availability("srv:AAAAAAAAAAAAAAAA", state({ online: false })), "offline");
 });
 
+test("a server without internet plays its own files and the tracks it saved, nothing else from YouTube", () => {
+  const cut = { youtube: false, saved: new Set(["DDDDDDDDDDD"]) };
+  assert.equal(availability("BBBBBBBBBBB", state(cut)), "offline");
+  assert.equal(availability("BBBBBBBBBBB", state({ ...cut, missing: () => true })), "gone");
+  assert.equal(availability("DDDDDDDDDDD", state({ ...cut, missing: () => true })), "ok");
+  assert.equal(availability("BBBBBBBBBBB", state({ ...cut, downloaded: () => true })), "ok");
+  assert.equal(availability("srv:AAAAAAAAAAAAAAAA", state(cut)), "ok");
+});
+
 test("a file gone from the server is gone; online, the rest streams", () => {
   assert.equal(availability("srv:AAAAAAAAAAAAAAAA", state()), "ok");
   assert.equal(availability("srv:CCCCCCCCCCCCCCCC", state()), "gone");

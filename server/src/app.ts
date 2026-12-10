@@ -119,6 +119,30 @@ const sessionCookie = (token: string, secure: boolean, maxAge: number) =>
 const OPEN = new Set(["/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/setup", "/api/auth/logout", "/api/files/:fid/cover"]);
 const WHILE_PASSWORD_DUE = new Set(["/api/auth/status", "/api/auth/password", "/api/auth/logout"]);
 
+/** How long a check of the way to YouTube holds, and how long it may take. */
+const REACH_TTL_MS = 60_000;
+const REACH_TIMEOUT_MS = 4_000;
+let reach: { ok: boolean; at: number } | null = null;
+let reaching: Promise<boolean> | null = null;
+
+/**
+ * Whether this server reaches YouTube. Its last answer straight away (checked again in the background once a minute
+ * old), so the health check stays quick; only the very first waits for it.
+ */
+function reachesYoutube(): Promise<boolean> {
+  const fresh = reach && Date.now() - reach.at < REACH_TTL_MS;
+  if (!fresh) {
+    reaching ??= fetch("https://www.youtube.com/generate_204", { method: "HEAD", signal: AbortSignal.timeout(REACH_TIMEOUT_MS) })
+      .then((r) => r.status < 500, () => false)
+      .then((ok) => {
+        reach = { ok, at: Date.now() };
+        return ok;
+      })
+      .finally(() => (reaching = null));
+  }
+  return reach ? Promise.resolve(reach.ok) : reaching!;
+}
+
 /** A track the stream route plays: a YouTube one, or a music file on the server ("srv:..."). */
 function playableId(params: unknown): string {
   const id = (params as { id?: string }).id ?? "";
@@ -388,7 +412,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     return { user };
   };
 
-  app.get("/api/health", async () => ({ ok: true }));
+  // youtube: whether the server itself reaches YouTube (up, but its internet or VPN down: only its files play).
+  app.get("/api/health", async () => ({ ok: true, youtube: await reachesYoutube() }));
 
   // `lang`: MUSIKAVA_LANG, for the phone connecting (the web app served here reads it from the page).
   app.get("/api/auth/status", async (req) =>

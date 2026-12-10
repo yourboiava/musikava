@@ -415,11 +415,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
       : "audio";
   /** Plays on this device without a connection: downloaded here (its file still there), or a file of your own. */
   const playsOffline = (track: Track | undefined) => !!track && !!localSource(track.id);
+  /** Plays here and now: on this device, or reachable (a server without internet still has its own files). */
+  const playsNow = (track: Track | undefined) => playsOffline(track) || (!!track && availableNow(track.id) === "ok");
   /** The next track in the queue that plays without a connection (wrapping once), or null when none does. */
   const nextDownloaded = (from: number): number | null => {
     const queue = get().queue;
-    for (let i = from + 1; i < queue.length; i += 1) if (playsOffline(queue[i])) return i;
-    for (let i = 0; i < from; i += 1) if (playsOffline(queue[i])) return i;
+    for (let i = from + 1; i < queue.length; i += 1) if (playsNow(queue[i])) return i;
+    for (let i = 0; i < from; i += 1) if (playsNow(queue[i])) return i;
     return null;
   };
   /**
@@ -535,8 +537,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     }
     // No connection: only what's on this device can play. Straight to the next track that can, rather than an
     // error for each one in between.
-    // The phone connected to a server goes by its link to it, as the greyed rows do.
-    if (useDownloads.getState().supported && !isOnline() && !playsOffline(track)) {
+    // As the greyed rows: no link to the server (or no network), or a server that can't reach YouTube.
+    if (!playsNow(track)) {
       const next = nextDownloaded(index);
       if (next === null) {
         activeMedia()?.pause();

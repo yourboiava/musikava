@@ -236,6 +236,30 @@ export const useHasOffline = () => {
 /** The network as the player sees it: the phone's link to its server, else the browser's. */
 export const isOnline = () => (link ? link.online : navigator.onLine);
 
+/** Whether the server reaches YouTube; undefined where there's no server, or before it has said. */
+const useReach = create<{ youtube: boolean | undefined }>(() => ({ youtube: undefined }));
+const REACH_EVERY_MS = 60_000;
+
+/** Asked once a minute while the app is in view, and whenever the network or the link to the server comes back. */
+function watchReach() {
+  const ask = api.reachesYoutube?.bind(api);
+  if (!ask) return;
+  const check = () => {
+    if (document.hidden || !isOnline()) return;
+    // No answer: the server is out of reach, which the link already says; what it said last stays.
+    ask().then((youtube) => useReach.setState({ youtube }), () => {});
+  };
+  check();
+  window.setInterval(check, REACH_EVERY_MS);
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("online", check);
+  link?.subscribe(check);
+}
+if (typeof window !== "undefined") watchReach();
+
+/** The YouTube tracks kept on the server, which play from it without YouTube. */
+const savedOf = (files: { videoId?: string }[] | null) => new Set((files ?? []).flatMap((f) => (f.videoId ? [f.videoId] : [])));
+
 /** useAvailability's answer now, outside a component: the player's queue, "select all". */
 export function availableNow(id: string): Availability {
   const d = useDownloads.getState();
@@ -246,6 +270,8 @@ export function availableNow(id: string): Availability {
     missing: (x) => d.missing.has(x),
     personal: new Set(isPersonal(id) && d.personal.some((f) => PERSONAL + f.uri === id) ? [id] : []),
     server: files ? new Set(files.map((f) => f.id)) : null,
+    youtube: useReach.getState().youtube,
+    saved: savedOf(files),
   });
 }
 
@@ -270,7 +296,11 @@ export function useAvailability(id: string): Availability {
   const here = useDownloads((s) => (s.entries[id] && s.folderOk && !s.missing.has(id) ? 1 : s.missing.has(id) ? 2 : 0));
   const own = useDownloads((s) => (isPersonal(id) ? s.personal.some((f) => PERSONAL + f.uri === id) : false));
   const known = useServerFiles((s) => (s.files ? s.files.some((f) => f.id === id) : null));
+  const youtube = useReach((s) => s.youtube);
+  const saved = useServerFiles((s) => !!s.files?.some((f) => f.videoId === id));
   return availability(id, {
+    youtube,
+    saved: new Set(saved ? [id] : []),
     online,
     downloaded: () => here === 1,
     missing: () => here === 2,
