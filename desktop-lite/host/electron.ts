@@ -67,6 +67,7 @@ const paths: Record<string, string> = {
   home: os.homedir(),
   pictures: path.join(os.homedir(), "Pictures"),
   videos: path.join(os.homedir(), "Videos"),
+  documents: path.join(os.homedir(), "Documents"),
 };
 let quitting = false;
 

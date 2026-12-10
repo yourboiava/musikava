@@ -5,6 +5,12 @@ import { desktop } from "./desktop";
 
 /** Saves a text file the way this platform does it: a browser download (the desktop app shows "Save as"). */
 export async function saveFile(name: string, text: string) {
+  // The desktop apps: their own "Save as" (the light one's engine ignores a page's download). Older builds fall back.
+  const save = desktop?.share?.save;
+  if (save) {
+    const r = await save(name, new TextEncoder().encode(text));
+    if (!("error" in r)) return;
+  }
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
   document.body.appendChild(a);

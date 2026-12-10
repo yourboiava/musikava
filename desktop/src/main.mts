@@ -560,10 +560,13 @@ ipcMain.handle("musikava:local-library", async (event) => {
 // ── Sharing: Replay's picture, Rewind's video ───────────────────────────
 
 const SHARE_MAX_BYTES = 300 * 1024 * 1024;
-const SHARE_KINDS: Record<string, { video: boolean; label: string }> = {
-  png: { video: false, label: "PNG" },
-  mp4: { video: true, label: "MP4" },
-  webm: { video: true, label: "WebM" },
+const SHARE_KINDS: Record<string, { folder: "pictures" | "videos" | "documents"; label: string }> = {
+  png: { folder: "pictures", label: "PNG" },
+  mp4: { folder: "videos", label: "MP4" },
+  webm: { folder: "videos", label: "WebM" },
+  // Logs and backups (Settings): the light app has no "Save as" for a page's download.
+  txt: { folder: "documents", label: "Text" },
+  json: { folder: "documents", label: "JSON" },
 };
 const sharedBytes = (data: unknown) =>
   data instanceof Uint8Array && data.byteLength > 0 && data.byteLength <= SHARE_MAX_BYTES ? Buffer.from(data) : null;
@@ -594,10 +597,10 @@ ipcMain.handle("musikava:share-save", async (event, name: unknown, data: unknown
   const file = typeof name === "string" ? path.basename(name).replace(/[^\w.\- ]/g, "_").slice(0, 120) : "";
   const ext = path.extname(file).slice(1).toLowerCase();
   const kind = SHARE_KINDS[ext];
-  if (!bytes || !kind) return { error: "Not a picture or a video." };
+  if (!bytes || !kind) return { error: "Not a file this app saves." };
   const win = BrowserWindow.fromWebContents(event.sender);
   const options: Electron.SaveDialogOptions = {
-    defaultPath: path.join(app.getPath(kind.video ? "videos" : "pictures"), file),
+    defaultPath: path.join(app.getPath(kind.folder), file),
     filters: [{ name: kind.label, extensions: [ext] }],
   };
   const { canceled, filePath } = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
