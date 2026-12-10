@@ -80,9 +80,16 @@ public class MediaWebViewClient extends BridgeWebViewClient {
         if (range != null && range.startsWith("bytes=") && size > 0) {
             String[] parts = range.substring(6).split("-", 2);
             try {
-                if (!parts[0].isEmpty()) start = Long.parseLong(parts[0].trim());
-                if (parts.length > 1 && !parts[1].trim().isEmpty()) end = Math.min(Long.parseLong(parts[1].trim()), size - 1);
-                else if (parts[0].isEmpty() && parts.length > 1) start = Math.max(0, size - Long.parseLong(parts[1].trim()));
+                String from = parts[0].trim();
+                String to = parts.length > 1 ? parts[1].trim() : "";
+                if (from.isEmpty()) {
+                    // bytes=-N: the last N bytes (an MP4's index at its end)
+                    if (to.isEmpty()) throw new NumberFormatException();
+                    start = Math.max(0, size - Long.parseLong(to));
+                } else {
+                    start = Long.parseLong(from);
+                    if (!to.isEmpty()) end = Math.min(Long.parseLong(to), size - 1);
+                }
                 partial = true;
             } catch (NumberFormatException ignored) {
                 // a range not understood: the whole file
