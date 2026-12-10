@@ -4,7 +4,7 @@ import { TOUCH, useMediaQuery } from "../hooks/useMediaQuery";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
-import { selectShown, usePlayer } from "../player/player";
+import { isShownTrack, usePlayer } from "../player/player";
 import { useAppearance } from "../stores/appearance";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
@@ -56,7 +56,7 @@ const TrackRow = memo(function TrackRow({
   forget,
 }: RowProps) {
   // Also a track playing on the device this one controls.
-  const isCurrent = usePlayer((s) => selectShown(s)?.id === track.id);
+  const isCurrent = usePlayer((s) => isShownTrack(s, track));
   const isPlaying = usePlayer((s) => s.remote?.playing ?? (s.status === "playing" || s.status === "loading"));
   const isFavorite = useLibrary((s) => s.favorites.some((t) => t.id === track.id));
   const hasCopy = useServerFiles((s) => isPersonal(track.id) && !!serverCopyOf(track, s));
@@ -154,7 +154,7 @@ const TrackRow = memo(function TrackRow({
           {track.title}
         </p>
         <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] text-fg-2">
-          <DownloadedMark id={track.id} />
+          <DownloadedMark track={track} />
           {track.kind === "video" && <VideoCameraIcon size={13} className="shrink-0 text-fg-3" aria-label={t.common.video} />}
           {/* On phones the whole row plays; there the artist is one tap away in the row's menu. */}
           <ArtistLink track={track} className="relative z-10 truncate md:pointer-events-auto" />

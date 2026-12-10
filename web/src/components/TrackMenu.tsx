@@ -412,7 +412,7 @@ export function MenuShell({
               exit={{ opacity: 0, scale: 0.97 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
               style={pos}
-              className="absolute w-64 origin-top-left rounded-2xl border border-line-strong bg-surface-2 p-1.5 shadow-[0_16px_48px_rgb(0_0_0/0.45)]"
+              className="absolute max-h-[calc(100dvh-24px)] w-64 origin-top-left overflow-y-auto rounded-2xl border border-line-strong bg-surface-2 p-1.5 shadow-[0_16px_48px_rgb(0_0_0/0.45)]"
             >
               {children}
             </motion.div>
@@ -435,7 +435,8 @@ export function MenuShell({
                     </div>
                   </div>
                   <div className="mx-3 mb-1 h-px bg-line" />
-                  {children}
+                  {/* A long menu scrolls inside the sheet: pulled down, it closes only from its top. */}
+                  <div className="max-h-[calc(100dvh-11rem)] overflow-y-auto overscroll-contain">{children}</div>
                 </div>
               </motion.div>
             </motion.div>

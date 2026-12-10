@@ -1,4 +1,4 @@
-import { ArrowCircleDownIcon, CheckCircleIcon, DownloadSimpleIcon, StopIcon } from "@phosphor-icons/react";
+import { ArrowCircleDownIcon, CheckCircleIcon, CloudCheckIcon, DownloadSimpleIcon, StopIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { create } from "zustand";
 import { useT } from "../i18n";
@@ -13,6 +13,7 @@ import {
   useDownloads,
   type OfflineCollection,
 } from "../stores/downloads";
+import { isServerFile, serverCopyOf, serverFileOf, useServerFiles } from "../stores/serverFiles";
 import { IconButton } from "./IconButton";
 import { Modal } from "./Modal";
 
@@ -167,12 +168,29 @@ export function TrackDownloadButton({ track, className }: { track: Track | null;
   );
 }
 
-/** The mark on a downloaded track's row: downloaded here, on this device. */
-export function DownloadedMark({ id }: { id: string }) {
+/** The marks on a track's row: on the server (a file there, a file of your own's copy, a YouTube track saved there), downloaded here. */
+export function DownloadedMark({ track }: { track: Track }) {
   const t = useT();
+  const id = track.id;
   const on = useDownloads((s) => !!s.entries[id]);
   const missing = useDownloads((s) => s.missing.has(id));
-  if (!on) return null;
+  const onServer = useServerFiles((s) =>
+    isServerFile(id) ? true : isPersonal(id) ? !!serverCopyOf(track, s) : !!serverFileOf(id, s.files),
+  );
+  return (
+    <>
+      {onServer && (
+        <CloudCheckIcon size={14} weight="fill" role="img" aria-label={t.serverFiles.onServer} className="shrink-0 text-accent-text">
+          <title>{t.serverFiles.onServer}</title>
+        </CloudCheckIcon>
+      )}
+      {on && <DownloadedIcon missing={missing} />}
+    </>
+  );
+}
+
+function DownloadedIcon({ missing }: { missing: boolean }) {
+  const t = useT();
   return (
     <ArrowCircleDownIcon
       size={14}

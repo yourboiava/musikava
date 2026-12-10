@@ -102,14 +102,16 @@ public class MediaWebViewClient extends BridgeWebViewClient {
             h.put("Content-Range", "bytes */" + size);
             return new WebResourceResponse(mimeOf(name), null, 416, "Range Not Satisfiable", h, null);
         }
-        in.getChannel().position(start);
+        // The stream goes from the file's top: WebView skips to the range's start itself (InputStreamReader::Seek,
+        // sized by available()), so a stream already moved there was skipped twice and any range past its own
+        // length failed ("Failed to fetch", seeks far into a track, an MP4's index at its end).
         long length = end - start + 1;
         Map<String, String> h = new HashMap<>();
         h.put("Accept-Ranges", "bytes");
         h.put("Content-Length", String.valueOf(length));
         h.put("Cache-Control", "no-store");
         if (partial) h.put("Content-Range", "bytes " + start + "-" + end + "/" + size);
-        InputStream body = new Limited(in, length, fd);
+        InputStream body = new Limited(in, end + 1, fd);
         return new WebResourceResponse(mimeOf(name), null, partial ? 206 : 200, partial ? "Partial Content" : "OK", h, body);
     }
 
@@ -160,8 +162,16 @@ public class MediaWebViewClient extends BridgeWebViewClient {
         }
 
         @Override
-        public int available() throws IOException {
-            return (int) Math.min(super.available(), left);
+        public long skip(long n) throws IOException {
+            long skipped = super.skip(Math.min(n, Math.max(0, left)));
+            if (skipped > 0) left -= skipped;
+            return skipped;
+        }
+
+        /** WebView takes this as the stream's whole size: a document's own may say 0. */
+        @Override
+        public int available() {
+            return (int) Math.min(Math.max(0, left), Integer.MAX_VALUE);
         }
 
         @Override

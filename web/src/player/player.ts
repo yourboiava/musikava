@@ -8,7 +8,7 @@ import { shuffled, varied } from "../lib/format";
 import type { Track } from "../lib/types";
 import { isPersonal, localSource, PERSONAL, personalTrack, useDownloads } from "../stores/downloads";
 import { useFileMeta } from "../stores/fileMeta";
-import { isServerFile, serverFileOf, serverTrack, useServerFiles } from "../stores/serverFiles";
+import { isServerFile, serverCopyOf, serverFileOf, serverTrack, useServerFiles } from "../stores/serverFiles";
 
 /** A file, not a YouTube track: no video, no loudness or prefetch from YouTube (a file on the server is on its disk). */
 const isFile = (id: string) => isPersonal(id) || isServerFile(id);
@@ -1610,6 +1610,13 @@ export const selectCurrent = (s: PlayerState): Track | null => s.queue[s.index] 
 
 // What the player shows: this device's playback, or the one of the device it controls (`remote`).
 export const selectShown = (s: PlayerState): Track | null => (s.remote ? s.remote.track : selectCurrent(s));
+/** Whether a row's track is the one shown playing: another device plays a file of your own as its server copy. */
+export const isShownTrack = (s: PlayerState, track: Track): boolean => {
+  const shown = selectShown(s);
+  if (!shown) return false;
+  if (shown.id === track.id) return true;
+  return !!s.remote && isPersonal(track.id) && isServerFile(shown.id) && serverCopyOf(track)?.id === shown.id;
+};
 export const selectShownStatus = (s: PlayerState): Status => (s.remote ? (s.remote.playing ? "playing" : "paused") : s.status);
 export const selectShownPosition = (s: PlayerState) => (s.remote ? s.remote.position : s.position);
 export const selectShownDuration = (s: PlayerState) => (s.remote ? s.remote.duration : s.duration);

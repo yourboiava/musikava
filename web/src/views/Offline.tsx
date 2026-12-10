@@ -114,7 +114,7 @@ export default function Offline() {
       all
         .filter((x) => (counts.get(x.id) ?? 0) > 0)
         .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0))
-        .map((x) => ({ ...x, plays: t.artist.yourPlays(counts.get(x.id) ?? 0) })),
+        .map(({ plays: _plays, ...x }) => x),
     [all, counts, t],
   );
   const files = useMemo(() => shown.map((f) => personalTrack(f, meta)), [shown, meta]);

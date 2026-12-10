@@ -319,7 +319,7 @@ function parseIndex(text: string | null): Index | null {
     for (const [id, e] of Object.entries(v.entries)) {
       const x = e as Partial<DownloadEntry>;
       if (x && typeof x.uri === "string" && typeof x.path === "string" && isRecord(x.track) && typeof x.track.id === "string") {
-        entries[id] = { ...(x as DownloadEntry), bytes: Number(x.bytes) || 0, at: Number(x.at) || 0 };
+        entries[id] = { ...(x as DownloadEntry), track: withoutPlays(x.track as Track), bytes: Number(x.bytes) || 0, at: Number(x.at) || 0 };
       }
     }
     const collections: Record<string, OfflineCollection> = {};
@@ -480,9 +480,12 @@ function showHanded() {
   useDownloads.setState({ active: first ? { id: first.id, title: first.title, bytes: first.bytes, total: first.total } : null });
 }
 
+/** A list's play count ("played 3 times") is the list's, not the track's: never kept with a download. */
+const withoutPlays = ({ plays: _plays, ...track }: Track): Track => track;
+
 /** A track downloaded: in the index, out of the missing ones. */
 function recordDone(track: Track, saved: SavedFile, album: DownloadEntry["album"], counted = true) {
-  const entry: DownloadEntry = { track, ...saved, at: Date.now(), album };
+  const entry: DownloadEntry = { track: withoutPlays(track), ...saved, at: Date.now(), album };
   useDownloads.setState((x) => {
     const missing = new Set(x.missing);
     missing.delete(track.id);
