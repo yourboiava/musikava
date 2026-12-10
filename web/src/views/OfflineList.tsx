@@ -12,7 +12,7 @@ import { shuffled } from "../lib/format";
 import { paths, type OfflineKind } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
-import { albumsOf, artistsOf, inOrder, isPersonal, ownFiles, personalEntries, personalTrack, playlistEntries, toMb, useDownloads } from "../stores/downloads";
+import { albumsOf, artistsOf, inOrder, isPersonal, ownFiles, personalEntries, personalTrack, toMb, useDownloads } from "../stores/downloads";
 import { serverEntries, serverTrack, useServerFiles } from "../stores/serverFiles";
 import { useFileMeta } from "../stores/fileMeta";
 import { usePlayCounts } from "./Offline";
@@ -73,14 +73,24 @@ export default function OfflineList() {
       const c = Object.values(collections).find((x) => x.kind === "album" && x.id === key);
       if (!g) return none;
       const own = g.entries.every((e) => isPersonal(e.track.id)) ? { artist: g.entries[0]?.album?.artist ?? "", paths: g.entries.map((e) => e.path) } : null;
-      return { ...none, title: g.name, sub: g.sub ?? "", art: g.art, tracks: g.entries.map((e) => e.track), collection: c?.key ?? null, own };
+      const removed = Object.values(c?.removed ?? {}).filter((x) => !entries[x.id]);
+      return { ...none, title: g.name, sub: g.sub ?? "", art: g.art, tracks: [...g.entries.map((e) => e.track), ...removed], collection: c?.key ?? null, own };
     }
     const c = collections[key];
-    return c ? { ...none, title: c.name, tracks: playlistEntries(c, entries).map((e) => e.track), collection: c.key } : none;
+    if (!c) return none;
+    // Its tracks in order, those whose download was removed too (grey).
+    const tracks = c.ids.map((id) => entries[id]?.track ?? c.removed?.[id]).filter((x): x is Track => !!x);
+    return { ...none, title: c.name, tracks, collection: c.key };
   }, [kind, key, entries, collections, personal, meta, counts, t, onServer]);
 
   const mb = toMb(tracks.reduce((n, x) => n + (entries[x.id]?.bytes ?? 0), 0));
   const c = collection ? collections[collection] : undefined;
+  // Removed downloads still in the list: grey, with "Download" and "Remove from this list" in their menu.
+  const gone = useMemo(() => {
+    const ids = new Set(Object.keys(c?.removed ?? {}).filter((id) => !entries[id]));
+    return ids.size && c ? { ids, forget: (track: Track) => useDownloads.getState().forget(c.key, track.id) } : undefined;
+  }, [c, entries]);
+  const playable = gone ? tracks.filter((x) => !gone.ids.has(x.id)) : tracks;
 
   return (
     <div className="pb-8">
@@ -105,10 +115,10 @@ export default function OfflineList() {
 
       {tracks.length > 0 && (
         <div className="flex items-center gap-2 px-4 pb-4 md:px-6">
-          <PlayDisc label={t.common.playX(title)} px={56} onClick={() => playList(tracks, 0)}>
+          <PlayDisc label={t.common.playX(title)} px={56} onClick={() => playList(playable, 0)}>
             <PlayIcon size={24} weight="fill" />
           </PlayDisc>
-          <IconButton label={t.collection.shuffle} size="lg" onClick={() => playList(shuffled(tracks), 0)}>
+          <IconButton label={t.collection.shuffle} size="lg" onClick={() => playList(shuffled(playable), 0)}>
             <ShuffleIcon size={24} />
           </IconButton>
           {own && (
@@ -144,7 +154,7 @@ export default function OfflineList() {
 
       {tracks.length ? (
         <div className="px-2 md:px-3">
-          <TrackList tracks={tracks} showAlbum={kind !== "album" && kind !== "files" && kind !== "hidden"} />
+          <TrackList tracks={tracks} gone={gone} showAlbum={kind !== "album" && kind !== "files" && kind !== "hidden"} />
         </div>
       ) : (
         <EmptyState

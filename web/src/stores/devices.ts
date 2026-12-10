@@ -7,6 +7,7 @@ import { locally, selectCurrent, setRemoteControl, usePlayer, type Quality, type
 import { useAuth } from "./auth";
 import { useLibrary } from "./library";
 import { useRecent } from "./recent";
+import { portable, portableList } from "./serverFiles";
 
 // What another device of the account changed in the library: fetched again, at once if this one is in view,
 // otherwise when it comes back (a phone in a pocket doesn't fetch the library at every change on the computer).
@@ -343,13 +344,16 @@ export const useDevices = create<DevicesState>((set, get) => {
       assume({ repeat: order[(order.indexOf(now) + 1) % order.length] });
       toTarget({ action: "repeat" });
     },
-    playList: (tracks, start) => {
-      const w = windowed(tracks, start);
+    // Files of your own go to the other device only as their copy on the server (serverFiles.ts portable).
+    playList: (list, start) => {
+      const p = portableList(list, start);
+      if (!p.tracks.length) return;
+      const w = windowed(p.tracks, p.start);
       toTarget({ action: "playList", tracks: w.queue, start: w.index });
     },
-    playTrack: (track) => toTarget({ action: "playTrack", track }),
-    playNext: (track) => toTarget({ action: "playNext", track }),
-    addToQueue: (track) => toTarget({ action: "addToQueue", track }),
+    playTrack: (track) => sendTrack("playTrack", track),
+    playNext: (track) => sendTrack("playNext", track),
+    addToQueue: (track) => sendTrack("addToQueue", track),
     startRadio: (track) => toTarget({ action: "startRadio", track }),
     setVolume: (volume) => {
       volumeHeld = { volume, until: Date.now() + 1500 };
@@ -395,7 +399,8 @@ export const useDevices = create<DevicesState>((set, get) => {
     },
     moveTo: (from, to) => moveQueued(from, to),
     clearUpcoming: () => toTarget({ action: "clearUpcoming" }),
-    setUpcoming: (tracks) => {
+    setUpcoming: (list) => {
+      const tracks = list.map(portable).filter((x): x is Track => !!x);
       if (!tracks.length) return;
       toTarget({ action: "setUpcoming", tracks });
       // Here at once; the device's new queue follows.
@@ -411,6 +416,11 @@ export const useDevices = create<DevicesState>((set, get) => {
       toTarget({ action: "autoRadio", on });
     },
   };
+
+  function sendTrack(action: "playTrack" | "playNext" | "addToQueue", track: Track) {
+    const p = portable(track);
+    if (p) toTarget({ action, track: p });
+  }
 
   /** A track of the controlled device's queue moved, by position there (and id should it have moved). */
   function moveQueued(from: number, to: number) {
@@ -439,8 +449,12 @@ export const useDevices = create<DevicesState>((set, get) => {
   const handOver = (to: string) => {
     const s = usePlayer.getState();
     if (!s.queue.length || to === me) return;
-    const w = windowed(s.queue, s.index);
-    send(to, { action: "takeOver", queue: w.queue, index: w.index, position: s.position, shuffle: s.shuffle, repeat: s.repeat });
+    // Files of your own only as their copy on the server; the one playing, if it has none, gives way to the next.
+    const p = portableList(s.queue, s.index);
+    if (!p.tracks.length) return;
+    const same = !!s.queue[s.index] && portable(s.queue[s.index]!) !== null;
+    const w = windowed(p.tracks, p.start);
+    send(to, { action: "takeOver", queue: w.queue, index: w.index, position: same ? s.position : 0, shuffle: s.shuffle, repeat: s.repeat });
     s.pause();
   };
 

@@ -79,6 +79,8 @@ export interface OfflineCollection {
   art?: string;
   ids: string[];
   at: number;
+  /** Its tracks whose download was removed: still listed, grey, to download again or take off the list (forget). */
+  removed?: Record<string, Track>;
 }
 
 interface Index {
@@ -126,6 +128,8 @@ interface DownloadsState {
   remove: (ids: string[]) => Promise<void>;
   /** A playlist or album downloaded whole: its tracks go (those not in another one), and it with them. */
   removeCollection: (key: string) => Promise<void>;
+  /** A track whose download was removed, off a downloaded playlist or album for good (see OfflineCollection.removed). */
+  forget: (key: string, id: string) => void;
   /** Every download, and the albums and playlists downloaded with them. */
   removeAll: () => Promise<void>;
   cancelAll: () => Promise<void>;
@@ -322,7 +326,10 @@ function parseIndex(text: string | null): Index | null {
     for (const [k, c] of Object.entries(isRecord(v.collections) ? v.collections : {})) {
       const x = c as Partial<OfflineCollection>;
       if (x && (x.kind === "playlist" || x.kind === "album") && typeof x.id === "string" && Array.isArray(x.ids)) {
-        collections[k] = { ...(x as OfflineCollection), key: k, name: String(x.name ?? ""), ids: x.ids.filter((i) => typeof i === "string") };
+        const removed = isRecord(x.removed)
+          ? Object.fromEntries(Object.entries(x.removed).filter(([, t]) => isRecord(t) && typeof t.id === "string" && typeof t.title === "string"))
+          : undefined;
+        collections[k] = { ...(x as OfflineCollection), key: k, name: String(x.name ?? ""), ids: x.ids.filter((i) => typeof i === "string"), removed };
       }
     }
     return { version: 1, entries, collections };
@@ -481,6 +488,7 @@ function recordDone(track: Track, saved: SavedFile, album: DownloadEntry["album"
     missing.delete(track.id);
     return {
       entries: { ...x.entries, [track.id]: entry },
+      collections: unremoved(x.collections, [track.id]),
       missing,
       run: counted ? { ...x.run, done: x.run.done + 1 } : x.run,
     };
@@ -778,7 +786,13 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
       delete entries[e.track.id];
       missing.delete(e.track.id);
     }
-    set({ entries, missing });
+    // The playlists and albums downloaded keep them, grey (see OfflineCollection.removed).
+    const collections = { ...s.collections };
+    for (const c of Object.values(s.collections)) {
+      const kept = gone.filter((e) => c.ids.includes(e.track.id));
+      if (kept.length) collections[c.key] = { ...c, removed: { ...c.removed, ...Object.fromEntries(kept.map((e) => [e.track.id, e.track])) } };
+    }
+    set({ entries, missing, collections });
     if (backend && tree) {
       for (const e of gone) {
         const dir = e.path.slice(0, e.path.lastIndexOf("/"));
@@ -787,6 +801,14 @@ export const useDownloads = create<DownloadsState>((set, get) => ({
     }
     await scheduleWrite(true);
     toast(gone.length === 1 ? getT().downloads.removedOne(gone[0]!.track.title) : getT().downloads.removedMany(gone.length));
+  },
+
+  forget: (key, id) => {
+    const c = get().collections[key];
+    if (!c) return;
+    const { [id]: _, ...removed } = c.removed ?? {};
+    set((x) => ({ collections: { ...x.collections, [key]: { ...c, ids: c.ids.filter((i) => i !== id), removed } } }));
+    void scheduleWrite(true);
   },
 
   removeCollection: async (key) => {
@@ -918,5 +940,16 @@ export function albumsOf(entries: Record<string, DownloadEntry>): OfflineGroup[]
 }
 
 /** A downloaded playlist's tracks downloaded, in its order. */
+/** Downloaded again: no longer listed as removed. */
+function unremoved(collections: Record<string, OfflineCollection>, ids: string[]): Record<string, OfflineCollection> {
+  let out = collections;
+  for (const c of Object.values(collections)) {
+    if (!c.removed || !ids.some((id) => id in c.removed!)) continue;
+    const removed = Object.fromEntries(Object.entries(c.removed).filter(([id]) => !ids.includes(id)));
+    out = { ...out, [c.key]: { ...c, removed } };
+  }
+  return out;
+}
+
 export const playlistEntries = (c: OfflineCollection, entries: Record<string, DownloadEntry>) =>
   c.ids.map((id) => entries[id]).filter((e): e is DownloadEntry => !!e);

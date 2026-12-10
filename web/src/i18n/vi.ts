@@ -162,6 +162,7 @@ export const vi: Translation = {
     aTrack: "bài hát này",
     browserCantPlay: "Trình duyệt không phát được định dạng này.",
     serverDown: "Không kết nối được máy chủ Musikava. Nó có đang chạy không?",
+    fileFailed: "Không mở được tệp trên thiết bị này.",
     streamFailed: "YouTube ngừng phát bài này. Thử lại sau một lát.",
     offline: "Bạn đang ngoại tuyến. Kết nối mạng để nghe nhạc.",
     httpError: (status) => `Lỗi ${status}`,

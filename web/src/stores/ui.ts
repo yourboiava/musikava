@@ -28,6 +28,8 @@ export interface TrackMenuState {
   select?: { selected: boolean; toggle: () => void };
   /** Opened from the phone's Now Playing sheet, which has its own Start radio button. */
   noRadio?: boolean;
+  /** A removed download listed grey in a downloaded playlist: "Remove from this list". */
+  forget?: () => void;
 }
 
 /** What a long press or a right click on a link to an album, an artist or a playlist opens (ItemMenu.tsx). */

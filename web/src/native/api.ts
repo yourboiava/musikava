@@ -469,8 +469,13 @@ export async function explainStreamError(url: string, error?: MediaError | null)
     if (!(await offline.check())) return { message: getT().offline.gone };
     return server.explain(url, error);
   }
+  // A file on this device (a download, a file of your own), served by the app itself: nothing to do with YouTube.
+  const t = getT();
+  if (new URL(url, location.href).origin === location.origin) {
+    return { message: `${t.player.fileFailed}${error ? ` (${error.code}${error.message ? `: ${error.message}` : ""})` : ""}` };
+  }
   forgetUrl(url);
-  return { message: navigator.onLine ? getT().player.streamFailed : getT().player.offline };
+  return { message: navigator.onLine ? t.player.streamFailed : t.player.offline };
 }
 
 /** Where the library and the music come from: this phone, or a Musikava server (Settings > Server). */

@@ -6,8 +6,9 @@ import { APP_NAME } from "../lib/brand";
 import { desktop } from "../lib/desktop";
 import { shuffled, varied } from "../lib/format";
 import type { Track } from "../lib/types";
-import { isPersonal, localSource, PERSONAL, useDownloads } from "../stores/downloads";
-import { isServerFile, useServerFiles } from "../stores/serverFiles";
+import { isPersonal, localSource, PERSONAL, personalTrack, useDownloads } from "../stores/downloads";
+import { useFileMeta } from "../stores/fileMeta";
+import { isServerFile, serverFileOf, serverTrack, useServerFiles } from "../stores/serverFiles";
 
 /** A file, not a YouTube track: no video, no loudness or prefetch from YouTube (a file on the server is on its disk). */
 const isFile = (id: string) => isPersonal(id) || isServerFile(id);
@@ -615,8 +616,10 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const begin = (h: number) => {
       // Downloaded on this device (or a file of your own): played from the file, no connection needed. Otherwise
       // the server's proxy URL is known right away; on Android the stream is first resolved on the phone.
+      const file = kind === "audio" && !unopened.has(track.id) ? localSource(track.id) : null;
+      fromFile = file ? track.id : null;
       const source =
-        (kind === "audio" && localSource(track.id)) ||
+        file ||
         (track.kind === "live" ? liveSource(track.id) : streamSource(mediaIdFor(track, kind), kind, h));
       if (typeof source === "string") start(source);
       else
@@ -875,8 +878,10 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const last = s.queue[s.index];
     if (!last) return;
     // The radio of one of the last few tracks, not always the last: the same chain of radios came back every time.
-    const recent = s.queue.slice(Math.max(0, s.index - 4), s.index + 1);
-    const seed = recent[Math.floor(Math.random() * recent.length)] ?? last;
+    // A file has no radio (YouTube doesn't know it): only YouTube tracks seed one.
+    const recent = s.queue.slice(Math.max(0, s.index - 4), s.index + 1).filter((t) => !isFile(t.id));
+    if (!recent.length) return set({ status: "paused", statusText: null, position: 0 });
+    const seed = recent[Math.floor(Math.random() * recent.length)]!;
     set({ status: "loading", statusText: "fetchingRadio" });
     const mine = token;
     try {
@@ -1051,12 +1056,23 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
   // A stream URL that expired mid-song gets one fresh try from the same spot before giving up.
   let retriedToken = -1;
+  /** The track playing from its file on this device (a download, a file of your own), else null. */
+  let fromFile: string | null = null;
+  /** Downloads whose file wouldn't open here: streamed instead, until the app starts again. */
+  const unopened = new Set<string>();
   /** When the playing stream last moved (see the stall check below). */
   let lastProgress = Date.now();
 
   function onError(media: HTMLMediaElement) {
     const mine = token;
     const url = media.currentSrc || media.src;
+    // A download whose file won't open: streamed from the server instead (a file of your own has nowhere else).
+    const id = fromFile;
+    if (id && !isPersonal(id) && !unopened.has(id) && link?.online !== false && navigator.onLine) {
+      unopened.add(id);
+      load(get().index, { startAt: media.currentTime || get().position, autoplay: true });
+      return;
+    }
     if (capabilities.retryOnError && retriedToken !== mine) {
       const at = media.currentTime || get().position;
       load(get().index, { startAt: at, autoplay: true });
@@ -1739,6 +1755,44 @@ if ("mediaSession" in navigator) {
   }
   const restored = selectCurrent(usePlayer.getState());
   if (restored) setMetadata(restored);
+}
+
+// A file's info edited (Offline > Edit info) while it's in the queue: its rows, the player and the lock screen show
+// the new title, artist, album and cover at once, not from the next track on.
+{
+  const SHOWN = ["title", "artist", "album", "thumb", "art"] as const;
+  const fresh = (t: Track): Track => {
+    let now: Track | null = null;
+    if (isServerFile(t.id)) {
+      const f = serverFileOf(t.id);
+      now = f ? serverTrack(f) : null;
+    } else if (isPersonal(t.id)) {
+      const f = useDownloads.getState().personal.find((x) => PERSONAL + x.uri === t.id);
+      now = f ? personalTrack(f) : null;
+    }
+    if (!now || SHOWN.every((k) => (now[k] ?? "") === (t[k] ?? ""))) return t;
+    return { ...t, title: now.title, artist: now.artist, album: now.album, thumb: now.thumb, art: now.art };
+  };
+  const refresh = () => {
+    const s = usePlayer.getState();
+    if (!s.queue.some((t) => isFile(t.id))) return;
+    let changed = false;
+    const fix = (list: Track[]) =>
+      list.map((t) => {
+        const n = fresh(t);
+        if (n !== t) changed = true;
+        return n;
+      });
+    const queue = fix(s.queue);
+    const original = s.original ? fix(s.original) : null;
+    if (!changed) return;
+    usePlayer.setState({ queue, original });
+    const current = queue[s.index];
+    if (current && current !== s.queue[s.index]) setMetadata(current);
+  };
+  useServerFiles.subscribe(refresh);
+  useFileMeta.subscribe(refresh);
+  useDownloads.subscribe((s, prev) => s.personal !== prev.personal && refresh());
 }
 
 // The window's title: the track playing or paused, "Title · Artist" (the taskbar's preview on Windows, the browser's tab,

@@ -9,6 +9,7 @@ import { useAppearance } from "../stores/appearance";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
 import { isPersonal, useAvailability } from "../stores/downloads";
+import { serverCopyOf, useServerFiles } from "../stores/serverFiles";
 import { useUi } from "../stores/ui";
 import { AlbumLink, ArtistLink } from "./ArtistLink";
 import { Artwork } from "./Artwork";
@@ -35,6 +36,8 @@ interface RowProps {
   /** In the radio playlist: the checkbox keeps the track, on every device (see TrackList's keep). */
   kept?: boolean;
   onKeep?: () => void;
+  /** A removed download still in a downloaded playlist: grey, and its menu can take it off the list. */
+  forget?: () => void;
 }
 
 const TrackRow = memo(function TrackRow({
@@ -50,14 +53,19 @@ const TrackRow = memo(function TrackRow({
   touch,
   kept,
   onKeep,
+  forget,
 }: RowProps) {
   // Also a track playing on the device this one controls.
   const isCurrent = usePlayer((s) => selectShown(s)?.id === track.id);
   const isPlaying = usePlayer((s) => s.remote?.playing ?? (s.status === "playing" || s.status === "loading"));
   const isFavorite = useLibrary((s) => s.favorites.some((t) => t.id === track.id));
+  const hasCopy = useServerFiles((s) => isPersonal(track.id) && !!serverCopyOf(track, s));
   const toggleFavorite = useLibrary((s) => s.toggleFavorite);
   // A file not on this device, or nothing to stream it with: grey, and a tap does nothing.
-  const unavailable = useAvailability(track.id) !== "ok";
+  // Playing on another device: a file of your own goes there only with a copy on the server; without one it's grey here
+  // until the music comes back to this device.
+  const stuckHere = usePlayer((s) => !!s.remote) && isPersonal(track.id) && !hasCopy;
+  const unavailable = useAvailability(track.id) !== "ok" || !!forget || stuckHere;
   const openMenu = useUi((s) => s.openMenu);
   const art = useRef<HTMLDivElement>(null);
   const t = useT();
@@ -74,6 +82,7 @@ const TrackRow = memo(function TrackRow({
       x: fromButton ? r.right - 256 : e.clientX,
       y: fromButton ? r.bottom + 6 : e.clientY,
       select: touch && selectable && onToggle ? { selected: !!selected, toggle: onToggle } : undefined,
+      forget,
     });
   };
 
@@ -177,6 +186,8 @@ const TrackRow = memo(function TrackRow({
         </span>
       </div>
 
+      {/* On a touch screen a long press on the row opens the menu: no button for it. */}
+      {!touch && (
       <button
         type="button"
         onClick={menuAt}
@@ -186,6 +197,7 @@ const TrackRow = memo(function TrackRow({
       >
         <DotsThreeIcon size={22} weight="bold" />
       </button>
+      )}
     </Swipe>
   );
 });
@@ -218,9 +230,11 @@ interface ListProps {
    * a phone too; it takes the place of picking tracks.
    */
   keep?: { kept: ReadonlySet<string>; toggle: (track: Track) => void; setAll: (on: boolean) => void };
+  /** Removed downloads listed in a downloaded playlist (Offline): grey, and off the list from their menu. */
+  gone?: { ids: ReadonlySet<string>; forget: (track: Track) => void };
 }
 
-export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted = true, header = true, selection, keep }: ListProps) {
+export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted = true, header = true, selection, keep, gone }: ListProps) {
   const playFrom = usePlayer((s) => s.playFrom);
   const pushRecent = useRecent((s) => s.push);
   const t = useT();
@@ -228,9 +242,11 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
   const showAlbum = useAppearance((s) => s.albumColumn) && albumWanted;
   const touch = useMediaQuery(TOUCH);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
-  const chosen = selection ? tracks.filter((x) => picked.has(x.id)) : [];
+  // On a touch screen every list can be picked from (a long press on the artwork); with a mouse, the lists that ask.
+  const pickable = !keep && (!!selection || touch);
+  const chosen = pickable ? tracks.filter((x) => picked.has(x.id)) : [];
   const allSelected = tracks.length > 0 && chosen.length === tracks.length;
-  const checks = !!keep || (!!selection && (chosen.length > 0 || !touch));
+  const checks = !!keep || (pickable && (chosen.length > 0 || !touch));
   const keptHere = keep ? tracks.filter((x) => keep.kept.has(x.id)).length : 0;
   const allKept = !!keep && tracks.length > 0 && keptHere === tracks.length;
   const toggle = (id: string) =>
@@ -256,7 +272,7 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
           <span className="font-mono text-xs text-fg-3">{t.radio.keptCount(keptHere)}</span>
         </div>
       )}
-      {selection && !keep && (
+      {pickable && (selection || chosen.length > 0) && (
         <SelectionBar
           className="-mx-2 mb-2 md:-mx-3"
           chosen={chosen}
@@ -264,9 +280,9 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
           allSelected={allSelected}
           onToggleAll={() => setPicked(allSelected ? new Set() : new Set(tracks.map((x) => x.id)))}
           label={chosen.length ? <SelectedCount n={chosen.length} total={tracks.length} /> : <Short phone={t.selection.all} wide={t.selection.selectAll} />}
-          noFavorite={selection.noFavorite}
-          noPageHeader={selection.noPageHeader}
-          extra={selection.extra?.(chosen, () => setPicked(new Set()))}
+          noFavorite={selection?.noFavorite}
+          noPageHeader={selection?.noPageHeader}
+          extra={selection?.extra?.(chosen, () => setPicked(new Set()))}
         />
       )}
       {header && (
@@ -308,13 +324,14 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
               // A file of your own stays out of Recent: it plays on this device only.
               if (!isPersonal(t.id)) pushRecent({ kind: "track", track: tracks[i] });
             }}
-            selectable={!!selection && !keep}
+            selectable={pickable}
             selected={picked.has(t.id)}
             selecting={chosen.length > 0}
-            onToggle={selection && !keep ? () => toggle(t.id) : undefined}
+            onToggle={pickable ? () => toggle(t.id) : undefined}
             touch={touch}
             kept={keep?.kept.has(t.id)}
             onKeep={keep ? () => keep.toggle(t) : undefined}
+            forget={gone?.ids.has(t.id) ? () => gone.forget(t) : undefined}
           />
         ))}
       </ul>
