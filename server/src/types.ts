@@ -128,6 +128,8 @@ export type LoggedPlay = [string, number, number, 0 | 1];
 import { tr, type Text } from "./i18n.js";
 
 export const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+/** A music file on the server as a track (serverFiles.ts): "srv:" and 16 random characters. Never a path. */
+export const FILE_ID = /^srv:[A-Za-z0-9_-]{16}$/;
 /** A YouTube Music artist page (a channel ID). */
 export const ARTIST_ID = /^UC[\w-]{22}$/;
 /** A YouTube Music album page. */

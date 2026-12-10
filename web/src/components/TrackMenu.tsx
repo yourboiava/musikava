@@ -202,6 +202,37 @@ export function TrackMenu() {
           {t.serverFiles.remove}
         </Item>
       )}
+      {/* A file in your lists: favourites and playlists take it (grey on a device without it); one on the server downloads. */}
+      {(personal || serverOnly) && (
+        <>
+          <div className="mx-3 my-1 h-px bg-line" />
+          <Item
+            icon={<HeartIcon size={18} weight={isFavorite ? "fill" : "regular"} className={isFavorite ? "text-accent-text" : ""} />}
+            onClick={run(() => void useLibrary.getState().toggleFavorite(menu.track))}
+          >
+            {isFavorite ? t.common.removeFromFavorites : t.common.addToFavorites}
+          </Item>
+          <Item icon={<PlaylistIcon size={18} />} onClick={() => openAddToPlaylist([menu.track])}>
+            {t.trackMenu.addToPlaylist}
+          </Item>
+          {serverOnly && canDownload && (
+            <Item
+              danger={downloaded}
+              icon={downloaded ? <TrashIcon size={18} /> : <DownloadSimpleIcon size={18} />}
+              onClick={run(() =>
+                downloaded ? void useDownloads.getState().remove([menu.track.id]) : void useDownloads.getState().download([menu.track]),
+              )}
+            >
+              {downloaded ? t.downloads.remove : t.downloads.download}
+            </Item>
+          )}
+          {menu.playlistId && (
+            <Item danger icon={<TrashIcon size={18} />} onClick={run(() => void useLibrary.getState().removeFromPlaylist(menu.playlistId!, menu.track.id))}>
+              {t.trackMenu.removeFromPlaylist}
+            </Item>
+          )}
+        </>
+      )}
       {!personal && !serverOnly && (
       <>
       <div className="mx-3 my-1 h-px bg-line" />

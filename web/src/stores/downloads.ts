@@ -1,7 +1,9 @@
 import { create } from "zustand";
+import { useEffect, useState } from "react";
+import { availability, type Availability } from "../lib/availability";
 import { useServerFiles } from "./serverFiles";
 import { getT } from "../i18n";
-import { api, downloads as backend } from "../lib/api";
+import { api, downloads as backend, link } from "../lib/api";
 import type { DeviceFile, SavedFile } from "../lib/apiTypes";
 import type { AlbumPage, Track } from "../lib/types";
 import { albumKey, metaOf, readMissing, setFileEdit, useFileMeta, type FileMetaState } from "./fileMeta";
@@ -226,6 +228,37 @@ export const useHasOffline = () => {
   const server = useServerFiles((s) => !!s.files?.length);
   return here || server;
 };
+
+/** The network as the player sees it: the phone's link to its server, else the browser's. */
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => (link ? link.online : navigator.onLine));
+  useEffect(() => {
+    const now = () => setOnline(link ? link.online : navigator.onLine);
+    if (link) return link.subscribe(now);
+    window.addEventListener("online", now);
+    window.addEventListener("offline", now);
+    return () => {
+      window.removeEventListener("online", now);
+      window.removeEventListener("offline", now);
+    };
+  }, []);
+  return online;
+}
+
+/** Whether a track in a list plays here and now (lib/availability.ts): a row that can't is grey and doesn't play. */
+export function useAvailability(id: string): Availability {
+  const online = useOnline();
+  const here = useDownloads((s) => (s.entries[id] && s.folderOk && !s.missing.has(id) ? 1 : s.missing.has(id) ? 2 : 0));
+  const own = useDownloads((s) => (isPersonal(id) ? s.personal.some((f) => PERSONAL + f.uri === id) : false));
+  const known = useServerFiles((s) => (s.files ? s.files.some((f) => f.id === id) : null));
+  return availability(id, {
+    online,
+    downloaded: () => here === 1,
+    missing: () => here === 2,
+    personal: new Set(own ? [id] : []),
+    server: known === null ? null : new Set(known ? [id] : []),
+  });
+}
 
 /** Whether a track is downloaded here, for the mark on its row. */
 export const useIsDownloaded = (id: string) => useDownloads((s) => !!s.entries[id]);

@@ -8,7 +8,7 @@ import { selectShown, usePlayer } from "../player/player";
 import { useAppearance } from "../stores/appearance";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
-import { isPersonal } from "../stores/downloads";
+import { isPersonal, useAvailability } from "../stores/downloads";
 import { useUi } from "../stores/ui";
 import { AlbumLink, ArtistLink } from "./ArtistLink";
 import { Artwork } from "./Artwork";
@@ -56,6 +56,8 @@ const TrackRow = memo(function TrackRow({
   const isPlaying = usePlayer((s) => s.remote?.playing ?? (s.status === "playing" || s.status === "loading"));
   const isFavorite = useLibrary((s) => s.favorites.some((t) => t.id === track.id));
   const toggleFavorite = useLibrary((s) => s.toggleFavorite);
+  // A file not on this device, or nothing to stream it with: grey, and a tap does nothing.
+  const unavailable = useAvailability(track.id) !== "ok";
   const openMenu = useUi((s) => s.openMenu);
   const art = useRef<HTMLDivElement>(null);
   const t = useT();
@@ -92,6 +94,7 @@ const TrackRow = memo(function TrackRow({
       }}
       className={cn(
         "group relative grid items-center gap-3 rounded-xl px-2 py-1.5 transition-colors duration-150 select-none hover:bg-surface-2 md:px-3 [-webkit-touch-callout:none]",
+        unavailable && "opacity-40",
         checks
           ? showAlbum
             ? "grid-cols-[auto_auto_1fr_auto] md:grid-cols-[auto_28px_auto_1fr_auto_auto] lg:grid-cols-[auto_28px_auto_minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]"
@@ -103,7 +106,8 @@ const TrackRow = memo(function TrackRow({
     >
       <button
         type="button"
-        onClick={selecting && onToggle ? onToggle : onPlay}
+        onClick={selecting && onToggle ? onToggle : unavailable ? undefined : onPlay}
+        aria-disabled={unavailable || undefined}
         data-warm={selecting ? undefined : track.id}
         aria-label={t.common.playX(track.title)}
         className="absolute inset-0 rounded-xl focus-visible:outline-offset-[-2px]"
@@ -158,7 +162,6 @@ const TrackRow = memo(function TrackRow({
       <div className="relative z-10 hidden items-center gap-1 md:flex">
         <button
           type="button"
-          disabled={isPersonal(track.id)}
           onClick={() => void toggleFavorite(track)}
           aria-label={isFavorite ? t.common.removeFromFavorites : t.common.addToFavorites}
           title={isFavorite ? t.common.removeFromFavorites : t.common.addToFavorites}

@@ -7,7 +7,9 @@ import { pipeline } from "node:stream/promises";
 import type { Db, Row } from "./db.js";
 import { msg } from "./i18n.js";
 import { HEAD, hasTags, id3v1, MAX, parseTags, type EmbeddedCover, type FileTags } from "./tags.js";
-import { HttpError, type Track } from "./types.js";
+import { FILE_ID, HttpError, type Track } from "./types.js";
+
+export { FILE_ID };
 
 /**
  * Music files kept on the server, shared by every account (Offline > On the server): the person's own, uploaded from an
@@ -15,8 +17,6 @@ import { HttpError, type Track } from "./types.js";
  * files are never changed: a rename or a cover lives in the database (server_files), as on the devices.
  */
 
-/** A file's id as the apps see it, a track id of its own: "srv:" and 16 random characters. Never a path. */
-export const FILE_ID = /^srv:[A-Za-z0-9_-]{16}$/;
 /** The largest upload: a long FLAC fits. */
 export const MAX_UPLOAD = 300 * 1024 * 1024;
 

@@ -4,6 +4,7 @@ import {
   ARTIST_ID,
   HttpError,
   VIDEO_ID,
+  FILE_ID,
   type Library,
   type LoggedPlay,
   type PlayEntry,
@@ -150,10 +151,19 @@ export function playedAt(at: unknown, now = Date.now()): number {
 }
 const CLOCK_SKEW_MS = 10 * 60_000;
 
+/** A file of the person's own on one device ("local:" and the system's id for it), kept in playlists and favourites. */
+const LOCAL_ID = /^local:[^\u0000-\u001f]{1,990}$/;
+
+/**
+ * What a list can hold: a YouTube track, a music file on the server ("srv:..."), or a file on one device ("local:...",
+ * grey on the others).
+ */
+export const isTrackId = (id: string) => VIDEO_ID.test(id) || FILE_ID.test(id) || LOCAL_ID.test(id);
+
 export function sanitizeTrack(input: unknown): Track {
   const t = (input ?? {}) as Record<string, unknown>;
-  const id = str(t.id, 11);
-  if (!VIDEO_ID.test(id)) throw new HttpError(400, msg("invalidTrack"));
+  const id = str(t.id, 1000);
+  if (!isTrackId(id)) throw new HttpError(400, msg("invalidTrack"));
   return {
     id,
     title: str(t.title, 300) || "Untitled",
