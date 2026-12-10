@@ -82,11 +82,13 @@ function UsersAdmin({ me }: { me: number }) {
     void refresh();
   }, []);
 
-  const act = async (id: number | "new", fn: () => Promise<void>) => {
+  // `fn` may hand back what to show once the list is fresh: a password shown before would be pushed off screen.
+  const act = async (id: number | "new", fn: () => Promise<void | (() => void)>) => {
     setBusy(id);
     try {
-      await fn();
+      const then = await fn();
       await refresh();
+      then?.();
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {
@@ -98,9 +100,9 @@ function UsersAdmin({ me }: { me: number }) {
     e.preventDefault();
     void act("new", async () => {
       const r = await api.createUser(name.trim(), role);
-      setSecret({ at: "new", name: r.user.username, password: r.password });
       setName("");
       setRole("user");
+      return () => setSecret({ at: "new", name: r.user.username, password: r.password });
     });
   };
 
@@ -143,7 +145,7 @@ function UsersAdmin({ me }: { me: number }) {
                   onClick={() =>
                     void act(u.id, async () => {
                       const r = await api.resetUserPassword(u.id);
-                      setSecret({ at: u.id, name: u.username, password: r.password });
+                      return () => setSecret({ at: u.id, name: u.username, password: r.password });
                     })
                   }
                   className={small}
