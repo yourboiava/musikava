@@ -556,7 +556,10 @@ export const capabilities = {
   get video() {
     return !!offline && offline.online();
   },
-  engineSettings: false,
+  /** The server's yt-dlp, as in the browser, while the server answers (the phone alone has none). */
+  get engineSettings() {
+    return !!offline && offline.online();
+  },
   retryOnError: true,
   playLog: !!server,
 };

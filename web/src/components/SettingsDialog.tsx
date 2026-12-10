@@ -116,9 +116,11 @@ export function SettingsDialog() {
   const [channel, setChannel] = useState<Channel>("stable");
   const logBox = useRef<HTMLPreElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const tab = useUi((s) => s.settingsTab);
-  // yt-dlp only where this app runs it (a server, or the desktop app on its own).
+  // yt-dlp only where this app runs it or reaches the server's (a server, the desktop app, a connected phone).
   const tabs: SettingsTab[] = ["general", "appearance", "listening", "library", ...(capabilities.engineSettings ? ["advanced" as const] : [])];
+  const chosen = useUi((s) => s.settingsTab);
+  // A phone that lost its server while on the yt-dlp tab goes back to General.
+  const tab = tabs.includes(chosen) ? chosen : "general";
   const t = useT();
   const lang = useI18n((s) => s.lang);
   const setLang = useI18n((s) => s.setLang);
