@@ -77,7 +77,14 @@ export function FileInfoDialog() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (file) setFileEdit(file.path, toTags(fields));
+            if (file) {
+              setFileEdit(file.path, toTags(fields));
+              // Its copy on the server, if it has one, changes with it: the two stay the same file.
+              const sent = id ? useServerFiles.getState().copies[id] : undefined;
+              const copy = sent ? serverFileOf(sent) : null;
+              if (copy?.mine)
+                void useServerFiles.getState().edit(copy.id, toTags(fields)).catch((err: Error) => toast(err.message, "error"));
+            }
             else if (server) void useServerFiles.getState().edit(server.id, toTags(fields)).catch((err: Error) => toast(err.message, "error"));
             close();
           }}

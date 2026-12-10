@@ -34,10 +34,10 @@ import type { Track } from "../lib/types";
 import { cn } from "../lib/format";
 import { paths } from "../lib/routes";
 import { usePlayer } from "../player/player";
-import { isPersonal, localSource, PERSONAL, useDownloads } from "../stores/downloads";
+import { isPersonal, localSource, PERSONAL, personalTrack, useDownloads } from "../stores/downloads";
 import { useAuth } from "../stores/auth";
 import { isServerFile, serverFileOf, useServerFiles } from "../stores/serverFiles";
-import { setHidden, useFileMeta } from "../stores/fileMeta";
+import { metaOf, setHidden, useFileMeta } from "../stores/fileMeta";
 import { useLibrary } from "../stores/library";
 import { useRooms } from "../stores/rooms";
 import type { UploadSource } from "../lib/api";
@@ -97,14 +97,26 @@ export async function rangedSource(src: string): Promise<UploadSource> {
   };
 }
 
-/** A file of your own on this device, sent to the server: its bytes through the address the player uses. */
-async function uploadOwn(id: string, name: string, title: string) {
-  const t = getT();
+/**
+ * A file of your own on this device, sent to the server: its bytes through the address the player uses, then what you
+ * changed in Edit info and its album's cover, so the server's copy is the file as you see it, not as its tags say.
+ */
+export async function sendOwnFile(id: string): Promise<void> {
+  const f = useDownloads.getState().personal.find((x) => PERSONAL + x.uri === id);
   const src = localSource(id);
-  if (!src) return;
+  if (!f || !src) return;
+  const sent = await useServerFiles.getState().upload(f.name, await rangedSource(src), id);
+  const meta = useFileMeta.getState();
+  if (meta.edits[f.path]) await useServerFiles.getState().edit(sent.id, metaOf(f.path, meta));
+  const track = personalTrack(f, meta);
+  if (track.art) await useServerFiles.getState().setCover(sent.id, track.art);
+}
+
+async function uploadOwn(id: string, title: string) {
+  const t = getT();
   toast(t.serverFiles.working);
   try {
-    await useServerFiles.getState().upload(name, await rangedSource(src), id);
+    await sendOwnFile(id);
     toast(t.serverFiles.uploaded(title));
   } catch (err) {
     toast((err as Error).message, "error");
@@ -205,7 +217,7 @@ export function TrackMenu() {
         </Item>
       )}
       {filesOn && personal && ownName && (
-        <Item icon={<CloudArrowUpIcon size={18} />} onClick={run(() => void uploadOwn(menu.track.id, ownName, menu.track.title))}>
+        <Item icon={<CloudArrowUpIcon size={18} />} onClick={run(() => void uploadOwn(menu.track.id, menu.track.title))}>
           {t.serverFiles.upload}
         </Item>
       )}

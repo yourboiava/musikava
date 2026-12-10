@@ -14,13 +14,13 @@ import { getT, useT } from "../i18n";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
 import { useAuth } from "../stores/auth";
-import { isPersonal, localSource, PERSONAL, useDownloads } from "../stores/downloads";
+import { isPersonal, PERSONAL, useDownloads } from "../stores/downloads";
 import { setHidden, useFileMeta } from "../stores/fileMeta";
 import { useLibrary } from "../stores/library";
 import { isServerFile, serverCopyOf, serverFileOf, useServerFiles } from "../stores/serverFiles";
 import { toast, useUi } from "../stores/ui";
 import { Action } from "./Selection";
-import { Item, MenuShell, rangedSource } from "./TrackMenu";
+import { Item, MenuShell, sendOwnFile } from "./TrackMenu";
 
 /** Runs `step` on each in turn, one message at the end; the first failure stops and says why. */
 async function eachOf<T>(items: T[], step: (x: T) => Promise<unknown>, done: (n: number) => string) {
@@ -75,12 +75,6 @@ export function SelectionMenu({ chosen, noFavorite, onRemove }: { chosen: Track[
     return path && !hidden[path] ? [path] : [];
   });
 
-  const upload = (x: Track) => {
-    const src = localSource(x.id);
-    const name = own(x.id)?.name;
-    if (!src || !name) return Promise.resolve();
-    return rangedSource(src).then((source) => useServerFiles.getState().upload(name, source, x.id));
-  };
 
   return (
     <>
@@ -135,7 +129,7 @@ export function SelectionMenu({ chosen, noFavorite, onRemove }: { chosen: Track[
             </Item>
           )}
           {toUpload.length > 0 && (
-            <Item icon={<CloudArrowUpIcon size={18} />} onClick={run(() => void eachOf(toUpload, upload, (k) => t.serverFiles.uploaded(t.common.songs(k))))}>
+            <Item icon={<CloudArrowUpIcon size={18} />} onClick={run(() => void eachOf(toUpload, (x) => sendOwnFile(x.id), (k) => t.serverFiles.uploaded(t.common.songs(k))))}>
               {counted(t.serverFiles.upload, toUpload.length)}
             </Item>
           )}
