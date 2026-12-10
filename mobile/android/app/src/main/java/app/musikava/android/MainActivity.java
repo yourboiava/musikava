@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Rational;
+import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.SystemBarStyle;
 import androidx.annotation.RequiresApi;
@@ -102,6 +103,11 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // Downloaded songs play from the folder picked for them, seekable (see MediaWebViewClient).
         bridge.setWebViewClient(new MediaWebViewClient(bridge));
+        // The page keeps working with the screen off: while the phone controls another device it plays nothing itself,
+        // and a page out of sight was held back, so the lock screen kept the old track until the app was opened again.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            bridge.getWebView().setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        }
         // Draw behind the status and navigation bars on every Android version; the page pads itself
         // (env(safe-area-inset-*)) and the SystemBars plugin keeps the icons readable for the theme.
         EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
