@@ -1,6 +1,6 @@
 // Bundles the Electron app's main process and preload (desktop/src) for the light app, with "electron" pointing at
 // its stand-ins (host/electron.ts, host/renderer.ts); and the pages the shell shows itself (dist/ui).
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -40,4 +40,8 @@ await build({
 copyFileSync(path.join(desktop, "src", "splash.html"), path.join(dist, "ui", "splash.html"));
 copyFileSync(path.join(root, "ui", "bootstrap.html"), path.join(dist, "ui", "bootstrap.html"));
 copyFileSync(path.join(desktop, "build", "icon.png"), path.join(dist, "ui", "icon.png"));
+// The taskbar thumbnail's icons, where main.mts looks for them (next to itself, as thumbar-<name>.png).
+for (const f of readdirSync(path.join(desktop, "src", "thumbar"))) {
+  copyFileSync(path.join(desktop, "src", "thumbar", f), path.join(dist, "host", `thumbar-${f}`));
+}
 console.log("desktop-lite bundle ok");

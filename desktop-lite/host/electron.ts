@@ -7,6 +7,7 @@
  */
 
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { EventEmitter } from "node:events";
 import http from "node:http";
 import os from "node:os";
@@ -228,8 +229,20 @@ export class BrowserWindow extends EventEmitter {
   setTitleBarOverlay(o: { color?: string }) {
     if (o.color) this.setBackgroundColor(o.color);
   }
-  // shortcut: no taskbar thumbnail buttons yet (media keys and the system's media flyout work), add them in the shell later.
-  setThumbarButtons(_buttons: unknown[]) {
+  private thumbar: (() => void)[] = [];
+  /** The taskbar thumbnail's buttons: the shell draws them, a click comes back as "thumbar" with the button's place. */
+  setThumbarButtons(buttons: { icon: NativeImage; tooltip?: string; flags?: string[]; click: () => void }[]) {
+    if (this.destroyed) return false;
+    this.thumbar = buttons.map((b) => b.click);
+    toShell({
+      cmd: "win.thumbar",
+      win: this.id,
+      buttons: buttons.map((b) => ({
+        png: b.icon.toPNG().toString("base64"),
+        tooltip: b.tooltip ?? "",
+        disabled: b.flags?.includes("disabled") === true,
+      })),
+    });
     return true;
   }
   setAppDetails(_o: unknown) {}
@@ -242,6 +255,8 @@ export class BrowserWindow extends EventEmitter {
       if (!this.maximized && typeof m.width === "number" && typeof m.height === "number") {
         this.bounds = { x: Number(m.x), y: Number(m.y), width: m.width, height: m.height };
       }
+    } else if (m.ev === "thumbar") {
+      this.thumbar[Number(m.button)]?.();
     } else if (m.ev === "close") {
       this.emit("close", { preventDefault() {} });
       this.destroy();
@@ -347,8 +362,14 @@ const imageOf = (png: Buffer): NativeImage => ({ isEmpty: () => png.length === 0
 
 export const nativeImage = {
   createFromBuffer: (b: Buffer) => imageOf(Buffer.from(b)),
-  // The window keeps the shell's own icon.
-  createFromPath: (_file: string) => imageOf(Buffer.alloc(0)),
+  // Used for the taskbar thumbnail's buttons (copied next to main.mjs by scripts/bundle.mjs); missing reads as empty.
+  createFromPath: (file: string) => {
+    try {
+      return imageOf(readFileSync(file));
+    } catch {
+      return imageOf(Buffer.alloc(0));
+    }
+  },
 };
 
 // ---- What has no use here ----------------------------------------------------------------------------------------------

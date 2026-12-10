@@ -4,6 +4,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod boot;
+#[cfg(windows)]
+mod thumbar;
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -39,7 +41,7 @@ struct Host {
 }
 
 impl Host {
-    fn send(&self, m: Value) {
+    pub(crate) fn send(&self, m: Value) {
         if let Some(stdin) = self.stdin.lock().unwrap().as_mut() {
             let _ = writeln!(stdin, "{m}");
             let _ = stdin.flush();
@@ -47,7 +49,7 @@ impl Host {
     }
 }
 
-fn host(app: &AppHandle) -> tauri::State<'_, Host> {
+pub(crate) fn host(app: &AppHandle) -> tauri::State<'_, Host> {
     app.state::<Host>()
 }
 
@@ -206,6 +208,8 @@ fn from_host(app: &AppHandle, m: Value) {
         }
         "win.destroy" => {
             if let Some(w) = window_of(app, &m) {
+                #[cfg(windows)]
+                thumbar::forget(&w);
                 let _ = w.destroy();
             }
         }
@@ -230,6 +234,19 @@ fn from_host(app: &AppHandle, m: Value) {
             if let (Some(w), Ok(img)) = (window_of(app, &m), tauri::image::Image::from_bytes(&png))
             {
                 let _ = w.set_icon(img);
+            }
+        }
+        #[cfg(windows)]
+        "win.thumbar" => {
+            if let (Some(w), Some(win)) = (window_of(app, &m), m.get("win").and_then(Value::as_u64))
+            {
+                let buttons = m
+                    .get("buttons")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                let a = app.clone();
+                let _ = app.run_on_main_thread(move || thumbar::set(&a, &w, win, &buttons));
             }
         }
         "win.theme" => {
