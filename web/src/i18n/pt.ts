@@ -491,6 +491,8 @@ export const pt: Messages = {
     clear: "Limpar busca",
     searchSeparately: (n) => `Buscar ${n} músicas separadamente`,
     resultType: "Tipo de resultado",
+    all: "Tudo",
+    topResult: "Melhor resultado",
     songs: "Músicas",
     videos: "Vídeos",
     genres: "Gêneros",

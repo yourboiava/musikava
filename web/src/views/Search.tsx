@@ -29,17 +29,19 @@ import { playlistIdFromUrl, trackFromLink, videoIdFromUrl } from "../lib/youtube
 import type { AlbumCard, ArtistCard, PlaylistCard, Track } from "../lib/types";
 import { usePlayer } from "../player/player";
 import { parseList } from "./BatchSearch";
+import { AllResults } from "./SearchAll";
 
-type Kind = "song" | "video" | "album" | "artist" | "playlist";
+type Kind = "all" | "song" | "video" | "album" | "artist" | "playlist";
 const KIND_PARAM: Record<Kind, string | null> = {
-  song: null,
+  all: null,
+  song: "songs",
   video: "videos",
   album: "albums",
   artist: "artists",
   playlist: "playlists",
 };
 const kindOf = (param: string | null): Kind =>
-  (Object.keys(KIND_PARAM) as Kind[]).find((k) => KIND_PARAM[k] !== null && KIND_PARAM[k] === param) ?? "song";
+  (Object.keys(KIND_PARAM) as Kind[]).find((k) => KIND_PARAM[k] !== null && KIND_PARAM[k] === param) ?? "all";
 
 // The genre panel stays open when coming back from a genre page.
 let genresOpenMemo = false;
@@ -118,8 +120,23 @@ export default function Search() {
       setArtists(next.artists ?? null);
       setPlaylists(next.playlists ?? null);
     };
+    // Everything at once: a list that fails stays empty, unless they all do.
+    const everything = () =>
+      Promise.allSettled([
+        api.search(q, "song", ctrl.signal),
+        api.searchArtists(q, ctrl.signal),
+        api.searchAlbums(q, ctrl.signal),
+        api.searchPlaylists(q, ctrl.signal),
+      ]).then(([songs, found, albums, lists]) => {
+        const all = [songs, found, albums, lists];
+        if (all.every((r) => r.status === "rejected")) throw (songs as PromiseRejectedResult).reason;
+        const ok = <T,>(r: PromiseSettledResult<T[]>) => (r.status === "fulfilled" ? r.value : []);
+        show({ tracks: ok(songs), artists: ok(found), albums: ok(albums), playlists: ok(lists) });
+      });
     const found: Promise<unknown> =
-      kind === "album"
+      kind === "all"
+        ? everything()
+        : kind === "album"
         ? api.searchAlbums(q, ctrl.signal).then((list) => show({ albums: list }))
         : kind === "artist"
           ? api.searchArtists(q, ctrl.signal).then((list) => show({ artists: list }))
@@ -269,6 +286,7 @@ export default function Search() {
         {!linkId && (
           <div className="flex flex-wrap items-center gap-2">
             <div role="tablist" aria-label={t.search.resultType} className="no-scrollbar flex max-w-full gap-2 overflow-x-auto">
+              {tab("all", t.search.all)}
               {tab("song", t.search.songs)}
               {tab("artist", t.search.artists)}
               {tab("album", t.search.albums)}
@@ -361,25 +379,36 @@ export default function Search() {
           />
         )}
 
-        {!linkId && state === "ok" && albums && (albums.length ? (
+        {!linkId && state === "ok" && kind === "all" && (
+          <AllResults
+            q={q}
+            songs={results ?? []}
+            artists={artists ?? []}
+            albums={albums ?? []}
+            playlists={playlists ?? []}
+            onSeeAll={(k) => setQuery(q, k)}
+          />
+        )}
+
+        {!linkId && state === "ok" && kind !== "all" && albums && (albums.length ? (
           <AlbumGrid albums={albums} />
         ) : (
           <EmptyState icon={<MagnifyingGlassIcon size={28} />} title={t.search.nothingFound} body={t.search.nothingFoundBody(q, t.search.songs)} />
         ))}
 
-        {!linkId && state === "ok" && artists && (artists.length ? (
+        {!linkId && state === "ok" && kind !== "all" && artists && (artists.length ? (
           <ArtistGrid artists={artists} />
         ) : (
           <EmptyState icon={<MagnifyingGlassIcon size={28} />} title={t.search.nothingFound} body={t.search.nothingFoundBody(q, t.search.songs)} />
         ))}
 
-        {!linkId && state === "ok" && playlists && (playlists.length ? (
+        {!linkId && state === "ok" && kind !== "all" && playlists && (playlists.length ? (
           <PlaylistGrid playlists={playlists} />
         ) : (
           <EmptyState icon={<MagnifyingGlassIcon size={28} />} title={t.search.nothingFound} body={t.search.nothingFoundBody(q, t.search.songs)} />
         ))}
 
-        {!linkId && state === "ok" && results && results.length === 0 && (
+        {!linkId && state === "ok" && kind !== "all" && results && results.length === 0 && (
           <EmptyState
             icon={<MagnifyingGlassIcon size={28} />}
             title={t.search.nothingFound}
@@ -387,7 +416,7 @@ export default function Search() {
           />
         )}
 
-        {!linkId && state === "ok" && results && results.length > 0 && <TrackList tracks={results} showAlbum={kind === "song"} />}
+        {!linkId && state === "ok" && kind !== "all" && results && results.length > 0 && <TrackList tracks={results} showAlbum={kind === "song"} />}
 
         {!linkId && state === "idle" && (
           <div className="px-2 md:px-3">

@@ -493,6 +493,8 @@ export const es: Messages = {
     clear: "Borrar la búsqueda",
     searchSeparately: (n) => `Buscar ${n} canciones por separado`,
     resultType: "Tipo de resultado",
+    all: "Todo",
+    topResult: "Mejor resultado",
     songs: "Canciones",
     videos: "Videos",
     genres: "Géneros",

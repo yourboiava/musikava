@@ -490,6 +490,8 @@ export const it: Messages = {
     clear: "Cancella ricerca",
     searchSeparately: (n) => `Cerca ${count(n, "brano", "brani")} separatamente`,
     resultType: "Tipo di risultato",
+    all: "Tutto",
+    topResult: "Risultato migliore",
     songs: "Brani",
     videos: "Video",
     genres: "Generi",

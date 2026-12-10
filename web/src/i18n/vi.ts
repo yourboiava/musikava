@@ -233,6 +233,8 @@ export const vi: Translation = {
     clear: "Xóa tìm kiếm",
     searchSeparately: (n) => `Tìm riêng ${n} bài hát`,
     resultType: "Loại kết quả",
+    all: "Tất cả",
+    topResult: "Kết quả hàng đầu",
     songs: "Bài hát",
     videos: "Video",
     genres: "Thể loại",

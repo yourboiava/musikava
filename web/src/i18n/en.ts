@@ -497,6 +497,8 @@ export const en = {
     clear: "Clear search",
     searchSeparately: (n: number) => `Search ${n} songs separately`,
     resultType: "Result type",
+    all: "All",
+    topResult: "Top result",
     songs: "Songs",
     videos: "Videos",
     genres: "Genres",
