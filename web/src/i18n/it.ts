@@ -1191,4 +1191,16 @@ export const it: Messages = {
     removedFavorites: (n) => `${count(n, "brano rimosso", "brani rimossi")} dai Preferiti`,
     removedFromPlaylist: (n) => `${count(n, "brano rimosso", "brani rimossi")} dalla playlist`,
   },
+  serverFiles: {
+    onServer: "Sul server",
+    onServerBody: "Musica tenuta sul server, per tutti gli account",
+    save: "Salva sul server",
+    saved: (title: string) => `Salvato sul server: ${title}`,
+    upload: "Carica sul server",
+    uploaded: (title: string) => `Caricato sul server: ${title}`,
+    remove: "Elimina dal server",
+    removed: (title: string) => `Eliminato dal server: ${title}`,
+    confirmRemove: (title: string) => `Eliminare “${title}” dal server, per tutti gli account?`,
+    working: "In viaggio verso il server…",
+  },
 };

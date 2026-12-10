@@ -289,6 +289,22 @@ export interface Connection {
   uploadLocalLibrary(): Promise<ImportResult>;
 }
 
+export type { FileEdits, ServerFile } from "../../../server/src/serverFiles";
+import type { FileEdits, ServerFile } from "../../../server/src/serverFiles";
+
+/** The server's music files. `list` answers null when the server has them off. */
+export interface ServerFilesApi {
+  list(signal?: AbortSignal): Promise<ServerFile[] | null>;
+  upload(name: string, body: Blob): Promise<ServerFile>;
+  edit(id: string, edits: FileEdits): Promise<ServerFile>;
+  setCover(id: string, image: string | null): Promise<ServerFile>;
+  remove(id: string): Promise<void>;
+  /** A YouTube track kept on the server. */
+  save(track: Track): Promise<ServerFile>;
+  /** Its picture's address ("srv:..."), for an <img>: no session needed. */
+  coverUrl(id: string): string;
+}
+
 export interface MusikavaApi {
   search(q: string, type: "song" | "video", signal?: AbortSignal): Promise<Track[]>;
   suggest(q: string, signal?: AbortSignal): Promise<string[]>;
@@ -387,6 +403,8 @@ export interface MusikavaApi {
   appUpdateUrl(platform: AppPlatform): Promise<string>;
   profileSettings(signal?: AbortSignal): Promise<ProfileSettings>;
   setProfileSettings(patch: Partial<ProfileSettings>): Promise<ProfileSettings>;
+  /** Music files on the server (server/src/serverFiles.ts): only a Musikava server has them, and only when set up. */
+  files?: ServerFilesApi;
   /** The profile picture (a data: URL), or null for the default. */
   profileImage(signal?: AbortSignal): Promise<string | null>;
   setProfileImage(image: string | null): Promise<string | null>;

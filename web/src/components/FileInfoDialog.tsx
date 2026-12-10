@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { useT } from "../i18n";
 import type { FileTags } from "../lib/tags";
 import { PERSONAL, useDownloads } from "../stores/downloads";
+import { isServerFile, serverFileOf, useServerFiles } from "../stores/serverFiles";
 import { toast } from "../stores/ui";
 import { metaOf, setFileEdit, useFileMeta } from "../stores/fileMeta";
 import { Modal } from "./Modal";
@@ -43,6 +44,8 @@ function toTags(f: Fields): FileTags {
 export function FileInfoDialog() {
   const id = useEditing((s) => s.id);
   const file = useDownloads((s) => (id ? s.personal.find((f) => PERSONAL + f.uri === id) : undefined));
+  // A file on the server (its own id): the edit is kept on the server, for every account.
+  const server = useServerFiles((s) => (id && isServerFile(id) ? serverFileOf(id, s.files) : null));
   const edited = useFileMeta((s) => !!file && !!s.edits[file.path]);
   const t = useT();
   const [fields, setFields] = useState<Fields>(() => toFields({}));
@@ -53,6 +56,11 @@ export function FileInfoDialog() {
   useEffect(() => {
     if (path) setFields(toFields(metaOf(path)));
   }, [path]);
+  const serverId = server?.id;
+  useEffect(() => {
+    const f = serverId ? serverFileOf(serverId) : null;
+    if (f) setFields(toFields(f));
+  }, [serverId]);
 
   const labels: Record<keyof Fields, string> = {
     title: t.downloads.infoTitle,
@@ -64,17 +72,18 @@ export function FileInfoDialog() {
   };
 
   return (
-    <Modal open={!!file} onClose={close} title={t.downloads.editInfo}>
-      {file && (
+    <Modal open={!!file || !!server} onClose={close} title={t.downloads.editInfo}>
+      {(file || server) && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            setFileEdit(file.path, toTags(fields));
+            if (file) setFileEdit(file.path, toTags(fields));
+            else if (server) void useServerFiles.getState().edit(server.id, toTags(fields)).catch((err: Error) => toast(err.message, "error"));
             close();
           }}
           className="flex flex-col gap-3"
         >
-          <p className="truncate text-xs text-fg-3">{file.path}</p>
+          <p className="truncate text-xs text-fg-3">{file?.path ?? t.serverFiles.onServer}</p>
           <div className="grid grid-cols-2 gap-3">
             {FIELDS.map((k) => (
               <label key={k} className={k === "year" || k === "n" ? "flex flex-col gap-1.5" : "col-span-2 flex flex-col gap-1.5"}>
@@ -91,7 +100,7 @@ export function FileInfoDialog() {
           </div>
           <p className="text-xs text-fg-3">{t.downloads.infoHint}</p>
           {/* On its own line: next to the other two it didn't fit a phone's width. */}
-          {edited && (
+          {file && edited && (
             <button
               type="button"
               onClick={() => {

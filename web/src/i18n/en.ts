@@ -1202,6 +1202,18 @@ export const en = {
     ytdlpMissing: "yt-dlp wasn't found. No song plays without it.",
     ytdlpUpdate: (version: string) => `New yt-dlp version available (${version})`,
   },
+  serverFiles: {
+    onServer: "On the server",
+    onServerBody: "Music kept on the server, for every account",
+    save: "Save on the server",
+    saved: (title: string) => `Saved on the server: ${title}`,
+    upload: "Upload to the server",
+    uploaded: (title: string) => `Uploaded to the server: ${title}`,
+    remove: "Delete from the server",
+    removed: (title: string) => `Deleted from the server: ${title}`,
+    confirmRemove: (title: string) => `Delete “${title}” from the server, for every account?`,
+    working: "On its way to the server…",
+  },
 };
 
 export type Messages = typeof en;

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useServerFiles } from "./serverFiles";
 import { getT } from "../i18n";
 import { api, downloads as backend } from "../lib/api";
 import type { DeviceFile, SavedFile } from "../lib/apiTypes";
@@ -218,8 +219,13 @@ export function localSource(id: string): string | null {
   return e && s.folderOk && !s.missing.has(id) ? backend.playUrl(e.uri, fileName(e.path)) : null;
 }
 
-/** Whether Offline shows in the navigation: something downloaded here, or files of your own in the folder. */
-export const useHasOffline = () => useDownloads((s) => s.supported && (Object.keys(s.entries).length > 0 || s.personal.length > 0));
+/** Whether Offline shows in the navigation: something downloaded here, files of your own in the folder, or on the server. */
+export const useHasOffline = () => {
+  const here = useDownloads((s) => s.supported && (Object.keys(s.entries).length > 0 || s.personal.length > 0));
+  // Files on the server show there too, a browser's only way to them.
+  const server = useServerFiles((s) => !!s.files?.length);
+  return here || server;
+};
 
 /** Whether a track is downloaded here, for the mark on its row. */
 export const useIsDownloaded = (id: string) => useDownloads((s) => !!s.entries[id]);

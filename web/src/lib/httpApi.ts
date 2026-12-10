@@ -1,6 +1,8 @@
 import { getLang, getT } from "../i18n";
 import { deviceId } from "./device";
 import {
+  type FileEdits,
+  type ServerFile,
   ApiError,
   authEvents,
   type AppFiles,
@@ -189,6 +191,30 @@ export function httpBackend(opts: HttpBackendOptions) {
     appUpdates: (signal?: AbortSignal) => request<AppFiles>("/api/app/updates", { signal }),
     appUpdateUrl: (platform: AppPlatform) =>
       request<{ path: string }>(`/api/app/updates/${platform}/link`, { method: "POST" }).then((r) => `${opts.base}${r.path}`),
+    files: {
+      list: (signal?: AbortSignal) =>
+        request<{ files: ServerFile[] }>("/api/files", { signal }).then(
+          (r) => r.files,
+          (e) => {
+            // Off on this server, or a server from before them.
+            if (e instanceof ApiError && e.status === 404) return null;
+            throw e;
+          },
+        ),
+      upload: (name: string, body: Blob) =>
+        request<{ file: ServerFile }>("/api/files", {
+          method: "POST",
+          body,
+          headers: { "content-type": "application/octet-stream", "x-musikava-file-name": encodeURIComponent(name) },
+        }).then((r) => r.file),
+      edit: (id: string, edits: FileEdits) =>
+        request<{ file: ServerFile }>(`/api/files/${id.slice(4)}`, { method: "PATCH", json: edits }).then((r) => r.file),
+      setCover: (id: string, image: string | null) =>
+        request<{ file: ServerFile }>(`/api/files/${id.slice(4)}/cover`, { method: "PUT", json: { image } }).then((r) => r.file),
+      remove: (id: string) => request<void>(`/api/files/${id.slice(4)}`, { method: "DELETE" }),
+      save: (track: Track) => request<{ file: ServerFile }>("/api/files/save", { method: "POST", json: { track } }).then((r) => r.file),
+      coverUrl: (id: string) => `${opts.base}/api/files/${id.slice(4)}/cover`,
+    },
     profileImage: (signal?: AbortSignal) => request<{ image: string | null }>("/api/profile/image", { signal }).then((r) => r.image),
     setProfileImage: (image: string | null) =>
       request<{ image: string | null }>("/api/profile/image", { method: "PUT", json: { image } }).then((r) => r.image),

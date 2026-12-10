@@ -13,6 +13,7 @@ import { paths, type OfflineKind } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
 import { albumsOf, artistsOf, inOrder, isPersonal, ownFiles, personalEntries, personalTrack, playlistEntries, toMb, useDownloads } from "../stores/downloads";
+import { serverEntries, serverTrack, useServerFiles } from "../stores/serverFiles";
 import { useFileMeta } from "../stores/fileMeta";
 import { usePlayCounts } from "./Offline";
 
@@ -30,6 +31,7 @@ export default function OfflineList() {
   const playList = usePlayer((s) => s.playList);
   const counts = usePlayCounts();
   const meta = useFileMeta();
+  const onServer = useServerFiles((s) => s.files);
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
 
@@ -49,6 +51,7 @@ export default function OfflineList() {
     };
     if (kind === "all") return { ...none, title: t.downloads.all, sub: t.downloads.allBody, tracks: inOrder(Object.values(entries)).map((e) => e.track).filter((x) => x.kind !== "episode") };
     if (kind === "files") return { ...none, title: t.downloads.yourFiles, sub: t.downloads.fileTrack, tracks: ownFiles(personal, meta).map((f) => personalTrack(f, meta)) };
+    if (kind === "server") return { ...none, title: t.serverFiles.onServer, sub: t.serverFiles.onServerBody, tracks: (onServer ?? []).map(serverTrack) };
     if (kind === "hidden") return { ...none, title: t.downloads.disabled, sub: t.downloads.disabledBody, tracks: ownFiles(personal, meta, false).map((f) => personalTrack(f, meta)) };
     if (kind === "top") {
       const top = Object.values(entries)
@@ -59,7 +62,8 @@ export default function OfflineList() {
       return { ...none, title: t.downloads.mostPlayed, tracks: top };
     }
     // Artists and albums of your own files too (stores/fileMeta), as on the Offline page.
-    const grouped = kind === "artist" || kind === "album" ? { ...entries, ...personalEntries(ownFiles(personal, meta), meta) } : entries;
+    const grouped =
+      kind === "artist" || kind === "album" ? { ...serverEntries(onServer), ...entries, ...personalEntries(ownFiles(personal, meta), meta) } : entries;
     if (kind === "artist") {
       const g = artistsOf(grouped).find((a) => a.key === key);
       return g ? { ...none, title: g.name, art: g.art, tracks: g.entries.map((e) => e.track) } : { ...none, title: key };
@@ -73,7 +77,7 @@ export default function OfflineList() {
     }
     const c = collections[key];
     return c ? { ...none, title: c.name, tracks: playlistEntries(c, entries).map((e) => e.track), collection: c.key } : none;
-  }, [kind, key, entries, collections, personal, meta, counts, t]);
+  }, [kind, key, entries, collections, personal, meta, counts, t, onServer]);
 
   const mb = toMb(tracks.reduce((n, x) => n + (entries[x.id]?.bytes ?? 0), 0));
   const c = collection ? collections[collection] : undefined;

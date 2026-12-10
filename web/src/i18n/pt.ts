@@ -1199,4 +1199,16 @@ export const pt: Messages = {
     ytdlpMissing: "O yt-dlp não foi encontrado. Sem ele nenhuma música toca.",
     ytdlpUpdate: (version) => `Nova versão do yt-dlp disponível (${version})`,
   },
+  serverFiles: {
+    onServer: "No servidor",
+    onServerBody: "Música guardada no servidor, para todas as contas",
+    save: "Salvar no servidor",
+    saved: (title: string) => `Salvo no servidor: ${title}`,
+    upload: "Enviar ao servidor",
+    uploaded: (title: string) => `Enviado ao servidor: ${title}`,
+    remove: "Apagar do servidor",
+    removed: (title: string) => `Apagado do servidor: ${title}`,
+    confirmRemove: (title: string) => `Apagar “${title}” do servidor, para todas as contas?`,
+    working: "A caminho do servidor…",
+  },
 };

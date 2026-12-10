@@ -2,6 +2,7 @@ import {
   ArrowsLeftRightIcon,
   ArrowSquareOutIcon,
   CheckSquareIcon,
+  CloudArrowUpIcon,
   DownloadSimpleIcon,
   HeartIcon,
   ListPlusIcon,
@@ -28,11 +29,14 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { MD, useMediaQuery } from "../hooks/useMediaQuery";
 import { useSwipeDown } from "../hooks/useSwipeDown";
-import { useT } from "../i18n";
+import { getT, useT } from "../i18n";
+import type { Track } from "../lib/types";
 import { cn } from "../lib/format";
 import { paths } from "../lib/routes";
 import { usePlayer } from "../player/player";
-import { isPersonal, PERSONAL, useDownloads } from "../stores/downloads";
+import { isPersonal, localSource, PERSONAL, useDownloads } from "../stores/downloads";
+import { useAuth } from "../stores/auth";
+import { isServerFile, serverFileOf, useServerFiles } from "../stores/serverFiles";
 import { setHidden, useFileMeta } from "../stores/fileMeta";
 import { useLibrary } from "../stores/library";
 import { useRooms } from "../stores/rooms";
@@ -58,6 +62,45 @@ export function Item({ icon, children, onClick, danger }: { icon: ReactNode; chi
   );
 }
 
+/** A YouTube track kept on the server, for every account. */
+async function saveOnServer(track: Track) {
+  const t = getT();
+  toast(t.serverFiles.working);
+  try {
+    await useServerFiles.getState().save(track);
+    toast(t.serverFiles.saved(track.title));
+  } catch (err) {
+    toast((err as Error).message, "error");
+  }
+}
+
+/** A file of your own on this device, sent to the server: its bytes through the address the player uses. */
+async function uploadOwn(id: string, name: string, title: string) {
+  const t = getT();
+  const src = localSource(id);
+  if (!src) return;
+  toast(t.serverFiles.working);
+  try {
+    // shortcut: the whole file in memory before it's sent (a few MB for a song); a stream body when uploads get big.
+    const body = await (await fetch(src)).blob();
+    await useServerFiles.getState().upload(name, body);
+    toast(t.serverFiles.uploaded(title));
+  } catch (err) {
+    toast((err as Error).message, "error");
+  }
+}
+
+async function removeFromServer(id: string, title: string) {
+  const t = getT();
+  if (!window.confirm(t.serverFiles.confirmRemove(title))) return;
+  try {
+    await useServerFiles.getState().remove(id);
+    toast(t.serverFiles.removed(title));
+  } catch (err) {
+    toast((err as Error).message, "error");
+  }
+}
+
 export function TrackMenu() {
   const menu = useUi((s) => s.menu);
   const close = useUi((s) => s.closeMenu);
@@ -73,6 +116,12 @@ export function TrackMenu() {
   const personal = !!menu && isPersonal(menu.track.id);
   const ownPath = useDownloads((s) => (personal ? s.personal.find((f) => PERSONAL + f.uri === menu.track.id)?.path : undefined));
   const isHidden = useFileMeta((s) => !!ownPath && !!s.hidden[ownPath]);
+  // The server's files: on, here, when it lists them. A track on it, its own or a saved YouTube one.
+  const filesOn = useServerFiles((s) => s.files !== null);
+  const onServer = useServerFiles((s) => (menu ? serverFileOf(menu.track.id, s.files) : null));
+  const serverOnly = !!menu && isServerFile(menu.track.id);
+  const admin = useAuth((s) => !s.user || s.user.role === "admin");
+  const ownName = useDownloads((s) => (personal ? s.personal.find((f) => PERSONAL + f.uri === menu.track.id)?.name : undefined));
   const run = (fn: () => void) => () => {
     fn();
     close();
@@ -102,12 +151,12 @@ export function TrackMenu() {
           {t.rooms.addToRoom}
         </Item>
       )}
-      {!menu.noRadio && !personal && (
+      {!menu.noRadio && !personal && !serverOnly && (
         <Item icon={<RadioIcon size={18} />} onClick={run(() => startRadio(menu.track))}>
           {t.trackMenu.startRadio}
         </Item>
       )}
-      {lastfm && !personal && (
+      {lastfm && !personal && !serverOnly && (
         <Item icon={<ArrowsLeftRightIcon size={18} />} onClick={run(() => askGenreRadio(null, menu.track))}>
           {t.genres.radioTowards}
         </Item>
@@ -133,7 +182,27 @@ export function TrackMenu() {
           {t.downloads.deleteFile}
         </Item>
       )}
-      {!personal && (
+      {filesOn && personal && ownName && (
+        <Item icon={<CloudArrowUpIcon size={18} />} onClick={run(() => void uploadOwn(menu.track.id, ownName, menu.track.title))}>
+          {t.serverFiles.upload}
+        </Item>
+      )}
+      {filesOn && !personal && !serverOnly && !onServer && menu.track.kind === "song" && (
+        <Item icon={<CloudArrowUpIcon size={18} />} onClick={run(() => void saveOnServer(menu.track))}>
+          {t.serverFiles.save}
+        </Item>
+      )}
+      {serverOnly && onServer?.canEdit && (
+        <Item icon={<PencilSimpleIcon size={18} />} onClick={run(() => openFileInfo(menu.track.id))}>
+          {t.downloads.editInfo}
+        </Item>
+      )}
+      {onServer && (onServer.mine || admin) && (
+        <Item danger icon={<TrashIcon size={18} />} onClick={run(() => void removeFromServer(onServer.id, menu.track.title))}>
+          {t.serverFiles.remove}
+        </Item>
+      )}
+      {!personal && !serverOnly && (
       <>
       <div className="mx-3 my-1 h-px bg-line" />
       <Item

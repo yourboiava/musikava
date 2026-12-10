@@ -32,6 +32,7 @@ import { useAuth } from "./stores/auth";
 import { useDevices } from "./stores/devices";
 import { useDownloads } from "./stores/downloads";
 import { useLibrary } from "./stores/library";
+import { useServerFiles } from "./stores/serverFiles";
 import { useRecent } from "./stores/recent";
 import { openSettings, useSystem } from "./stores/system";
 import { toast, useUi } from "./stores/ui";
@@ -77,6 +78,7 @@ export default function App() {
   useEffect(() => {
     void loadLibrary();
     void useRecent.getState().load();
+    void useServerFiles.getState().refresh();
   }, [loadLibrary]);
 
   // A finger on a track gets it ready before the tap lands (player/warm.ts).
@@ -102,6 +104,7 @@ export default function App() {
       fetched = Date.now();
       void useLibrary.getState().refresh();
       void useRecent.getState().load();
+      void useServerFiles.getState().refresh();
     };
     document.addEventListener("visibilitychange", back);
     window.addEventListener("focus", back);
@@ -139,6 +142,7 @@ export default function App() {
       if (link!.online && !was) {
         void loadLibrary();
         void useRecent.getState().load();
+        void useServerFiles.getState().refresh();
         void useAuth.getState().load();
         void loadAccountSettings();
       }

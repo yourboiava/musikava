@@ -37,6 +37,8 @@ function libraryChanged(parts: unknown, history: unknown) {
   if (parts.includes("recent")) stale.add("recent");
   // Small: fetched at once, so the colour changes on every open device.
   if (parts.includes("settings")) void import("../lib/accountSettings").then((m) => m.loadAccountSettings());
+  // The server's files, the same for every account: someone uploaded, renamed or deleted one.
+  if (parts.includes("files")) void import("./serverFiles").then((m) => m.useServerFiles.getState().refresh());
   refreshStale();
 }
 

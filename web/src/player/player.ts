@@ -7,6 +7,10 @@ import { desktop } from "../lib/desktop";
 import { shuffled, varied } from "../lib/format";
 import type { Track } from "../lib/types";
 import { isPersonal, localSource, useDownloads } from "../stores/downloads";
+import { isServerFile } from "../stores/serverFiles";
+
+/** A file, not a YouTube track: no video, no loudness or prefetch from YouTube (a file on the server is on its disk). */
+const isFile = (id: string) => isPersonal(id) || isServerFile(id);
 import { useLibrary } from "../stores/library";
 import { openSettings } from "../stores/system";
 import { toast } from "../stores/ui";
@@ -387,7 +391,7 @@ let carChanged: () => void = () => {};
 const videoWanted = (preferVideo: boolean) => preferVideo && capabilities.video && !inCar;
 
 const needsClipLookup = (track: Track, preferVideo: boolean) =>
-  videoWanted(preferVideo) && track.kind === "song" && !clipFor.has(track.id) && !isPersonal(track.id);
+  videoWanted(preferVideo) && track.kind === "song" && !clipFor.has(track.id) && !isFile(track.id);
 
 /** Music, as opposed to a podcast episode or a live stream: only music counts (stats, history) and goes on as a radio. */
 export const isMusic = (track: Track | undefined): boolean => track?.kind === "song" || track?.kind === "video";
@@ -402,7 +406,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
   const elsewhere = () => (!localOnly && get().remote ? remoteControl : null);
 
   const kindFor = (track: Track): Kind =>
-    !isPersonal(track.id) &&
+    !isFile(track.id) &&
     videoWanted(get().preferVideo) &&
     Date.now() > videoBlockedUntil &&
     (track.kind === "video" || !!clipFor.get(track.id))
@@ -575,7 +579,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     });
     media.muted = s.muted;
     applyVolume();
-    if (kind === "audio" && !isPersonal(track.id)) learnGain(loaded.media);
+    if (kind === "audio" && !isFile(track.id)) learnGain(loaded.media);
     const start = (src: string) => {
       media.src = src;
       lastProgress = Date.now();
@@ -890,7 +894,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   function warmAudio(track: Track) {
-    if (isPersonal(track.id) || track.kind === "live") return;
+    if (isFile(track.id) || track.kind === "live") return;
     // An older server without the cache: the stream at least resolved ahead. Downloaded: nothing to fetch.
     if (!localSource(track.id)) api.prefetchAudio(track.id).catch(() => api.prepare(track.id).catch(() => {}));
     learnGain(track.id);

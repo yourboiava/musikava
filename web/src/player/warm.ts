@@ -1,5 +1,6 @@
 import { api } from "../lib/api";
 import { isPersonal, localSource } from "../stores/downloads";
+import { isServerFile } from "../stores/serverFiles";
 import { usePlayer } from "./player";
 
 /**
@@ -17,7 +18,7 @@ const warmed = new Map<string, number>();
 function warm(id: string) {
   const now = Date.now();
   if (now - (warmed.get(id) ?? 0) < AGAIN_MS) return;
-  if (isPersonal(id) || localSource(id) || usePlayer.getState().queue[usePlayer.getState().index]?.id === id) return;
+  if (isPersonal(id) || isServerFile(id) || localSource(id) || usePlayer.getState().queue[usePlayer.getState().index]?.id === id) return;
   warmed.set(id, now);
   if (warmed.size > 200) warmed.delete(warmed.keys().next().value!);
   api.warmAudio(id).catch(() => {});

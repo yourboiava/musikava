@@ -1191,4 +1191,16 @@ export const fr: Messages = {
     ytdlpMissing: "yt-dlp est introuvable. Aucun morceau ne se lit sans lui.",
     ytdlpUpdate: (version) => `Nouvelle version de yt-dlp disponible (${version})`,
   },
+  serverFiles: {
+    onServer: "Sur le serveur",
+    onServerBody: "La musique gardée sur le serveur, pour tous les comptes",
+    save: "Garder sur le serveur",
+    saved: (title: string) => `Gardé sur le serveur : ${title}`,
+    upload: "Envoyer sur le serveur",
+    uploaded: (title: string) => `Envoyé sur le serveur : ${title}`,
+    remove: "Supprimer du serveur",
+    removed: (title: string) => `Supprimé du serveur : ${title}`,
+    confirmRemove: (title: string) => `Supprimer « ${title} » du serveur, pour tous les comptes ?`,
+    working: "En route vers le serveur…",
+  },
 };
