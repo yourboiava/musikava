@@ -250,6 +250,7 @@ export default function Collection({ kind }: Props) {
             }
             selection={{
               noFavorite: kind === "favorites",
+              noPageHeader: true,
               extra:
                 kind === "history"
                   ? undefined

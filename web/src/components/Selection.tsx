@@ -99,6 +99,7 @@ export function SelectionBar({
   className,
   extra,
   noFavorite,
+  noPageHeader,
 }: {
   chosen: Track[];
   all: Track[];
@@ -110,6 +111,8 @@ export function SelectionBar({
   extra?: ReactNode;
   /** No "Favorite" (on the Favorites page itself). */
   noFavorite?: boolean;
+  /** The page has no header bar on a computer (a hero title instead): the bar sticks to the very top there. */
+  noPageHeader?: boolean;
 }) {
   const playList = usePlayer((s) => s.playList);
   const addFavorites = useLibrary((s) => s.addFavorites);
@@ -121,7 +124,8 @@ export function SelectionBar({
   return (
     <div
       className={cn(
-        "sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-[15] border-b border-line bg-bg/80 px-4 py-2.5 backdrop-blur-xl md:top-16 md:bg-surface-1/80 md:px-6",
+        "sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-[15] border-b border-line bg-bg/80 px-4 py-2.5 backdrop-blur-xl md:bg-surface-1/80 md:px-6",
+        noPageHeader ? "md:top-0" : "md:top-16",
         className,
       )}
     >

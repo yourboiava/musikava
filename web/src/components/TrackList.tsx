@@ -193,6 +193,8 @@ export interface ListSelection {
   extra?: (chosen: Track[], done: () => void) => ReactNode;
   /** No "Favorite" action (the Favorites page itself). */
   noFavorite?: boolean;
+  /** The page shows no header bar on a computer: the selection bar sticks to the top. */
+  noPageHeader?: boolean;
 }
 
 interface ListProps {
@@ -260,6 +262,7 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
           onToggleAll={() => setPicked(allSelected ? new Set() : new Set(tracks.map((x) => x.id)))}
           label={chosen.length ? <SelectedCount n={chosen.length} total={tracks.length} /> : <Short phone={t.selection.all} wide={t.selection.selectAll} />}
           noFavorite={selection.noFavorite}
+          noPageHeader={selection.noPageHeader}
           extra={selection.extra?.(chosen, () => setPicked(new Set()))}
         />
       )}
