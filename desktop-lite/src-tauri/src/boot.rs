@@ -47,7 +47,7 @@ fn boot_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         .inner_size(460.0, 260.0)
         .resizable(false)
         .center()
-        .additional_browser_args(crate::BROWSER_ARGS)
+        .additional_browser_args(crate::browser_args())
         .build()
         .ok()?;
     // Closed by the person before the app is there: nothing else to show, so the app ends.

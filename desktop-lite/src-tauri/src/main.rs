@@ -29,8 +29,18 @@ const PRELOAD: &str = include_str!("../../dist/preload.js");
 /// The marker on the host's lines meant for the shell (its other output is the server's log).
 const MARK: &str = "\u{1}MK";
 /// The same for every window: WebView2 shares one browser process per set of arguments.
-pub(crate) const BROWSER_ARGS: &str =
+const BROWSER_ARGS: &str =
     "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
+/// BROWSER_ARGS, plus Chromium's remote debugging (DevTools, on 127.0.0.1 only) when MUSIKAVA_DEBUG_PORT names a port:
+/// for measuring the page in the light app itself. Read once, so every window keeps the same arguments.
+pub(crate) fn browser_args() -> &'static str {
+    static ARGS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    ARGS.get_or_init(|| match std::env::var("MUSIKAVA_DEBUG_PORT").ok().and_then(|p| p.trim().parse::<u16>().ok()) {
+        Some(port) if port >= 1024 => format!("{BROWSER_ARGS} --remote-debugging-port={port}"),
+        _ => BROWSER_ARGS.to_string(),
+    })
+}
 
 #[derive(Default)]
 struct Host {
@@ -420,7 +430,7 @@ fn create_window(app: &AppHandle, m: &Value) -> Result<(), String> {
         .resizable(o.get("resizable").and_then(Value::as_bool).unwrap_or(true))
         .visible(false)
         .initialization_script(&script)
-        .additional_browser_args(BROWSER_ARGS)
+        .additional_browser_args(browser_args())
         .on_navigation(move |url| {
             let ok = stays(url, &nav_home);
             if !ok && (url.scheme() == "https" || url.scheme() == "http") {
