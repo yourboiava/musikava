@@ -5,7 +5,7 @@ import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { isShownTrack, usePlayer } from "../player/player";
-import { useDownloads } from "../stores/downloads";
+import { availableNow, useAvailability, useDownloads } from "../stores/downloads";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
 import { useUi } from "../stores/ui";
@@ -204,25 +204,29 @@ export function SelectableRow({
   const isCurrent = usePlayer((s) => isShownTrack(s, track));
   const isPlaying = usePlayer((s) => s.remote?.playing ?? (s.status === "playing" || s.status === "loading"));
   const isFavorite = useLibrary((s) => s.favorites.some((f) => f.id === track.id));
+  // Can't play here and now (a download deleted with nothing to stream it with): grey, not played nor picked.
+  const off = useAvailability(track.id) !== "ok";
   const pushRecent = useRecent((s) => s.push);
   const openMenu = useUi((s) => s.openMenu);
   const art = useRef<HTMLButtonElement>(null);
   const touch = useMediaQuery(TOUCH);
   const t = useT();
   const play = () => {
+    if (off) return;
     onPlay();
     pushRecent({ kind: "track", track });
   };
 
   return (
     <Swipe
-      right={selecting ? undefined : swipeToQueue(track, t)}
+      right={selecting || off ? undefined : swipeToQueue(track, t)}
       onContextMenu={(e) => {
         e.preventDefault();
-        if (!touch || pressedOn(art.current, e)) onToggle();
-        else openMenu({ track, x: e.clientX, y: e.clientY, select: { selected, toggle: onToggle } });
+        if (!touch || pressedOn(art.current, e)) {
+          if (!off) onToggle();
+        } else openMenu({ track, x: e.clientX, y: e.clientY, select: off ? undefined : { selected, toggle: onToggle } });
       }}
-      className="group flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-surface-2 md:px-3"
+      className={cn("group flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-surface-2 md:px-3", off && "opacity-40")}
     >
       {(checks || !touch) && (
         <button
@@ -230,6 +234,7 @@ export function SelectableRow({
           role="checkbox"
           aria-checked={selected}
           aria-label={t.selection.select(track.title)}
+          disabled={off}
           onClick={onToggle}
           className="-my-1.5 -ml-2 flex h-14 w-11 shrink-0 items-center justify-center"
         >
@@ -261,7 +266,8 @@ export function SelectableRow({
 
       <button
         type="button"
-        onClick={selecting ? onToggle : play}
+        onClick={selecting ? (off ? undefined : onToggle) : play}
+        aria-disabled={off || undefined}
         tabIndex={-1}
         className={cn("min-w-0 flex-1 select-none text-left [-webkit-touch-callout:none]", dimmed && "opacity-60")}
       >
@@ -292,7 +298,9 @@ export function SelectableTrackList({ tracks, numbered }: { tracks: Track[]; num
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const playFrom = usePlayer((s) => s.playFrom);
   const chosen = tracks.filter((t) => selected.has(t.id));
-  const allSelected = tracks.length > 0 && chosen.length === tracks.length;
+  // "Select all" leaves out the greyed rows.
+  const usable = tracks.filter((x) => availableNow(x.id) === "ok");
+  const allSelected = usable.length > 0 && usable.every((x) => selected.has(x.id));
   const t = useT();
 
   const toggle = (id: string) =>
@@ -308,7 +316,7 @@ export function SelectableTrackList({ tracks, numbered }: { tracks: Track[]; num
         chosen={chosen}
         all={tracks}
         allSelected={allSelected}
-        onToggleAll={() => setSelected(allSelected ? new Set() : new Set(tracks.map((t) => t.id)))}
+        onToggleAll={() => setSelected(allSelected ? new Set() : new Set(usable.map((t) => t.id)))}
         label={chosen.length ? <SelectedCount n={chosen.length} total={tracks.length} /> : <Short phone={t.selection.all} wide={t.selection.selectAll} />}
       />
       <ul className="mt-2 flex flex-col px-2 md:px-3">

@@ -234,6 +234,21 @@ export const useHasOffline = () => {
 };
 
 /** The network as the player sees it: the phone's link to its server, else the browser's. */
+export const isOnline = () => (link ? link.online : navigator.onLine);
+
+/** useAvailability's answer now, outside a component: the player's queue, "select all". */
+export function availableNow(id: string): Availability {
+  const d = useDownloads.getState();
+  const files = useServerFiles.getState().files;
+  return availability(id, {
+    online: isOnline(),
+    downloaded: (x) => !!d.entries[x] && d.folderOk && !d.missing.has(x),
+    missing: (x) => d.missing.has(x),
+    personal: new Set(isPersonal(id) && d.personal.some((f) => PERSONAL + f.uri === id) ? [id] : []),
+    server: files ? new Set(files.map((f) => f.id)) : null,
+  });
+}
+
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => (link ? link.online : navigator.onLine));
   useEffect(() => {

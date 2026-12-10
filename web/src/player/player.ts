@@ -6,7 +6,7 @@ import { APP_NAME } from "../lib/brand";
 import { desktop } from "../lib/desktop";
 import { shuffled, varied } from "../lib/format";
 import type { Track } from "../lib/types";
-import { isPersonal, localSource, PERSONAL, personalTrack, useDownloads } from "../stores/downloads";
+import { availableNow, isOnline, isPersonal, localSource, PERSONAL, personalTrack, useDownloads } from "../stores/downloads";
 import { useFileMeta } from "../stores/fileMeta";
 import { isServerFile, serverCopyOf, serverFileOf, serverTrack, useServerFiles } from "../stores/serverFiles";
 
@@ -447,7 +447,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
    * error for every track (Ernani1234/musike#11). Bounded by the queue's length, so it never goes round forever.
    */
   const skipToDownloaded = (): boolean => {
-    if (!useDownloads.getState().supported || navigator.onLine || offlineSkips >= get().queue.length) return false;
+    if (!useDownloads.getState().supported || isOnline() || offlineSkips >= get().queue.length) return false;
     const next = nextDownloaded(get().index);
     if (next === null) return false;
     offlineSkips += 1;
@@ -535,7 +535,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     }
     // No connection: only what's on this device can play. Straight to the next track that can, rather than an
     // error for each one in between.
-    if (useDownloads.getState().supported && !navigator.onLine && !playsOffline(track)) {
+    // The phone connected to a server goes by its link to it, as the greyed rows do.
+    if (useDownloads.getState().supported && !isOnline() && !playsOffline(track)) {
       const next = nextDownloaded(index);
       if (next === null) {
         activeMedia()?.pause();
@@ -1220,6 +1221,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (!tracks.length) return;
       const r = elsewhere();
       if (r) return r.playList(tracks, start);
+      // Greyed rows (a download deleted with no connection to stream it, a file not here) don't go in the queue: it
+      // starts at the chosen track, or the next one that plays.
+      const usable = tracks.filter((t) => availableNow(t.id) === "ok");
+      if (!usable.length) return toast(getT().downloads.notDownloaded, "error");
+      const after = tracks.slice(start).find((t) => usable.includes(t));
+      start = after ? usable.indexOf(after) : 0;
+      tracks = usable;
       const first = tracks[start] ?? tracks[0];
       if (get().shuffle) {
         const rest = tracks.filter((_, i) => i !== start);

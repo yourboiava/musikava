@@ -8,7 +8,7 @@ import { isShownTrack, usePlayer } from "../player/player";
 import { useAppearance } from "../stores/appearance";
 import { useLibrary } from "../stores/library";
 import { useRecent } from "../stores/recent";
-import { isPersonal, useAvailability } from "../stores/downloads";
+import { availableNow, isPersonal, useAvailability } from "../stores/downloads";
 import { serverCopyOf, useServerFiles } from "../stores/serverFiles";
 import { useUi } from "../stores/ui";
 import { AlbumLink, ArtistLink } from "./ArtistLink";
@@ -49,7 +49,7 @@ const TrackRow = memo(function TrackRow({
   selectable,
   selected,
   selecting,
-  onToggle,
+  onToggle: toggleGiven,
   touch,
   kept,
   onKeep,
@@ -65,7 +65,10 @@ const TrackRow = memo(function TrackRow({
   // Playing on another device: a file of your own goes there only with a copy on the server; without one it's grey here
   // until the music comes back to this device.
   const stuckHere = usePlayer((s) => !!s.remote) && isPersonal(track.id) && !hasCopy;
-  const unavailable = useAvailability(track.id) !== "ok" || !!forget || stuckHere;
+  const offHere = useAvailability(track.id) !== "ok" || stuckHere;
+  const unavailable = offHere || !!forget;
+  // A greyed row can't be picked either: it would go in the queue.
+  const onToggle = offHere ? undefined : toggleGiven;
   const openMenu = useUi((s) => s.openMenu);
   const art = useRef<HTMLDivElement>(null);
   const t = useT();
@@ -89,7 +92,7 @@ const TrackRow = memo(function TrackRow({
   return (
     <Swipe
       as="li"
-      right={selecting ? undefined : swipeToQueue(track, t)}
+      right={selecting || offHere ? undefined : swipeToQueue(track, t)}
       left={selecting || !playlistId ? undefined : swipeOutOfPlaylist(playlistId, track, t)}
       onContextMenu={(e) => {
         // On a touch screen, in a list you can pick from, a long press on the artwork picks the track; anywhere else
@@ -245,7 +248,9 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
   // On a touch screen every list can be picked from (a long press on the artwork); with a mouse, the lists that ask.
   const pickable = !keep && (!!selection || touch);
   const chosen = pickable ? tracks.filter((x) => picked.has(x.id)) : [];
-  const allSelected = tracks.length > 0 && chosen.length === tracks.length;
+  // "Select all" leaves out the greyed rows.
+  const usable = pickable ? tracks.filter((x) => availableNow(x.id) === "ok") : [];
+  const allSelected = usable.length > 0 && usable.every((x) => picked.has(x.id));
   const checks = !!keep || (pickable && (chosen.length > 0 || !touch));
   const keptHere = keep ? tracks.filter((x) => keep.kept.has(x.id)).length : 0;
   const allKept = !!keep && tracks.length > 0 && keptHere === tracks.length;
@@ -278,7 +283,7 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
           chosen={chosen}
           all={tracks}
           allSelected={allSelected}
-          onToggleAll={() => setPicked(allSelected ? new Set() : new Set(tracks.map((x) => x.id)))}
+          onToggleAll={() => setPicked(allSelected ? new Set() : new Set(usable.map((x) => x.id)))}
           label={chosen.length ? <SelectedCount n={chosen.length} total={tracks.length} /> : <Short phone={t.selection.all} wide={t.selection.selectAll} />}
           noFavorite={selection?.noFavorite}
           noPageHeader={selection?.noPageHeader}
