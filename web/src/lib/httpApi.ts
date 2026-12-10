@@ -21,6 +21,7 @@ import {
   type SystemJob,
   type TopRange,
   type UserInfo,
+  type UploadSource,
 } from "./apiTypes";
 import type { AlbumCard, AlbumPage, AnyGenre, ArtistCard, DailyMixSection, ArtistPage, Discover, Genre, GenreArtist, GenrePage, GenreRadio, GenreTag, HomeFeed, HomeSection, Library, MoreLink, PlayEntry, Playlist, PlaylistCard, PodcastCard, PodcastPage, RadioMode, RadioPatch, RecentInput, RecentItem, RecentKind, SavedAlbum, SavedArtist, SavedYtPlaylist, Station, Track, YtPlaylistPage } from "./types";
 
@@ -40,7 +41,20 @@ export interface HttpBackendOptions {
   token?: { get(): string | null; set(token: string | null): void };
   /** Sent with every request (e.g. the app's own User-Agent). */
   headers?: Record<string, string>;
+  /** Bodies can only be text (the phones' HTTP bridge): file pieces go as base64. */
+  textBodies?: boolean;
 }
+
+/** An upload's piece: big enough to be quick, small enough for the phones' bridge. */
+const PIECE = 4 * 1024 * 1024;
+
+const base64Of = (blob: Blob) =>
+  new Promise<string>((done, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => done(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => fail(reader.error);
+    reader.readAsDataURL(blob);
+  });
 
 export function httpBackend(opts: HttpBackendOptions) {
   async function request<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
@@ -201,12 +215,25 @@ export function httpBackend(opts: HttpBackendOptions) {
             throw e;
           },
         ),
-      upload: (name: string, body: Blob) =>
-        request<{ file: ServerFile }>("/api/files", {
-          method: "POST",
-          body,
-          headers: { "content-type": "application/octet-stream", "x-musikava-file-name": encodeURIComponent(name) },
-        }).then((r) => r.file),
+      upload: async (name: string, source: UploadSource, progress?: (done: number) => void) => {
+        const { id } = await request<{ id: string }>("/api/files/uploads", { method: "POST", json: { name } });
+        for (let at = 0; at < source.size; ) {
+          const piece = await source.read(at, PIECE);
+          const body = opts.textBodies ? await base64Of(piece) : piece;
+          const type = opts.textBodies ? "application/x-musikava-base64" : "application/octet-stream";
+          // A piece cut off leaves the server where it was: tried again from the same place, twice.
+          for (let tries = 1; ; tries++) {
+            try {
+              at = (await request<{ size: number }>(`/api/files/uploads/${id}?at=${at}`, { method: "PUT", body, headers: { "content-type": type } })).size;
+              break;
+            } catch (err) {
+              if (tries >= 3 || (err instanceof ApiError && err.status < 500)) throw err;
+            }
+          }
+          progress?.(at / source.size);
+        }
+        return (await request<{ file: ServerFile }>(`/api/files/uploads/${id}/done`, { method: "POST", json: { name } })).file;
+      },
       edit: (id: string, edits: FileEdits) =>
         request<{ file: ServerFile }>(`/api/files/${id.slice(4)}`, { method: "PATCH", json: edits }).then((r) => r.file),
       setCover: (id: string, image: string | null) =>

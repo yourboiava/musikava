@@ -214,6 +214,34 @@ test("an upload lands in the uploader's folder by its tags; only they change it"
   assert.equal((await list(owner)).some((f) => f.id === file.id), false);
 });
 
+test("an upload in pieces: each where the last ended, only by who began it, then filed like any upload", async () => {
+  const whole = mp3("In pieces", "Piece artist", "Piece album");
+  const begun = await post("/api/files/uploads", other, { name: "piece.mp3" });
+  assert.equal(begun.status, 200);
+  const { id } = (await begun.json()) as { id: string };
+  const put = (cookie: string, at: number, body: Buffer) =>
+    fetch(`${base}/api/files/uploads/${id}?at=${at}`, { method: "PUT", headers: { cookie, "content-type": "application/octet-stream" }, body });
+  const half = Math.floor(whole.length / 2);
+  assert.equal((await put(owner, 0, whole.subarray(0, half))).status, 404, "someone else's upload");
+  assert.deepEqual(await (await put(other, 0, whole.subarray(0, half))).json(), { size: half });
+  assert.equal((await put(other, 0, whole.subarray(0, half))).status, 409, "the same piece twice is out of step");
+  // The phones send pieces as base64 text (their HTTP bridge carries text only).
+  const b64 = await fetch(`${base}/api/files/uploads/${id}?at=${half}`, {
+    method: "PUT",
+    headers: { cookie: other, "content-type": "application/x-musikava-base64" },
+    body: whole.subarray(half).toString("base64"),
+  });
+  assert.deepEqual(await b64.json(), { size: whole.length });
+  const done = await post(`/api/files/uploads/${id}/done`, other, { name: "piece.mp3" });
+  assert.equal(done.status, 200);
+  const { file } = (await done.json()) as { file: FileInfo };
+  assert.equal(file.title, "In pieces");
+  const back = await fetch(`${base}/api/stream/${file.id}/audio`, { headers: { cookie: other } });
+  assert.deepEqual(Buffer.from(await back.arrayBuffer()), whole);
+  assert.equal((await post(`/api/files/uploads/${id}/done`, other, { name: "piece.mp3" })).status, 404, "finished once");
+  assert.equal((await post("/api/files/uploads", other, { name: "notes.txt" })).status, 415);
+});
+
 test("an upload that isn't music is refused", async () => {
   const res = await fetch(`${base}/api/files`, {
     method: "POST",

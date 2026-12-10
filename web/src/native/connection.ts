@@ -78,7 +78,7 @@ async function hmac(key: string, data: string): Promise<string> {
 
 /** The Musikava server as the app's backend: its API with the app's token, and its stream proxy for the audio. */
 export function serverBackend(url: string) {
-  const http = httpBackend({ base: url, fetch: nativeFetch, token, headers: HEADERS });
+  const http = httpBackend({ base: url, fetch: nativeFetch, token, headers: HEADERS, textBodies: true });
 
   // A media element can't send the token: each stream URL carries one signed for that track alone (a URL in a proxy's
   // log opens nothing else), with a key renewed before it runs out. A server without accounts needs none.

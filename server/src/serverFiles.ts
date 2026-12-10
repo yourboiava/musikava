@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { copyFile, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, truncate, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -19,6 +19,8 @@ export { FILE_ID };
 
 /** The largest upload: a long FLAC fits. */
 export const MAX_UPLOAD = 300 * 1024 * 1024;
+/** An upload in pieces left unfinished this long is thrown away. */
+const PIECES_IDLE_MS = 60 * 60_000;
 
 const MIME: Record<string, string> = {
   mp3: "audio/mpeg",
@@ -329,6 +331,53 @@ export function serverFiles(db: Db, opts: FilesOptions) {
     }
   }
 
+  /** Uploads coming in pieces, by id: the part written so far. */
+  const pieces = new Map<string, { owner: number; part: string; size: number; at: number; busy: boolean }>();
+
+  const pieceOf = (me: Who, id: string) => {
+    const p = pieces.get(id);
+    if (!p || p.owner !== me.id) throw new HttpError(404, msg("uploadGone"));
+    return p;
+  };
+
+  /** Where an upload is written first: <music>/<user>/.incoming/<random>.part. */
+  async function newPart(me: Who): Promise<string> {
+    const incoming = path.join(roots.own, safeName(me.name, "user"), ".incoming");
+    await mkdir(incoming, { recursive: true });
+    return path.join(incoming, `${randomBytes(8).toString("hex")}.part`);
+  }
+
+  /** `body` written to `part` after the `already` bytes there: the size then, refused past MAX_UPLOAD. */
+  async function writePart(part: string, body: Readable, flags: "wx" | "a", already: number): Promise<number> {
+    let size = already;
+    await pipeline(
+      body,
+      async function* (chunks: AsyncIterable<Buffer>) {
+        for await (const c of chunks) {
+          size += c.length;
+          if (size > MAX_UPLOAD) throw new HttpError(413, msg("fileTooBig"));
+          yield c;
+        }
+      },
+      createWriteStream(part, { flags }),
+    );
+    return size;
+  }
+
+  /** An upload written: filed by its own tags under <music>/<user>/<artist>/<album>/, and listed. */
+  async function place(me: Who, name: string, part: string, size: number): Promise<ServerFile> {
+    if (!size) throw new HttpError(400, msg("fileEmpty"));
+    const tags = await readFileTags(part, size).catch((): FileTags => ({}));
+    const userDir = path.join(roots.own, safeName(me.name, "user"));
+    const dir = path.join(userDir, safeName(tags.albumArtist || tags.artist || "", "Unknown artist"), safeName(tags.album ?? "", "Unknown album"));
+    await mkdir(dir, { recursive: true });
+    return serial(async () => {
+      const file = path.join(dir, await freeName(dir, safeName(path.basename(name, path.extname(name)), "Track"), extOf(name)));
+      await rename(part, file);
+      return publicOf(await add("own", path.relative(roots.own, file), me.id), me);
+    });
+  }
+
   return {
     scan,
 
@@ -372,35 +421,62 @@ export function serverFiles(db: Db, opts: FilesOptions) {
      */
     async upload(me: Who, name: string, body: Readable): Promise<ServerFile> {
       if (!isMusicName(name)) throw new HttpError(415, msg("notMusicFile"));
-      const ext = extOf(name);
-      const userDir = path.join(roots.own, safeName(me.name, "user"));
-      const incoming = path.join(userDir, ".incoming");
-      await mkdir(incoming, { recursive: true });
-      const part = path.join(incoming, `${randomBytes(8).toString("hex")}.part`);
-      let size = 0;
+      const part = await newPart(me);
       try {
-        await pipeline(
-          body,
-          async function* (chunks: AsyncIterable<Buffer>) {
-            for await (const c of chunks) {
-              size += c.length;
-              if (size > MAX_UPLOAD) throw new HttpError(413, msg("fileTooBig"));
-              yield c;
-            }
-          },
-          createWriteStream(part, { flags: "wx" }),
-        );
-        if (!size) throw new HttpError(400, msg("fileEmpty"));
-        const tags = await readFileTags(part, size).catch((): FileTags => ({}));
-        const dir = path.join(userDir, safeName(tags.albumArtist || tags.artist || "", "Unknown artist"), safeName(tags.album ?? "", "Unknown album"));
-        await mkdir(dir, { recursive: true });
-        return await serial(async () => {
-          const file = path.join(dir, await freeName(dir, safeName(path.basename(name, path.extname(name)), "Track"), ext));
-          await rename(part, file);
-          return publicOf(await add("own", path.relative(roots.own, file), me.id), me);
-        });
+        const size = await writePart(part, body, "wx", 0);
+        return await place(me, name, part, size);
       } finally {
         await rm(part, { force: true });
+      }
+    },
+
+    /**
+     * The same in pieces, for an app that can't send a big file in one request (the phones): begun, each piece added
+     * where the last ended, then finished with the file's name.
+     */
+    async beginPieces(me: Who, name: string): Promise<{ id: string }> {
+      if (!isMusicName(name)) throw new HttpError(415, msg("notMusicFile"));
+      for (const [id, p] of pieces) {
+        if (Date.now() - p.at < PIECES_IDLE_MS) continue;
+        pieces.delete(id);
+        await rm(p.part, { force: true });
+      }
+      const part = await newPart(me);
+      await writeFile(part, "", { flag: "wx" });
+      const id = randomBytes(12).toString("hex");
+      pieces.set(id, { owner: me.id, part, size: 0, at: Date.now(), busy: false });
+      return { id };
+    },
+
+    /** A piece, at `at` (where the last one ended): the size so far. A piece cut off leaves the file as it was. */
+    async addPiece(me: Who, id: string, at: number, body: Readable): Promise<{ size: number }> {
+      const p = pieceOf(me, id);
+      if (p.busy || at !== p.size) throw new HttpError(409, msg("uploadOutOfStep"));
+      p.busy = true;
+      try {
+        p.size = await writePart(p.part, body, "a", p.size);
+        p.at = Date.now();
+        return { size: p.size };
+      } catch (err) {
+        if (err instanceof HttpError && err.status === 413) {
+          pieces.delete(id);
+          await rm(p.part, { force: true });
+        } else await truncate(p.part, p.size).catch(() => {});
+        throw err;
+      } finally {
+        p.busy = false;
+      }
+    },
+
+    async finishPieces(me: Who, id: string, name: string): Promise<ServerFile> {
+      const p = pieceOf(me, id);
+      if (p.busy) throw new HttpError(409, msg("uploadOutOfStep"));
+      if (!isMusicName(name)) throw new HttpError(415, msg("notMusicFile"));
+      pieces.delete(id);
+      try {
+        return await place(me, name, p.part, p.size);
+      } finally {
+        await rm(p.part, { force: true });
       }
     },
 

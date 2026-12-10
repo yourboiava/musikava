@@ -40,6 +40,7 @@ import { isServerFile, serverFileOf, useServerFiles } from "../stores/serverFile
 import { setHidden, useFileMeta } from "../stores/fileMeta";
 import { useLibrary } from "../stores/library";
 import { useRooms } from "../stores/rooms";
+import type { UploadSource } from "../lib/api";
 import { toast, useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { openDeleteFile, openFileInfo } from "./FileInfoDialog";
@@ -74,6 +75,28 @@ async function saveOnServer(track: Track) {
   }
 }
 
+/**
+ * The file behind a play address, read a piece at a time with Range (every platform's address answers it), so a big
+ * file is never whole in memory. An address that ignores Range: read whole once.
+ */
+async function rangedSource(src: string): Promise<UploadSource> {
+  const head = await fetch(src, { headers: { Range: "bytes=0-0" }, cache: "no-store" });
+  const total = Number(/\/(\d+)$/.exec(head.headers.get("content-range") ?? "")?.[1]);
+  if (head.status !== 206 || !Number.isFinite(total)) {
+    const whole = head.status === 206 ? await (await fetch(src, { cache: "no-store" })).blob() : await head.blob();
+    return { size: whole.size, read: async (at, n) => whole.slice(at, at + n) };
+  }
+  void head.body?.cancel().catch(() => {});
+  return {
+    size: total,
+    async read(at, n) {
+      const res = await fetch(src, { headers: { Range: `bytes=${at}-${Math.min(at + n, total) - 1}` }, cache: "no-store" });
+      if (res.status !== 206) throw new Error(getT().serverFiles.readFailed);
+      return res.blob();
+    },
+  };
+}
+
 /** A file of your own on this device, sent to the server: its bytes through the address the player uses. */
 async function uploadOwn(id: string, name: string, title: string) {
   const t = getT();
@@ -81,9 +104,7 @@ async function uploadOwn(id: string, name: string, title: string) {
   if (!src) return;
   toast(t.serverFiles.working);
   try {
-    // shortcut: the whole file in memory before it's sent (a few MB for a song); a stream body when uploads get big.
-    const body = await (await fetch(src)).blob();
-    await useServerFiles.getState().upload(name, body);
+    await useServerFiles.getState().upload(name, await rangedSource(src), id);
     toast(t.serverFiles.uploaded(title));
   } catch (err) {
     toast((err as Error).message, "error");
@@ -257,6 +278,11 @@ export function TrackMenu() {
           )}
         >
           {downloaded ? t.downloads.remove : t.downloads.download}
+        </Item>
+      )}
+      {menu.forget && (
+        <Item danger icon={<TrashIcon size={18} />} onClick={run(menu.forget)}>
+          {t.downloads.forget}
         </Item>
       )}
       {menu.playlistId && (

@@ -293,9 +293,16 @@ export type { FileEdits, ServerFile } from "../../../server/src/serverFiles";
 import type { FileEdits, ServerFile } from "../../../server/src/serverFiles";
 
 /** The server's music files. `list` answers null when the server has them off. */
+/** A file to upload, read a piece at a time (a big file never whole in memory). */
+export interface UploadSource {
+  size: number;
+  read(at: number, n: number): Promise<Blob>;
+}
+
 export interface ServerFilesApi {
   list(signal?: AbortSignal): Promise<ServerFile[] | null>;
-  upload(name: string, body: Blob): Promise<ServerFile>;
+  /** Sent in pieces; `progress` gets the share sent so far (0 to 1). */
+  upload(name: string, source: UploadSource, progress?: (done: number) => void): Promise<ServerFile>;
   edit(id: string, edits: FileEdits): Promise<ServerFile>;
   setCover(id: string, image: string | null): Promise<ServerFile>;
   remove(id: string): Promise<void>;

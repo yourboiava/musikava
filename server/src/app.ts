@@ -66,7 +66,7 @@ import { openServerLibrary } from "./storage.js";
 import { proxyStream, serveFile, serveHead } from "./stream.js";
 import { syncHub, type LibraryPart } from "./sync.js";
 import { FILE_ID, sanitizeEdits, serverFiles, type Who } from "./serverFiles.js";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import { langOf, msg, tr } from "./i18n.js";
 import { searchLive } from "./live.js";
 import { serveLive } from "./liveStream.js";
@@ -988,6 +988,10 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   // An upload is the file itself as the body (no multipart), streamed to disk; its name in a header.
   app.addContentTypeParser("application/octet-stream", (_req, payload, done) => done(null, payload));
+  // A piece as base64 text: the phones' HTTP bridge carries text only (bytes would be mangled as UTF-8).
+  app.addContentTypeParser("application/x-musikava-base64", { parseAs: "string", bodyLimit: 8 * 1024 * 1024 }, (_req, body, done) =>
+    done(null, Readable.from([Buffer.from(String(body), "base64")])),
+  );
   app.post("/api/files", async (req) => {
     const raw = req.headers["x-musikava-file-name"];
     let name = "";
@@ -997,6 +1001,28 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       // A broken name: refused below as not music.
     }
     const file = await filesOn().upload(who(req), path.basename(name), req.body as Readable);
+    filesChanged(req);
+    return { file };
+  });
+
+  // The same in pieces (phones: a big file can't cross their bridge in one request): begin, pieces, finish.
+  const pieceId = (req: FastifyRequest) => {
+    const id = (req.params as { uid?: string }).uid ?? "";
+    if (!/^[0-9a-f]{24}$/.test(id)) throw new HttpError(404, msg("uploadGone"));
+    return id;
+  };
+  app.post("/api/files/uploads", async (req) => {
+    const name = (req.body as { name?: unknown } | null)?.name;
+    return filesOn().beginPieces(who(req), path.basename(typeof name === "string" ? name.slice(0, 300) : ""));
+  });
+  app.put("/api/files/uploads/:uid", async (req) => {
+    const at = Number((req.query as { at?: unknown }).at);
+    if (!Number.isSafeInteger(at) || at < 0) throw new HttpError(409, msg("uploadOutOfStep"));
+    return filesOn().addPiece(who(req), pieceId(req), at, req.body as Readable);
+  });
+  app.post("/api/files/uploads/:uid/done", async (req) => {
+    const name = (req.body as { name?: unknown } | null)?.name;
+    const file = await filesOn().finishPieces(who(req), pieceId(req), path.basename(typeof name === "string" ? name.slice(0, 300) : ""));
     filesChanged(req);
     return { file };
   });
