@@ -83,7 +83,7 @@ export function FileInfoDialog() {
           }}
           className="flex flex-col gap-3"
         >
-          <p className="truncate text-xs text-fg-3">{file?.path ?? t.serverFiles.onServer}</p>
+          <p className="truncate text-xs text-fg-3">{file?.path ?? (server?.by ? `${t.serverFiles.onServer} · ${t.serverFiles.by(server.by)}` : t.serverFiles.onServer)}</p>
           <div className="grid grid-cols-2 gap-3">
             {FIELDS.map((k) => (
               <label key={k} className={k === "year" || k === "n" ? "flex flex-col gap-1.5" : "col-span-2 flex flex-col gap-1.5"}>

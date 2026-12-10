@@ -65,6 +65,8 @@ export interface ServerFile extends FileEdits {
   addedAt: number;
   /** Added by the person asking. */
   mine: boolean;
+  /** The account that uploaded or saved it; null for files put in the folder by hand. */
+  by: string | null;
   /** The person asking can rename it and change its cover. */
   canEdit: boolean;
 }
@@ -192,7 +194,12 @@ export interface FilesOptions {
   dataDir: string;
   /** A YouTube track's audio on the server's disk (audioCache.ts), fetched first if needed. */
   audioOf?: (videoId: string) => Promise<{ file: string; mime: string } | null>;
+  /** The artist of a song by its title, from YouTube Music: for files of one's own without one in their tags. */
+  artistOf?: (title: string) => Promise<string | null>;
 }
+
+/** Shown for a file whose artist is in neither its tags nor YouTube. */
+export const NO_ARTIST = "N/A";
 
 export function serverFiles(db: Db, opts: FilesOptions) {
   const roots: Record<FileKind, string> = { own: path.resolve(opts.musicDir), saved: path.resolve(opts.savedDir) };
@@ -211,7 +218,10 @@ export function serverFiles(db: Db, opts: FilesOptions) {
     edits: db.prepare("UPDATE server_files SET edits = ? WHERE id = ?"),
     customCover: db.prepare("UPDATE server_files SET custom_cover = ? WHERE id = ?"),
     remove: db.prepare("DELETE FROM server_files WHERE id = ?"),
+    userName: db.prepare("SELECT username FROM users WHERE id = ?"),
   };
+  const nameOf = (owner: number | null) =>
+    owner === null ? null : ((q.userName.get(owner) as { username?: string } | undefined)?.username ?? null);
 
   /** One change at a time: a scan and an upload never write the same row. */
   let chain: Promise<unknown> = Promise.resolve();
@@ -253,7 +263,7 @@ export function serverFiles(db: Db, opts: FilesOptions) {
       id: `srv:${f.id}`,
       kind: f.kind,
       title: t.title || name,
-      artist: t.artist || t.albumArtist || "",
+      artist: t.artist || t.albumArtist || NO_ARTIST,
       album: t.album,
       albumArtist: t.albumArtist,
       year: t.year,
@@ -265,6 +275,7 @@ export function serverFiles(db: Db, opts: FilesOptions) {
       size: f.size,
       addedAt: f.addedAt,
       mine: f.owner === me.id,
+      by: nameOf(f.owner),
       canEdit: f.owner === me.id || (me.admin && f.owner === null),
     };
   }
@@ -290,7 +301,24 @@ export function serverFiles(db: Db, opts: FilesOptions) {
     const id = randomBytes(12).toString("base64url");
     const videoId = extra.videoId ?? (kind === "saved" ? /\[([A-Za-z0-9_-]{11})\]\.\w+$/.exec(rel)?.[1] : undefined) ?? null;
     q.insert.run(id, kind, rel, owner, videoId, JSON.stringify(tags), JSON.stringify(extra.edits ?? {}), extra.duration ?? 0, s.size, Math.trunc(s.mtimeMs), Date.now());
-    return rowOf(q.one.get(id) as Row);
+    const row = rowOf(q.one.get(id) as Row);
+    // One YouTube lookup at a time: a folder of hundreds of untagged files doesn't send hundreds of searches at once.
+    if (kind === "own") lookups = lookups.then(() => fillArtist(row)).catch(() => {});
+    return row;
+  }
+
+  let lookups: Promise<void> = Promise.resolve();
+
+  /** A file of one's own with no artist in its tags: YouTube Music's, by its title, kept as an edit (changeable). */
+  async function fillArtist(f: FileRow) {
+    const t = { ...f.tags, ...f.edits };
+    if (!opts.artistOf || t.artist || t.albumArtist) return;
+    const artist = await opts.artistOf(t.title || path.basename(f.path, path.extname(f.path))).catch(() => null);
+    if (!artist) return;
+    await serial(async () => {
+      const now = q.one.get(f.id) as Row | undefined;
+      if (now) q.edits.run(JSON.stringify({ ...rowOf(now).edits, artist }), f.id);
+    });
   }
 
   /** The two folders and the database brought in line: new files added, changed ones read again, gone ones dropped. */

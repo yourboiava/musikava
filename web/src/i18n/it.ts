@@ -1201,6 +1201,7 @@ export const it: Messages = {
     removedFromPlaylist: (n) => `${count(n, "brano rimosso", "brani rimossi")} dalla playlist`,
   },
   serverFiles: {
+    by: (name) => `caricato da ${name}`,
     onServer: "Sul server",
     onServerBody: "Musica tenuta sul server, per tutti gli account",
     save: "Salva sul server",

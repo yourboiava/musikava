@@ -339,7 +339,14 @@ export function TrackMenu() {
     <MenuShell
       at={menu && { x: menu.x, y: menu.y }}
       onClose={close}
-      header={menu && { art: menu.track.thumb, title: menu.track.title, sub: menu.track.artist }}
+      header={
+        menu && {
+          art: menu.track.thumb,
+          title: menu.track.title,
+          // A file on the server says who put it there.
+          sub: onServer?.by ? `${menu.track.artist} · ${t.serverFiles.by(onServer.by)}` : menu.track.artist,
+        }
+      }
     >
       {content}
     </MenuShell>

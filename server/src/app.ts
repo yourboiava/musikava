@@ -338,6 +338,14 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
             await cacheAudio(id);
             return cachedAudio(id);
           },
+          artistOf: async (title) => {
+            // Only a song with the same title (letters and digits compared): a loose match would put a stranger's name on it.
+            const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+            const want = plain(title);
+            if (!want) return null;
+            const hit = (await search(title, "song")).find((x) => plain(x.title) === want);
+            return hit?.artist || null;
+          },
         })
       : null;
   // Files put in the folders by hand show up at start and every quarter of an hour.

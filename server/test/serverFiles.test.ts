@@ -127,6 +127,7 @@ interface FileInfo {
   videoId?: string;
   cover: boolean;
   mine: boolean;
+  by: string | null;
   canEdit: boolean;
 }
 
@@ -212,6 +213,19 @@ test("an upload lands in the uploader's folder by its tags; only they change it"
   assert.equal((await fetch(`${base}/api/files/${hand.id.slice(4)}`, { method: "DELETE", headers: { cookie: other } })).status, 403);
   assert.equal((await fetch(`${base}/api/files/${file.id.slice(4)}`, { method: "DELETE", headers: { cookie: owner } })).status, 204, "an admin deletes");
   assert.equal((await list(owner)).some((f) => f.id === file.id), false);
+});
+
+test("a file says who put it on the server, and N/A for an artist nobody knows", async () => {
+  const up = await fetch(`${base}/api/files`, {
+    method: "POST",
+    headers: { cookie: other, "content-type": "application/octet-stream", "x-musikava-file-name": "untagged.mp3" },
+    body: mp3("Zzqx untitled 93817", "", ""),
+  });
+  const { file } = (await up.json()) as { file: FileInfo };
+  assert.equal(file.by, "friend");
+  assert.equal(file.artist, "N/A");
+  assert.equal((await list(owner)).find((f) => f.title === "Hand song")?.by, null, "put in the folder by hand: nobody");
+  await fetch(`${base}/api/files/${file.id.slice(4)}`, { method: "DELETE", headers: { cookie: other } });
 });
 
 test("an upload in pieces: each where the last ended, only by who began it, then filed like any upload", async () => {

@@ -1212,6 +1212,7 @@ export const en = {
     ytdlpUpdate: (version: string) => `New yt-dlp version available (${version})`,
   },
   serverFiles: {
+    by: (name: string) => `uploaded by ${name}`,
     onServer: "On the server",
     onServerBody: "Music kept on the server, for every account",
     save: "Save on the server",

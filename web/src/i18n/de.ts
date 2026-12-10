@@ -1201,6 +1201,7 @@ export const de: Messages = {
     ytdlpUpdate: (version) => `Neue yt-dlp-Version verfügbar (${version})`,
   },
   serverFiles: {
+    by: (name) => `hochgeladen von ${name}`,
     onServer: "Auf dem Server",
     onServerBody: "Musik auf dem Server, für alle Konten",
     save: "Auf dem Server speichern",
