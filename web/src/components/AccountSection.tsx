@@ -36,7 +36,10 @@ function Secret({ name, password, onClose }: { name: string; password: string; o
   const t = useT();
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), [password]);
+  // Braces: newer Chromium returns a Promise from scrollIntoView, which React would call as the cleanup on close.
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [password]);
   return (
     <div ref={box} role="status" className="flex flex-col gap-2 rounded-[12px] bg-accent-soft p-3 ring-1 ring-accent/40">
       <p className="text-sm font-medium">{t.account.tempFor(name)}</p>
