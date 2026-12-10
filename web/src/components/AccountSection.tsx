@@ -1,5 +1,5 @@
 import { CopySimpleIcon, KeyIcon, SignOutIcon, UserPlusIcon } from "@phosphor-icons/react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useT } from "../i18n";
 import { api, type Role, type UserInfo } from "../lib/api";
 import { cn } from "../lib/format";
@@ -31,12 +31,14 @@ function copy(text: string): boolean {
   return ok;
 }
 
-/** A temporary password, shown once, selectable and with a copy button. */
+/** A temporary password, shown once, selectable and with a copy button, next to the button that made it and scrolled into view. */
 function Secret({ name, password, onClose }: { name: string; password: string; onClose: () => void }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), [password]);
   return (
-    <div role="status" className="flex flex-col gap-2 rounded-[12px] bg-accent-soft p-3 ring-1 ring-accent/40">
+    <div ref={box} role="status" className="flex flex-col gap-2 rounded-[12px] bg-accent-soft p-3 ring-1 ring-accent/40">
       <p className="text-sm font-medium">{t.account.tempFor(name)}</p>
       <div className="flex items-center gap-2">
         <input
@@ -62,7 +64,10 @@ function Secret({ name, password, onClose }: { name: string; password: string; o
 function UsersAdmin({ me }: { me: number }) {
   const t = useT();
   const [list, setList] = useState<UserInfo[] | null>(null);
-  const [secret, setSecret] = useState<{ name: string; password: string } | null>(null);
+  // Where it was made (a user's row, or "new" for the form): shown there, not above a list that may be off screen.
+  const [secret, setSecret] = useState<{ at: number | "new"; name: string; password: string } | null>(null);
+  const shown = (at: number | "new") =>
+    secret?.at === at && <Secret name={secret.name} password={secret.password} onClose={() => setSecret(null)} />;
   const [confirm, setConfirm] = useState<number | null>(null);
   const [busy, setBusy] = useState<number | "new" | null>(null);
   const [name, setName] = useState("");
@@ -93,7 +98,7 @@ function UsersAdmin({ me }: { me: number }) {
     e.preventDefault();
     void act("new", async () => {
       const r = await api.createUser(name.trim(), role);
-      setSecret({ name: r.user.username, password: r.password });
+      setSecret({ at: "new", name: r.user.username, password: r.password });
       setName("");
       setRole("user");
     });
@@ -108,8 +113,6 @@ function UsersAdmin({ me }: { me: number }) {
     <div className="flex flex-col gap-3">
       <h3 className="text-xs font-medium text-fg-3">{t.account.users}</h3>
       <p className="text-sm text-fg-2">{t.account.usersBody}</p>
-
-      {secret && <Secret {...secret} onClose={() => setSecret(null)} />}
 
       <ul className="flex flex-col divide-y divide-line rounded-[16px] bg-surface-1 px-4 ring-1 ring-line">
         {list?.map((u) => (
@@ -140,7 +143,7 @@ function UsersAdmin({ me }: { me: number }) {
                   onClick={() =>
                     void act(u.id, async () => {
                       const r = await api.resetUserPassword(u.id);
-                      setSecret({ name: u.username, password: r.password });
+                      setSecret({ at: u.id, name: u.username, password: r.password });
                     })
                   }
                   className={small}
@@ -182,6 +185,7 @@ function UsersAdmin({ me }: { me: number }) {
                 )}
               </div>
             )}
+            {shown(u.id)}
           </li>
         ))}
       </ul>
@@ -209,6 +213,7 @@ function UsersAdmin({ me }: { me: number }) {
         <button type="submit" disabled={!name.trim() || busy === "new"} className={createButton}>
           <UserPlusIcon size={18} /> {busy === "new" ? t.account.working : t.account.create}
         </button>
+        {shown("new")}
       </form>
     </div>
   );
