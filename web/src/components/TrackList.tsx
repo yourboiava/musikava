@@ -72,7 +72,8 @@ const TrackRow = memo(function TrackRow({
   const openMenu = useUi((s) => s.openMenu);
   const art = useRef<HTMLDivElement>(null);
   const t = useT();
-  const checks = !!onKeep || !!(selectable && (selecting || !touch));
+  // Checkboxes only while something is picked, mouse or touch: the first pick comes from the menu's "Select".
+  const checks = !!onKeep || !!(selectable && selecting);
 
   const menuAt = (e: MouseEvent) => {
     e.preventDefault();
@@ -84,7 +85,7 @@ const TrackRow = memo(function TrackRow({
       playlistId,
       x: fromButton ? r.right - 256 : e.clientX,
       y: fromButton ? r.bottom + 6 : e.clientY,
-      select: touch && selectable && onToggle ? { selected: !!selected, toggle: onToggle } : undefined,
+      select: selectable && onToggle ? { selected: !!selected, toggle: onToggle } : undefined,
       forget,
     });
   };
@@ -251,7 +252,7 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
   // "Select all" leaves out the greyed rows.
   const usable = pickable ? tracks.filter((x) => availableNow(x.id) === "ok") : [];
   const allSelected = usable.length > 0 && usable.every((x) => picked.has(x.id));
-  const checks = !!keep || (pickable && (chosen.length > 0 || !touch));
+  const checks = !!keep || (pickable && chosen.length > 0);
   const keptHere = keep ? tracks.filter((x) => keep.kept.has(x.id)).length : 0;
   const allKept = !!keep && tracks.length > 0 && keptHere === tracks.length;
   const toggle = (id: string) =>

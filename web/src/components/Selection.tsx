@@ -158,9 +158,8 @@ export function SelectionBar({
  * A track row you can pick, Spotify-style: with nothing selected, tapping the row plays the track; while picking,
  * tapping rows picks more. The artwork always plays on a tap.
  *
- * With a mouse the checkbox is always there, and a right click picks. On a touch screen there are no checkboxes
- * until something is picked: a long press on the artwork picks the track, and so does "Select" in the menu that a
- * long press anywhere else opens; the checkboxes go away again when nothing is picked.
+ * No checkboxes until something is picked: "Select" in the menu (a right click, or a long press away from the artwork)
+ * picks the track, and so does a long press on the artwork; the checkboxes go away again when nothing is picked.
  */
 export function SelectableRow({
   track,
@@ -211,13 +210,14 @@ export function SelectableRow({
       right={selecting || off ? undefined : swipeToQueue(track, t)}
       onContextMenu={(e) => {
         e.preventDefault();
-        if (!touch || pressedOn(art.current, e)) {
+        // A long press on the artwork picks; a right click, or a long press elsewhere, opens the menu ("Select" in it).
+        if (touch && pressedOn(art.current, e)) {
           if (!off) onToggle();
         } else openMenu({ track, x: e.clientX, y: e.clientY, select: off ? undefined : { selected, toggle: onToggle } });
       }}
       className={cn("group flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-surface-2 md:px-3", off && "opacity-40")}
     >
-      {(checks || !touch) && (
+      {checks && (
         <button
           type="button"
           role="checkbox"
