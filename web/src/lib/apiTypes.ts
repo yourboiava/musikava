@@ -467,6 +467,8 @@ export interface MusikavaApi {
   /** A new temporary password; the user's devices are signed out. */
   resetUserPassword(id: number): Promise<{ password: string }>;
   deleteUser(id: number): Promise<void>;
+  /** The server's log lines of the last 24 hours (pino JSON). */
+  serverLogs(): Promise<string[]>;
 }
 
 /** Settings that follow the account (lib/accountSettings.ts). */

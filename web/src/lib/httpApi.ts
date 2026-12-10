@@ -311,6 +311,7 @@ export function httpBackend(opts: HttpBackendOptions) {
     setUserRole: (id: number, role: "admin" | "user") => request<{ user: AuthUser }>(`/api/users/${id}`, { method: "PATCH", json: { role } }),
     resetUserPassword: (id: number) => request<{ password: string }>(`/api/users/${id}/password`, { method: "POST" }),
     deleteUser: (id: number) => request<void>(`/api/users/${id}`, { method: "DELETE" }),
+    serverLogs: () => request<{ lines: string[] }>("/api/logs").then((r) => r.lines),
 
   };
 

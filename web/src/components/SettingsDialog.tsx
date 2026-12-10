@@ -3,6 +3,7 @@ import {
   CheckCircleIcon,
   CoffeeIcon,
   DownloadSimpleIcon,
+  FileTextIcon,
   CarProfileIcon,
   MoonIcon,
   ShareNetworkIcon,
@@ -22,7 +23,8 @@ import { useCarLyrics } from "../lib/carLyrics";
 import { usePlayer } from "../player/player";
 import { useAuth } from "../stores/auth";
 import { useSystem } from "../stores/system";
-import { useUi, type SettingsTab } from "../stores/ui";
+import { toast, useUi, type SettingsTab } from "../stores/ui";
+import { exportLogs } from "../lib/logs";
 import { AccountSection } from "./AccountSection";
 import { ServerSection } from "./ServerSection";
 import { AppUpdateSection } from "./AppUpdateSection";
@@ -116,8 +118,8 @@ export function SettingsDialog() {
   const [channel, setChannel] = useState<Channel>("stable");
   const logBox = useRef<HTMLPreElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  // yt-dlp only where this app runs it or reaches the server's (a server, the desktop app, a connected phone).
-  const tabs: SettingsTab[] = ["general", "appearance", "listening", "library", ...(capabilities.engineSettings ? ["advanced" as const] : [])];
+  // Advanced everywhere (the logs); its yt-dlp part only where this app runs it or reaches the server's.
+  const tabs: SettingsTab[] = ["general", "appearance", "listening", "library", "advanced"];
   const chosen = useUi((s) => s.settingsTab);
   // A phone that lost its server while on the yt-dlp tab goes back to General.
   const tab = tabs.includes(chosen) ? chosen : "general";
@@ -243,7 +245,8 @@ export function SettingsDialog() {
           </>
         )}
 
-        {tab === "advanced" && (
+        {tab === "advanced" && <LogsSection />}
+        {tab === "advanced" && capabilities.engineSettings && (
         <section className="flex flex-col gap-3">
           <h3 className="text-xs font-medium text-fg-3">{t.settings.engine}</h3>
 
@@ -334,6 +337,36 @@ export function SettingsDialog() {
         )}
       </div>
     </Modal>
+  );
+}
+
+/** The last 24 hours of logs, this device's and the server's, saved as a text file. */
+function LogsSection() {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const run = (errorsOnly: boolean) => {
+    setBusy(true);
+    exportLogs(errorsOnly)
+      .catch((e) => toast((e as Error).message, "error"))
+      .finally(() => setBusy(false));
+  };
+  const button =
+    "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-surface-1 px-4 text-sm font-medium ring-1 ring-line hover:bg-surface-3 active:scale-[0.98] disabled:opacity-50";
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="flex items-center gap-1.5 text-xs font-medium text-fg-3">
+        <FileTextIcon size={14} /> {t.settings.logs}
+      </h3>
+      <p className="text-sm text-fg-2">{t.settings.logsBody}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={busy} onClick={() => run(false)} className={button}>
+          <DownloadSimpleIcon size={18} /> {t.settings.exportLogs}
+        </button>
+        <button type="button" disabled={busy} onClick={() => run(true)} className={button}>
+          <WarningCircleIcon size={18} /> {t.settings.exportErrors}
+        </button>
+      </div>
+    </section>
   );
 }
 

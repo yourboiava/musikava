@@ -39,6 +39,7 @@ import {
 } from "./browse.js";
 import { oneAtATime, writeAtomic } from "./atomicWrite.js";
 import { config } from "./config.js";
+import { logStream, recentLogs } from "./logBuffer.js";
 import {
   allGenres,
   genreAlbumsOf,
@@ -355,7 +356,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   keepScanning?.unref();
 
   const found = await refreshTools();
-  const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "warn" }, trustProxy: config.trustProxy });
+  const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "warn", stream: logStream }, trustProxy: config.trustProxy });
   app.decorateRequest("user", null);
   app.decorateRequest("sessionId", null);
   securityHeaders(app, config.webDist);
@@ -555,6 +556,12 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // System: yt-dlp status and one-click update
 
   app.get("/api/system", (req) => systemInfo(langOf(req)));
+
+  /** The server's log of the last 24 hours (Settings > Advanced > Export logs). Admins only, with accounts on. */
+  app.get("/api/logs", (req) => {
+    if (users) admin(req);
+    return { lines: recentLogs() };
+  });
 
   app.post("/api/system/ytdlp", async (req) => {
     if (users) admin(req);

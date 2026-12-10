@@ -417,6 +417,8 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
   setUserRole: noAccounts,
   resetUserPassword: noAccounts,
   deleteUser: noAccounts,
+  // No server here: the device's own log is all there is.
+  serverLogs: async () => [],
   };
 }
 
