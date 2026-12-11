@@ -188,7 +188,7 @@ interface PlayerState {
   /** The same volume for every track: loud ones are turned down to YouTube's reference level. */
   evenVolume: boolean;
   setEvenVolume: (on: boolean) => void;
-  /** Gapless: each track plays to its end and the next one, loaded meanwhile, starts at once (see prepareNext). Off by default. */
+  /** Gapless: each track plays to its end and the next one, loaded meanwhile, starts at once (see prepareNext). On by default. */
   crossfade: boolean;
   setCrossfade: (on: boolean) => void;
   /** Stops playback in `minutes`, at the end of this track ("track"), or turns the timer off (null). */
@@ -328,7 +328,7 @@ const STORAGE_KEY = "musikava:player";
 
 interface Saved {
   evenVolume: boolean;
-  crossfade?: boolean;
+  gapless?: boolean;
   queue: Track[];
   /** Where in `queue` the tracks you queued yourself are (see `byYou`). */
   byYou?: number[];
@@ -611,11 +611,12 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   /**
-   * In the last second, with the next track ready to play: its start timed JOIN_SECONDS before this one ends. Not with
-   * the page hidden (timers run once a second there): the next track then starts on "ended", a moment later.
+   * In the last second, with the next track ready to play: its start timed JOIN_SECONDS before this one ends. Also with
+   * the page hidden (app in the background, screen locked): a timer late there finds this track ended, and "ended" has
+   * already started the next one.
    */
   function armJoin(media: HTMLMediaElement, standby: HTMLMediaElement, left: number) {
-    if (joinTimer !== undefined || joinRamp !== undefined || document.hidden || media.playbackRate !== 1) return;
+    if (joinTimer !== undefined || joinRamp !== undefined || media.playbackRate !== 1) return;
     if (left > 1 || standby.readyState < 3 || standby.error) return;
     joinTimer = setTimeout(() => startJoin(media, standby), Math.max(0, (left - JOIN_SECONDS) * 1000));
   }
@@ -630,7 +631,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (media.duration - media.currentTime > JOIN_SECONDS + 0.15) return;
     const from = media.volume;
     const to = s.volume * (s.evenVolume ? (gains.get(waiting.media) ?? 1) : 1);
-    standby.volume = 0;
+    // Heard from its first note, even where the ramp below runs late (hidden page).
+    standby.volume = to * JOIN_FLOOR;
     play(standby);
     joinRamp = setInterval(() => {
       const x = Math.min(1, Math.max(0, 1 - (media.duration - media.currentTime) / JOIN_SECONDS));
@@ -1395,7 +1397,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     quality: toQuality(saved.quality),
     sleep: null,
     evenVolume: saved.evenVolume ?? true,
-    crossfade: saved.crossfade ?? false,
+    // Stored as "gapless": the old "crossfade" (off by default) left it off on devices never switched on.
+    crossfade: saved.gapless ?? true,
     videoQuality: SD,
     autoRadio: saved.autoRadio ?? true,
 
@@ -1850,7 +1853,7 @@ function persist() {
     quality: s.quality,
     autoRadio: s.autoRadio,
     evenVolume: s.evenVolume,
-    crossfade: s.crossfade,
+    gapless: s.crossfade,
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
