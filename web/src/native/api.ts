@@ -19,7 +19,7 @@ import {
   moreSection,
   weeklyMix,
   searchAlbums,
-  searchArtists,
+  findArtists,
   searchPlaylists,
   ytPlaylist as ytPlaylistPage,
   YT_PLAYLIST_ID,
@@ -252,7 +252,7 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
       return albumPage(id, getLang());
     }, signal),
   searchAlbums: (q, signal) => call(() => searchAlbums(q.trim().slice(0, 200), getLang()), signal),
-  searchArtists: (q, signal) => call(() => searchArtists(q.trim().slice(0, 200), getLang()), signal),
+  searchArtists: (q, signal) => call(() => findArtists(q.trim().slice(0, 200), getLang()), signal),
   searchPlaylists: (q, signal) => call(() => searchPlaylists(q.trim().slice(0, 200), getLang()), signal),
   ytPlaylist: (id, signal) =>
     call(async () => {

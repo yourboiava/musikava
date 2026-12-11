@@ -32,7 +32,7 @@ import {
   weeklyMix,
   type MixShelf,
   searchAlbums,
-  searchArtists,
+  findArtists,
   searchPlaylists,
   ytPlaylist,
   YT_PLAYLIST_ID,
@@ -907,7 +907,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   app.get("/api/search/artists", async (req) => {
     const { q } = req.query as { q?: string };
-    return { artists: await searchArtists(query(q), langOf(req)) };
+    return { artists: await findArtists(query(q), langOf(req)) };
   });
 
   /** The music video for a song, so "Vídeo" mode can show the clip instead of a still cover. */

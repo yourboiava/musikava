@@ -1,7 +1,7 @@
 import { YTNodes, type Innertube } from "youtubei.js";
 import { config } from "./config.js";
 import { isLang, msg, tr, youtubeLang, type Lang } from "./i18n.js";
-import { artistIdOf, radio, sized, text, toTrack, videoThumbs, withClient } from "./search.js";
+import { artistIdOf, radio, sized, suggestions, text, toTrack, videoThumbs, withClient } from "./search.js";
 import type { Track } from "./types.js";
 import { ALBUM_ID, ARTIST_ID, HttpError, MIX_ID, VIDEO_ID, YT_PLAYLIST_ID } from "./types.js";
 
@@ -608,6 +608,30 @@ export function artistCards(result: any): ArtistCard[] {
 export async function searchArtists(query: string, lang: Lang): Promise<ArtistCard[]> {
   return artistCards(await withClient((yt) => yt.music.search(query, { type: "artist" }), lang));
 }
+
+/** The artists a person searching means: searchArtists, widened for a name typed in part. */
+export async function findArtists(query: string, lang: Lang): Promise<ArtistCard[]> {
+  const find = (q: string) => searchArtists(q, lang);
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const want = plain(query);
+  // Words still being typed ("mesh"): YouTube Music finds artists by whole names, so the searches it would suggest
+  // ("meshuggah") are asked too. Their artists whose name starts with what was typed come first.
+  const [own, more] = await Promise.all([
+    find(query),
+    suggestions(query, lang)
+      .then((list) => list.filter((x) => plain(x) !== want).slice(0, ARTIST_SUGGESTIONS))
+      .then((list) => Promise.all(list.map((x) => find(x).catch(() => []))))
+      .catch(() => [] as ArtistCard[][]),
+  ]);
+  // First what was typed, then the artist each suggestion is about, then names starting with it, then the rest.
+  const starts = (a: ArtistCard) => plain(a.name).startsWith(want);
+  const tops = more.map((list) => list[0]).filter((a): a is ArtistCard => !!a);
+  const rest = [...own.slice(1), ...more.flatMap((list) => list.slice(1))];
+  const seen = new Set<string>();
+  return [...own.slice(0, 1), ...tops, ...rest.filter(starts), ...rest.filter((a) => !starts(a))].filter((a) => !seen.has(a.id) && !!seen.add(a.id));
+}
+/** How many of YouTube Music's suggestions for a search are searched for artists too. */
+const ARTIST_SUGGESTIONS = 2;
 
 /** The playlists in a search response, from every shelf, each once. */
 export function playlistResults(result: any): PlaylistCard[] {

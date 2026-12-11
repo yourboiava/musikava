@@ -18,6 +18,8 @@ type SeeAll = "song" | "artist" | "album" | "playlist";
 /** How many of each list "All" shows: the rest is one tap away, in its own tab. */
 const SONGS = 4;
 const TILES = 5;
+/** Artists: more of them, a name typed in part matches several. */
+const ARTISTS = 10;
 
 /** The big card on top: the song plays, the rest opens. */
 function TopCard({ top }: { top: TopResult }) {
@@ -117,7 +119,7 @@ export function AllResults({
       </div>
       {artists.length > 0 && (
         <Shelf title={t.search.artists} onSeeAll={() => onSeeAll("artist")}>
-          <ArtistGrid artists={artists.slice(0, TILES)} />
+          <ArtistGrid artists={artists.slice(0, ARTISTS)} />
         </Shelf>
       )}
       {albums.length > 0 && (
