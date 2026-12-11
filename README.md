@@ -73,7 +73,7 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux**,
       <sub><b>Timed lyrics.</b> The line being sung is highlighted as the song plays.</sub>
     </td>
     <td>
-      <img src="docs/screenshots/rewind.gif" alt="Rewind, animated: your year in cards" /><br/>
+      <img src="docs/screenshots/rewind.gif" width="360" alt="Rewind, animated: your year in cards" /><br/>
       <sub><b>Rewind.</b> Your year as a story of cards, from December to January, ready to share.</sub>
     </td>
   </tr>
