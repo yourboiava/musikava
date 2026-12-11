@@ -8,13 +8,25 @@ import { api, type AppFile, type AppFiles, type AppPlatform } from "../lib/api";
 import { UPDATE_REPO } from "../lib/brand";
 import { desktop } from "../lib/desktop";
 
-const NAMES: Record<AppPlatform, string> = { android: "Android", windows: "Windows", windowsLite: "Windows", linux: "Linux", ios: "iPhone" };
+const NAMES: Record<AppPlatform, string> = {
+  android: "Android",
+  windows: "Windows",
+  windowsLite: "Windows",
+  linux: "Linux",
+  macArm64: "macOS (Apple silicon)",
+  macX64: "macOS (Intel)",
+  ios: "iPhone",
+};
 const PHONES: AppPlatform[] = ["android", "ios"];
-const COMPUTERS: AppPlatform[] = ["windows", "windowsLite", "linux"];
+const COMPUTERS: AppPlatform[] = ["windows", "windowsLite", "linux", "macArm64", "macX64"];
 
 /** The app this is, if it's one: its update comes first. */
 function thisApp(): AppPlatform | null {
-  if (desktop) return desktop.platform === "win32" ? (desktop.lite ? "windowsLite" : "windows") : desktop.platform === "linux" ? "linux" : null;
+  if (desktop) {
+    if (desktop.platform === "win32") return desktop.lite ? "windowsLite" : "windows";
+    if (desktop.platform === "darwin") return desktop.arch === "x64" ? "macX64" : "macArm64";
+    return desktop.platform === "linux" ? "linux" : null;
+  }
   const p = Capacitor.getPlatform();
   return p === "android" || p === "ios" ? p : null;
 }

@@ -51,6 +51,15 @@ test("the light Windows app is its own platform, never taken for the Electron on
   assert.equal(lite.windows, undefined);
 });
 
+test("each macOS .dmg is its processor's platform; the blockmaps are left out", () => {
+  const out = assetsOf({
+    tag_name: "musikava-1.1.0",
+    assets: [asset("Musikava-Setup-1.1.0-macOS-x64.dmg"), asset("Musikava-Setup-1.1.0-macOS-arm64.dmg.blockmap"), asset("Musikava-Setup-1.1.0-macOS-arm64.dmg")],
+  });
+  assert.equal(out.macArm64?.name, "Musikava-Setup-1.1.0-macOS-arm64.dmg");
+  assert.equal(out.macX64?.name, "Musikava-Setup-1.1.0-macOS-x64.dmg");
+});
+
 test("the version comes from a musikava tag, and GitHub's SHA-256 is kept only when well formed", () => {
   const sha = "a".repeat(64);
   const out = assetsOf({

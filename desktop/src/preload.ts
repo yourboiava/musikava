@@ -6,6 +6,7 @@ const place = ipcRenderer.sendSync("musikava:server") as { server: string | null
 // The only bridge between the web app and the desktop shell.
 contextBridge.exposeInMainWorld("musikavaDesktop", {
   platform: process.platform,
+  arch: process.arch,
   setTheme: (theme: "dark" | "light") => ipcRenderer.send("musikava:theme", theme),
   setLanguage: (lang: string) => ipcRenderer.send("musikava:lang", lang),
   retry: () => ipcRenderer.send("musikava:retry"),

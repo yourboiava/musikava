@@ -129,7 +129,7 @@ Like the Windows app it downloads yt-dlp, Deno and FFmpeg on first start.
 
 > **Not tested.** Built by CI from the same code as the Windows app (`arm64` for Apple silicon, `x64` for Intel), never run on a Mac by this fork.
 
-Open the .dmg and drag Musikava to Applications. The app is only ad-hoc signed (no Apple Developer ID): the first time, right click > **Open**, or **System Settings > Privacy & Security > Open Anyway**. Updates are by hand: download the new .dmg.
+Open the .dmg and drag Musikava to Applications. The app is only ad-hoc signed (no Apple Developer ID): the first time, right click > **Open**, or **System Settings > Privacy & Security > Open Anyway**. New versions are offered in **Settings > Update the app** (the .dmg for this Mac's processor); install it over the old app.
 
 ### iPhone
 

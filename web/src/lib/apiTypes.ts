@@ -487,7 +487,7 @@ export interface ProfileSettings {
   fileHidden?: Record<string, number> | null;
 }
 
-export type AppPlatform = "android" | "windows" | "windowsLite" | "linux" | "ios";
+export type AppPlatform = "android" | "windows" | "windowsLite" | "linux" | "macArm64" | "macX64" | "ios";
 export interface AppFile {
   name: string;
   size: number;

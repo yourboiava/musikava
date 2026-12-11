@@ -3,7 +3,7 @@
  * Node modules here: the apps on their own (web/src/native/api.ts) read the release the same way the server does.
  */
 
-export const PLATFORMS = ["android", "windows", "windowsLite", "linux", "ios"] as const;
+export const PLATFORMS = ["android", "windows", "windowsLite", "linux", "macArm64", "macX64", "ios"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export interface AppFile {
@@ -31,13 +31,16 @@ const ASSET: Record<Platform, RegExp> = {
   windowsLite: /-Lite-.*\.exe$/i,
   // One file for Linux: the x64 AppImage (runs on any distribution; the .deb and arm64 builds stay on GitHub).
   linux: /-Linux-x64\.AppImage$/i,
+  // macOS: one .dmg per processor (Apple silicon, Intel).
+  macArm64: /-macOS-arm64\.dmg$/i,
+  macX64: /-macOS-x64\.dmg$/i,
   ios: /\.ipa$/i,
 };
 export const COMMUNITY_TAG = "community-build";
 export const RELEASES_PAGE = (repo: string) => `https://github.com/${repo}/releases/latest`;
 
 export const isPlatform = (v: unknown): v is Platform => typeof v === "string" && (PLATFORMS as readonly string[]).includes(v);
-export const emptyFiles = (): AppFiles => ({ android: null, windows: null, windowsLite: null, linux: null, ios: null });
+export const emptyFiles = (): AppFiles => ({ android: null, windows: null, windowsLite: null, linux: null, macArm64: null, macX64: null, ios: null });
 
 /** "musikava-1.1.0" -> "1.1.0" (a date after it, for a version released twice, is dropped). */
 export function versionOf(tag: string): string | null {

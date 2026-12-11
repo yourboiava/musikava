@@ -9,7 +9,7 @@ import { assetsOf, emptyFiles, fetchRelease, githubFiles, PLATFORMS, versionOf, 
 
 /**
  * The apps' latest builds, kept by the server for its devices (Settings > Update the app): the Android APK, the
- * Windows installer, the Linux AppImage and the iPhone IPA of the repository's latest release on GitHub, fetched at start and every few
+ * Windows installer, the Linux AppImage, the macOS .dmg (Apple silicon and Intel) and the iPhone IPA of the repository's latest release on GitHub, fetched at start and every few
  * hours into data/updates (or, with the "community" channel, the community-build prerelease the CI refreshes on
  * every push to the community branch), one file per platform (the one before it removed once the new one is whole).
  */
