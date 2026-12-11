@@ -48,7 +48,7 @@ function StationTile({ station, className }: { station: Station; className?: str
   };
   return (
     <li className={cn("flex flex-col gap-2", className)}>
-      <button type="button" onClick={tuneIn} aria-label={t.live.tuneIn(station.title)} className={cn("group relative overflow-hidden rounded-[14px]", playing && "ring-2 ring-accent")}>
+      <button type="button" onClick={tuneIn} aria-label={t.live.tuneIn(station.title)} className={cn("group relative overflow-hidden rounded-[14px]", playing && "after:pointer-events-none after:absolute after:inset-0 after:rounded-[14px] after:ring-2 after:ring-accent after:ring-inset")}>
         <Artwork src={station.art} fallback={station.thumb} alt="" className="aspect-video w-full transition-transform duration-300 group-hover:scale-[1.03]" iconSize={32} />
         {playing && <OnAir className="absolute top-2 left-2 rounded-full bg-bg/80 px-2 py-1" />}
       </button>
