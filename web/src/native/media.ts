@@ -60,12 +60,6 @@ interface PlaybackPlugin {
   }): Promise<void>;
 }
 
-/** Android's own player (NativeAudio.java), driven like the iPhone's (lib/audio.ts). */
-interface AudioPlugin {
-  post(message: Record<string, unknown>): Promise<void>;
-  addListener(event: "audio", fn: (e: { event: string; data?: Record<string, unknown> }) => void): Promise<PluginListenerHandle>;
-}
-
 const noop = async () => {};
 export const Playback = registerPlugin<PlaybackPlugin>("MusikavaPlayback", {
   // In a desktop browser (development), there is nothing to drive.
@@ -170,53 +164,6 @@ const iosMedia: SystemMedia = {
 };
 
 export const media: SystemMedia = iosBridge ? iosMedia : androidMedia;
-
-/** Settings > Playback can switch to Android's own player (the switch takes effect at the next start). */
-const SYSTEM_PLAYER_KEY = "musikava:systemPlayer";
-
-/**
- * Android's player for the music, or the page's: Settings > Playback (Android only). Off unless switched on: Android's
- * MediaPlayer waits for 5 seconds of music before it starts (15 after running out), so a new song through the server
- * started late and stuttered, where the page's player starts at once and plays smoothly.
- */
-export const systemPlayer =
-  Capacitor.getPlatform() === "android"
-    ? {
-        on: (() => {
-          try {
-            return localStorage.getItem(SYSTEM_PLAYER_KEY) === "on";
-          } catch {
-            return false;
-          }
-        })(),
-        /** Saved, then the app starts again with it. */
-        set(on: boolean) {
-          try {
-            localStorage.setItem(SYSTEM_PLAYER_KEY, on ? "on" : "off");
-          } catch {
-            /* nothing to keep it in */
-          }
-          location.reload();
-        },
-      }
-    : null;
-
-if (systemPlayer?.on) {
-  const plugin = registerPlugin<AudioPlugin>("MusikavaAudio");
-  const host = globalThis as {
-    __musikavaAndroidAudio?: { postMessage(message: unknown): void };
-    __musikavaAudioEvent?: (event: string, data: Record<string, unknown>) => void;
-  };
-  host.__musikavaAndroidAudio = {
-    postMessage(message) {
-      const m = message as Record<string, unknown>;
-      // YouTube's stream is asked for as the page would (its User-Agent); the rest needs nothing.
-      const out = m.cmd === "load" && m.url ? { ...m, headers: { "User-Agent": navigator.userAgent } } : m;
-      void plugin.post(out).catch(() => {});
-    },
-  };
-  void plugin.addListener("audio", (e) => host.__musikavaAudioEvent?.(e.event, e.data ?? {}));
-}
 
 // The car's screen: Android Auto (PlaybackService.java, through the MusikavaPlayback plugin) and CarPlay
 // (ios/App/App/MusikavaCarPlay.swift, through the musikavaCar message handler). native/car.ts answers both the same way.

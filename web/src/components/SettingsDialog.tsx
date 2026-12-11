@@ -18,7 +18,7 @@ import { capabilities, type Channel } from "../lib/api";
 import { desktop } from "../lib/desktop";
 import { cn } from "../lib/format";
 import { useShare } from "../lib/share";
-import { car, systemPlayer } from "../lib/api";
+import { car } from "../lib/api";
 import { useCarLyrics } from "../lib/carLyrics";
 import { canCrossfade, usePlayer } from "../player/player";
 import { useAuth } from "../stores/auth";
@@ -406,16 +406,6 @@ function PlaybackSection() {
       {canCrossfade && (
         <div className="rounded-[14px] bg-surface-1 ring-1 ring-line">
           <SwitchRow label={t.settings.crossfade} body={t.settings.crossfadeBody} checked={crossfade} onChange={setCrossfade} />
-        </div>
-      )}
-      {systemPlayer && (
-        <div className="rounded-[14px] bg-surface-1 ring-1 ring-line">
-          <SwitchRow
-            label={t.settings.systemPlayer}
-            body={t.settings.systemPlayerBody}
-            checked={systemPlayer.on}
-            onChange={(on) => systemPlayer?.set(on)}
-          />
         </div>
       )}
     </section>

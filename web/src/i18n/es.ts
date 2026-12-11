@@ -629,8 +629,6 @@ export const es: Messages = {
     evenVolumeBody: "Baja las canciones más fuertes al nivel de YouTube.",
     crossfade: "Reproducción sin pausas",
     crossfadeBody: "Cada canción suena hasta el final y la siguiente, ya cargada, empieza justo después, sin silencio y sin solaparse.",
-    systemPlayer: "Reproductor de Android",
-    systemPlayerBody: "Se pausa con las llamadas, pero las canciones nuevas tardan más en empezar y pueden entrecortarse. La app se reinicia.",
     title: "Ajustes",
     appearance: "Apariencia",
     theme: "Tema",

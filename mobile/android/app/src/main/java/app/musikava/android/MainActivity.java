@@ -96,7 +96,6 @@ public class MainActivity extends BridgeActivity {
         shareAsLink(getIntent());
         forgetPlayedLink(getIntent(), savedInstanceState != null);
         registerPlugin(MusikavaPlaybackPlugin.class);
-        registerPlugin(MusikavaAudioPlugin.class);
         registerPlugin(MusikavaDevicePlugin.class);
         registerPlugin(MusikavaStoragePlugin.class);
         registerPlugin(MusikavaLanPlugin.class);

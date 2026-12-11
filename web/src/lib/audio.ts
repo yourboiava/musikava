@@ -6,10 +6,7 @@
  * `musikavaAudio` handler (ios/App/App/MusikavaAudio.swift). This class keeps the slice of the HTMLMediaElement API the
  * player uses — src, play, pause, currentTime, duration, volume, buffered and the events — backed by that player.
  *
- * On Android the same, through the MusikavaAudio plugin (NativeAudio.java), unless turned off in Settings: the music
- * plays whatever the page does (opened by the car with the phone locked, not on screen), with Android's audio focus.
- *
- * Everywhere else it is the plain `<audio>` the app has always used.
+ * Everywhere else (Android included) it is the plain `<audio>` the app has always used.
  */
 
 interface Bridge {
@@ -216,9 +213,6 @@ class NativeAudio extends EventTarget {
 
 /** The audio element for this platform: native on iOS and Android, a real `<audio>` everywhere else. */
 export function createAudio(): HTMLAudioElement {
-  // Android's: set up by native/media.ts, which loads before the player.
-  const android = (globalThis as { __musikavaAndroidAudio?: Bridge }).__musikavaAndroidAudio;
-  if (android) return new NativeAudio(android) as unknown as HTMLAudioElement;
   if (!nativeBridge) {
     const audio = new Audio();
     audio.preload = "auto";

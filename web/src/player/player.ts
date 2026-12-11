@@ -211,7 +211,13 @@ let audio: HTMLMediaElement = audios[0]!;
 const standbyAudio = (): HTMLMediaElement | null => audios.find((a) => a !== audio) ?? null;
 export const canCrossfade = audios.length > 1;
 /** How long before a track ends the next one starts loading in the other <audio>, in seconds. */
-const PREPARE_SECONDS = 20;
+const PREPARE_SECONDS = 10;
+/**
+ * The join: the next track starts this long before this one ends, and across it the two cross at equal power. It
+ * covers what a second element takes to be heard (its sound opening, the silence an encoder leaves at the start of a
+ * file), so the two play as one. Too short to hear as an overlap: this track still plays to its last moment.
+ */
+const JOIN_SECONDS = 0.2;
 
 function makeVideo(): HTMLVideoElement {
   const v = document.createElement("video");
@@ -515,11 +521,33 @@ export const usePlayer = create<PlayerState>((set, get) => {
     });
   }
 
-  /** The next track, waiting in the other <audio> (gapless): which queue entry, and whether it's a file here. */
-  let ready: { index: number; id: string; fromFile: string | null } | null = null;
+  /** The next track, waiting in the other <audio> (gapless): which queue entry, its media id, whether it's a file here. */
+  let ready: { index: number; id: string; media: string; fromFile: string | null } | null = null;
+  /** The join (JOIN_SECONDS): its start, armed, and the cross while it runs. */
+  let joinTimer: ReturnType<typeof setTimeout> | undefined;
+  let joinRamp: ReturnType<typeof setInterval> | undefined;
+
+  /** The join called off (a pause, a seek, another track): the next track back to its start, waiting. */
+  function cancelJoin() {
+    clearTimeout(joinTimer);
+    joinTimer = undefined;
+    if (joinRamp === undefined) return;
+    clearInterval(joinRamp);
+    joinRamp = undefined;
+    const standby = standbyAudio();
+    if (standby && !standby.paused) {
+      standby.pause();
+      standby.currentTime = 0;
+    }
+    applyVolume();
+  }
 
   /** Empties the other <audio>: another track loads, the next one changed, gapless turned off. */
   function dropReady() {
+    clearTimeout(joinTimer);
+    joinTimer = undefined;
+    clearInterval(joinRamp);
+    joinRamp = undefined;
     ready = null;
     const standby = standbyAudio();
     if (standby?.getAttribute("src")) {
@@ -530,32 +558,64 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
   /**
    * Gapless, near the end of a track: the next one loads in the other <audio> and waits there, paused at its start.
-   * This one plays to its very end; then the next one starts at once (startReady). Nothing overlaps.
+   * In the last moment the two join (startJoin); the track that ends swaps with it (startReady).
    */
   function prepareNext(media: HTMLMediaElement) {
     const s = get();
     const standby = standbyAudio();
     if (!standby || !s.crossfade || media !== audio || loaded?.kind !== "audio" || s.status !== "playing") return;
-    if (!hasLength(media) || media.duration - media.currentTime > PREPARE_SECONDS) return;
+    if (!hasLength(media)) return;
+    const left = media.duration - media.currentTime;
+    if (left > PREPARE_SECONDS) return;
     const index = s.index + 1;
     const next = s.queue[index];
-    if (ready && ready.index === index && ready.id === next?.id) return;
+    if (ready && ready.index === index && ready.id === next?.id) return armJoin(media, standby, left);
     dropReady();
     if (!next || s.repeat === "one" || s.sleep === "track" || next.kind === "live") return;
     if (kindFor(next) !== "audio" || needsClipLookup(next, s.preferVideo) || isGone(next) || !playsNow(next)) return;
     const file = unopened.has(next.id) ? null : localSource(next.id);
-    const mine = (ready = { index, id: next.id, fromFile: file ? next.id : null });
+    const id = mediaIdFor(next, "audio");
+    const mine = (ready = { index, id: next.id, media: id, fromFile: file ? next.id : null });
     const put = (src: string) => {
       if (ready !== mine) return;
       standby.muted = get().muted;
       standby.src = src;
     };
-    const source = file || streamSource(mediaIdFor(next, "audio"), "audio", heightOf(next, "audio"));
+    const source = file || streamSource(id, "audio", heightOf(next, "audio"));
     if (typeof source === "string") put(source);
     else source.then(put, () => ready === mine && (ready = null));
   }
 
-  /** The track ended with the next one waiting: the two <audio> trade places and it plays now. False: load as usual. */
+  /**
+   * In the last second, with the next track ready to play: its start timed JOIN_SECONDS before this one ends. Not with
+   * the page hidden (timers run once a second there): the next track then starts on "ended", a moment later.
+   */
+  function armJoin(media: HTMLMediaElement, standby: HTMLMediaElement, left: number) {
+    if (joinTimer !== undefined || joinRamp !== undefined || document.hidden || media.playbackRate !== 1) return;
+    if (left > 1 || standby.readyState < 3 || standby.error) return;
+    joinTimer = setTimeout(() => startJoin(media, standby), Math.max(0, (left - JOIN_SECONDS) * 1000));
+  }
+
+  /** The next track starts under the last moment of this one; the two cross by where this one is, to its end. */
+  function startJoin(media: HTMLMediaElement, standby: HTMLMediaElement) {
+    joinTimer = undefined;
+    const s = get();
+    const waiting = ready;
+    if (!waiting || media !== audio || media.paused || s.status !== "playing" || standby.readyState < 3) return;
+    // Sought back meanwhile: the next timeupdate arms it again.
+    if (media.duration - media.currentTime > JOIN_SECONDS + 0.15) return;
+    const from = media.volume;
+    const to = s.volume * (s.evenVolume ? (gains.get(waiting.media) ?? 1) : 1);
+    standby.volume = 0;
+    play(standby);
+    joinRamp = setInterval(() => {
+      const x = Math.min(1, Math.max(0, 1 - (media.duration - media.currentTime) / JOIN_SECONDS));
+      media.volume = from * Math.cos((x * Math.PI) / 2);
+      standby.volume = to * Math.sin((x * Math.PI) / 2);
+    }, 10);
+  }
+
+  /** The track ended with the next one waiting (or already joined): the two <audio> trade places. False: load as usual. */
   function startReady(): boolean {
     const s = get();
     const standby = standbyAudio();
@@ -563,6 +623,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const next = s.queue[s.index + 1];
     if (!waiting || !standby || !s.crossfade || waiting.index !== s.index + 1 || waiting.id !== next?.id) return false;
     if (!standby.getAttribute("src") || standby.error) return false;
+    clearInterval(joinRamp);
+    joinRamp = undefined;
     audio = standby;
     // load() empties the other <audio>, now the one that just ended.
     load(s.index + 1, { preloaded: waiting.fromFile });
@@ -695,7 +757,12 @@ export const usePlayer = create<PlayerState>((set, get) => {
         // Its length came while it waited, when nothing listened to it.
         if (hasLength(media)) set({ duration: media.duration });
         lastProgress = Date.now();
-        if (autoplay) play(media);
+        // Joined: already playing, so no "playing" event comes to say so.
+        if (!media.paused) {
+          set({ status: "playing", statusText: null });
+          onStarted();
+          syncPlaybackState();
+        } else if (autoplay) play(media);
         return;
       }
       // Downloaded on this device (or a file of your own): played from the file, no connection needed. Otherwise
@@ -1206,7 +1273,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
       syncPlaybackState();
     });
     media.addEventListener("pause", () => {
-      if (!isActive() || media.ended || get().status === "loading" || get().status === "error") return;
+      if (!isActive() || media.ended) return;
+      cancelJoin();
+      if (get().status === "loading" || get().status === "error") return;
       const wasPlaying = get().status === "playing";
       set({ status: "paused" });
       syncPlaybackState();
@@ -1233,6 +1302,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (!isActive() || !media.buffered.length) return;
       set({ buffered: media.buffered.end(media.buffered.length - 1) });
     });
+    media.addEventListener("seeking", () => isActive() && cancelJoin());
     media.addEventListener("seeked", () => isActive() && syncPositionState());
     media.addEventListener("ended", () => isActive() && onEnded());
     media.addEventListener("error", () => isActive() && media.getAttribute("src") && onError(media));

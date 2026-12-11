@@ -44,9 +44,6 @@ export const downloads: DownloadsBackend | null = desktop?.files
 /** Only the Android app needs its own bridge to the system's media controls. */
 export const systemMedia: SystemMedia | null = null;
 
-/** The Android app's player for the music (Android's, or the page's): Settings > Playback. Absent elsewhere. */
-export const systemPlayer: { on: boolean; set(on: boolean): void } | null = null;
-
 /** What this build can do. The Android build has no video yet, no yt-dlp to manage, and retries expired streams. */
 /** playLog: every play kept with its time (a server's database), so plays can be counted by period. */
 export const capabilities = { video: true, engineSettings: true, retryOnError: false, playLog: true };

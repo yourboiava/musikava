@@ -626,8 +626,6 @@ export const it: Messages = {
     evenVolumeBody: "Abbassa i brani più forti al livello di YouTube.",
     crossfade: "Passaggio senza pause",
     crossfadeBody: "Ogni brano suona fino in fondo e quello dopo, già caricato, parte subito dopo, senza silenzio e senza sovrapporsi.",
-    systemPlayer: "Player di Android",
-    systemPlayerBody: "Si ferma per le chiamate, ma i brani nuovi partono dopo e possono scattare. L'app si riavvia.",
     title: "Impostazioni",
     appearance: "Aspetto",
     theme: "Tema",

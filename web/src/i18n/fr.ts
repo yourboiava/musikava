@@ -629,8 +629,6 @@ export const fr: Messages = {
     evenVolumeBody: "Baisse les titres trop forts au niveau de YouTube.",
     crossfade: "Lecture sans blanc",
     crossfadeBody: "Chaque titre est joué jusqu'au bout et le suivant, déjà chargé, démarre juste après, sans silence ni chevauchement.",
-    systemPlayer: "Lecteur d'Android",
-    systemPlayerBody: "Se met en pause pendant les appels, mais les nouveaux morceaux démarrent plus tard et peuvent saccader. L'app redémarre.",
     title: "Paramètres",
     appearance: "Apparence",
     theme: "Thème",

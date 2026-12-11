@@ -627,9 +627,6 @@ export const pt: Messages = {
     evenVolumeBody: "Músicas altas são abaixadas ao nível de referência do YouTube, neste aparelho. Num servidor precisa do áudio direto (MUSIKAVA_DIRECT_AUDIO=first).",
     crossfade: "Reprodução sem pausas",
     crossfadeBody: "Cada música toca até o fim e a próxima, já carregada, começa logo depois, sem silêncio e sem sobreposição.",
-    systemPlayer: "Player do Android",
-    systemPlayerBody:
-      "Desligado (o normal): a música toca no player do app. Ligado: no player do Android, que pausa nas ligações como qualquer app de música, mas começa as músicas novas mais tarde (espera 5 segundos de música) e pode engasgar. O app reinicia.",
     title: "Ajustes",
     appearance: "Aparência",
     theme: "Tema",
