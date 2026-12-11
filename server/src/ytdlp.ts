@@ -423,13 +423,19 @@ export async function resolveAudio(id: string): Promise<StreamFormat> {
     }
     try {
       return await job;
-    } catch {
-      // yt-dlp below says more when it fails too
+    } catch (e) {
+      // yt-dlp below takes over; why the direct way failed is said at most once a minute (a refused VPN address
+      // fails every track).
+      if (Date.now() - directWarnedAt > 60_000) {
+        directWarnedAt = Date.now();
+        console.warn(`  Direct audio failed for ${id}, yt-dlp takes over: ${(e as Error).message || "no audio from YouTube"}`);
+      }
     }
   }
   return (await resolveStreams(id)).audio;
 }
 
+let directWarnedAt = 0;
 const directInflight = new Map<string, Promise<StreamFormat & { expiresAt: number }>>();
 
 /**
