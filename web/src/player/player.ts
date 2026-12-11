@@ -218,6 +218,8 @@ const PREPARE_SECONDS = 10;
  * file), so the two play as one. Too short to hear as an overlap: this track still plays to its last moment.
  */
 const JOIN_SECONDS = 0.2;
+/** Where the next track starts in the join (of its volume), reaching full halfway: its first notes aren't lost. */
+const JOIN_FLOOR = 0.35;
 
 function makeVideo(): HTMLVideoElement {
   const v = document.createElement("video");
@@ -569,7 +571,10 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (left > PREPARE_SECONDS) return;
     const index = s.index + 1;
     const next = s.queue[index];
-    if (ready && ready.index === index && ready.id === next?.id) return armJoin(media, standby, left);
+    if (ready && ready.index === index && ready.id === next?.id) {
+      buffer(standby, ready);
+      return armJoin(media, standby, left);
+    }
     dropReady();
     if (!next || s.repeat === "one" || s.sleep === "track" || next.kind === "live") return;
     if (kindFor(next) !== "audio" || needsClipLookup(next, s.preferVideo) || isGone(next) || !playsNow(next)) return;
@@ -584,6 +589,25 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const source = file || streamSource(id, "audio", heightOf(next, "audio"));
     if (typeof source === "string") put(source);
     else source.then(put, () => ready === mine && (ready = null));
+  }
+
+  /**
+   * Android's web view doesn't fetch ahead for a paused <audio> (preload is only a hint): with nothing to play yet, the
+   * next track is started for a moment at volume 0 and put back to its start, which makes it load.
+   */
+  const buffered = new WeakSet<object>();
+  function buffer(standby: HTMLMediaElement, waiting: NonNullable<typeof ready>) {
+    if (buffered.has(waiting) || standby.readyState >= 3 || !standby.getAttribute("src") || standby.error) return;
+    buffered.add(waiting);
+    standby.volume = 0;
+    standby
+      .play()
+      .then(() => {
+        if (ready !== waiting || standby === audio || joinRamp !== undefined) return;
+        standby.pause();
+        standby.currentTime = 0;
+      })
+      .catch(() => {});
   }
 
   /**
@@ -611,7 +635,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     joinRamp = setInterval(() => {
       const x = Math.min(1, Math.max(0, 1 - (media.duration - media.currentTime) / JOIN_SECONDS));
       media.volume = from * Math.cos((x * Math.PI) / 2);
-      standby.volume = to * Math.sin((x * Math.PI) / 2);
+      standby.volume = to * (JOIN_FLOOR + (1 - JOIN_FLOOR) * Math.sin((Math.min(1, x * 2) * Math.PI) / 2));
     }, 10);
   }
 
