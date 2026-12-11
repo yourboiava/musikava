@@ -1012,6 +1012,7 @@ export const it: Messages = {
     coverPick: "Scegli copertina",
     coverChange: "Cambia copertina",
     coverRemove: "Togli copertina",
+    coverNeedsAlbum: "Prima scrivi il nome dell'album: la copertina è dell'album.",
     coverFailed: "Questa immagine non si apre.",
     disableFile: "Disattiva (resta sul dispositivo)",
     enableFile: "Riattiva in Offline",

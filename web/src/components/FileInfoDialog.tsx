@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { ImageIcon, TrashIcon, VinylRecordIcon } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { useT } from "../i18n";
 import type { FileTags } from "../lib/tags";
-import { PERSONAL, useDownloads } from "../stores/downloads";
-import { isServerFile, serverFileOf, useServerFiles } from "../stores/serverFiles";
+import { PERSONAL, personalTrack, useDownloads } from "../stores/downloads";
+import { isServerFile, serverFileOf, serverTrack, useServerFiles } from "../stores/serverFiles";
 import { toast } from "../stores/ui";
-import { metaOf, setFileEdit, useFileMeta } from "../stores/fileMeta";
+import { albumKey, coverFrom, metaOf, setAlbumCover, setFileEdit, useFileMeta } from "../stores/fileMeta";
 import { Modal } from "./Modal";
 
 /** The file of your own being edited (its track id), null: closed. */
@@ -49,7 +50,13 @@ export function FileInfoDialog() {
   const edited = useFileMeta((s) => !!file && !!s.edits[file.path]);
   const t = useT();
   const [fields, setFields] = useState<Fields>(() => toFields({}));
-  const close = () => useEditing.setState({ id: null });
+  // The cover picked here: undefined unchanged, null taken off.
+  const [cover, setCover] = useState<string | null | undefined>(undefined);
+  const now = useFileMeta((s) => (file ? personalTrack(file, s).art : server ? serverTrack(server).art : "")) || null;
+  const close = () => {
+    setCover(undefined);
+    useEditing.setState({ id: null });
+  };
 
   // By its path: the folder read again while typing gives a new object for the same file.
   const path = file?.path;
@@ -77,20 +84,35 @@ export function FileInfoDialog() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            const failed = (err: Error) => toast(err.message, "error");
+            const files = useServerFiles.getState();
             if (file) {
-              setFileEdit(file.path, toTags(fields));
+              const tags = toTags(fields);
+              setFileEdit(file.path, tags);
+              // A file of your own has its album's cover: the album is named (the picker needs it).
+              const track = personalTrack(file);
+              if (cover !== undefined && tags.album) setAlbumCover(albumKey(tags.albumArtist || track.artist, tags.album), cover);
               // Its copy on the server, if it has one, changes with it: the two stay the same file.
-              const sent = id ? useServerFiles.getState().copies[id] : undefined;
+              const sent = id ? files.copies[id] : undefined;
               const copy = sent ? serverFileOf(sent) : null;
-              if (copy?.mine)
-                void useServerFiles.getState().edit(copy.id, toTags(fields)).catch((err: Error) => toast(err.message, "error"));
+              if (copy?.mine) {
+                void files.edit(copy.id, tags).catch(failed);
+                if (cover !== undefined) void files.setCover(copy.id, cover).catch(failed);
+              }
+            } else if (server) {
+              void files.edit(server.id, toTags(fields)).catch(failed);
+              if (cover !== undefined) void files.setCover(server.id, cover).catch(failed);
             }
-            else if (server) void useServerFiles.getState().edit(server.id, toTags(fields)).catch((err: Error) => toast(err.message, "error"));
             close();
           }}
           className="flex flex-col gap-3"
         >
           <p className="truncate text-xs text-fg-3">{file?.path ?? (server?.by ? `${t.serverFiles.onServer} · ${t.serverFiles.by(server.by)}` : t.serverFiles.onServer)}</p>
+          <CoverRow
+            shown={cover === undefined ? now : cover}
+            needsAlbum={!!file && !fields.album.trim()}
+            onPick={setCover}
+          />
           <div className="grid grid-cols-2 gap-3">
             {FIELDS.map((k) => (
               <label key={k} className={k === "year" || k === "n" ? "flex flex-col gap-1.5" : "col-span-2 flex flex-col gap-1.5"}>
@@ -191,5 +213,56 @@ export function DeleteFileDialog() {
         </div>
       )}
     </Modal>
+  );
+}
+
+/** The cover of a file being edited: a picture from the device (cut square), or none. */
+function CoverRow({ shown, needsAlbum, onPick }: { shown: string | null; needsAlbum: boolean; onPick: (cover: string | null) => void }) {
+  const t = useT();
+  const input = useRef<HTMLInputElement>(null);
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      onPick(await coverFrom(f));
+    } catch {
+      toast(t.downloads.coverFailed, "error");
+    }
+  };
+  return (
+    <div className="flex items-center gap-4">
+      <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-[12px] bg-surface-3 text-fg-2">
+        {shown ? <img src={shown} alt="" className="size-full object-cover" /> : <VinylRecordIcon size={30} />}
+      </span>
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <button
+          type="button"
+          disabled={needsAlbum}
+          onClick={() => input.current?.click()}
+          className="flex min-h-10 items-center gap-2 rounded-full bg-surface-3 px-4 py-2 text-left text-sm font-medium hover:bg-surface-4 disabled:opacity-50"
+        >
+          <ImageIcon size={18} className="shrink-0" /> {shown ? t.downloads.coverChange : t.downloads.coverPick}
+        </button>
+        {needsAlbum && <span className="px-1 text-xs text-fg-3">{t.downloads.coverNeedsAlbum}</span>}
+        {shown && !needsAlbum && (
+          <button
+            type="button"
+            onClick={() => onPick(null)}
+            className="flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-left text-sm font-medium text-fg-2 hover:text-danger"
+          >
+            <TrashIcon size={18} className="shrink-0" /> {t.downloads.coverRemove}
+          </button>
+        )}
+        <input
+          ref={input}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            void pick(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </div>
+    </div>
   );
 }

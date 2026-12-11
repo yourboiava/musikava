@@ -1014,6 +1014,7 @@ export const fr: Messages = {
     coverPick: "Choisir une pochette",
     coverChange: "Changer la pochette",
     coverRemove: "Retirer la pochette",
+    coverNeedsAlbum: "Indiquez d'abord le nom de l'album : la pochette est celle de l'album.",
     coverFailed: "Cette image ne s'ouvre pas.",
     disableFile: "Désactiver (reste sur l'appareil)",
     enableFile: "Remettre dans Hors ligne",

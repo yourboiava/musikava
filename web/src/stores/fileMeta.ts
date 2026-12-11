@@ -102,16 +102,24 @@ export function editAlbum(o: { paths: string[]; from: string; artist: string; na
   const key = albumKey(o.artist, o.name);
   const edits = { ...s.edits };
   if (key !== o.from) for (const p of o.paths) edits[p] = { ...metaOf(p, s), album: o.name };
-  const covers = { ...s.covers };
-  delete covers[o.from];
+  useFileMeta.setState({ edits, covers: withCover(s.covers, key, o.cover, o.from) });
+  return key;
+}
+
+/** The covers with an album's set (or taken off, null); `from`: its key before a rename. */
+function withCover(all: Record<string, string>, key: string, cover: string | null, from = key): Record<string, string> {
+  const covers = { ...all };
+  delete covers[from];
   delete covers[key];
-  if (o.cover) covers[key] = o.cover;
+  if (cover) covers[key] = cover;
   // The oldest go past the limit (insertion order: the last set is the last key).
   const keys = Object.keys(covers);
   for (const k of keys.slice(0, Math.max(0, keys.length - COVERS_MAX))) delete covers[k];
-  useFileMeta.setState({ edits, covers });
-  return key;
+  return covers;
 }
+
+/** An album of your own files given a cover (Edit info of one of its files), or none. */
+export const setAlbumCover = (key: string, cover: string | null) => useFileMeta.setState((s) => ({ covers: withCover(s.covers, key, cover) }));
 
 /** A picture picked by the person, as a square JPEG of COVER_PX (cropped to its middle). */
 export async function coverFrom(file: Blob): Promise<string> {

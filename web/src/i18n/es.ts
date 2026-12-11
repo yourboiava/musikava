@@ -1014,6 +1014,7 @@ export const es: Messages = {
     coverPick: "Elegir portada",
     coverChange: "Cambiar portada",
     coverRemove: "Quitar portada",
+    coverNeedsAlbum: "Primero escribe el nombre del álbum: la portada es la del álbum.",
     coverFailed: "Esta imagen no se abre.",
     disableFile: "Desactivar (sigue en el dispositivo)",
     enableFile: "Volver a Sin conexión",

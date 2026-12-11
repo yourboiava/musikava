@@ -1014,6 +1014,7 @@ export const de: Messages = {
     coverPick: "Cover wählen",
     coverChange: "Cover ändern",
     coverRemove: "Cover entfernen",
+    coverNeedsAlbum: "Erst einen Albumnamen eintragen: das Cover gehört zum Album.",
     coverFailed: "Dieses Bild lässt sich nicht öffnen.",
     disableFile: "Deaktivieren (bleibt auf dem Gerät)",
     enableFile: "Wieder in Offline",

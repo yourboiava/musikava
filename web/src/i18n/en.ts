@@ -1023,6 +1023,7 @@ export const en = {
     coverPick: "Pick a cover",
     coverChange: "Change cover",
     coverRemove: "Remove cover",
+    coverNeedsAlbum: "Give it an album name first: the cover is the album's.",
     coverFailed: "This picture won't open.",
     disableFile: "Disable (stays on the device)",
     enableFile: "Back to Offline",
