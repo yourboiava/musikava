@@ -1172,6 +1172,7 @@ export const pt: Messages = {
     searchPlaceholder: "Buscar programas",
     discover: "Descobrir",
     following: "Seguindo",
+    recentShows: "Ouvidos recentemente",
     follow: "Seguir",
     unfollow: "Seguindo",
     upNext: "A seguir",

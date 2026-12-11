@@ -1175,6 +1175,7 @@ export const en = {
     searchPlaceholder: "Search shows",
     discover: "Discover",
     following: "Following",
+    recentShows: "Recently played",
     follow: "Follow",
     unfollow: "Following",
     upNext: "Up next",

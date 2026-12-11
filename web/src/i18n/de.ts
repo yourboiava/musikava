@@ -1165,6 +1165,7 @@ export const de: Messages = {
     searchPlaceholder: "Sendungen suchen",
     discover: "Entdecken",
     following: "Abonniert",
+    recentShows: "Zuletzt gehört",
     follow: "Folgen",
     unfollow: "Folge ich",
     upNext: "Als Nächstes",

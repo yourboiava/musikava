@@ -10,12 +10,14 @@ import type { Episode, PodcastCard, Station } from "../lib/types";
 
 const KEY = "musikava:podcasts";
 const RECENT_STATIONS = 12;
+const RECENT_SHOWS = 12;
 
 interface Saved {
   followed: PodcastCard[];
   list: Episode[];
   stations: Station[];
   recentStations: Station[];
+  recentShows: PodcastCard[];
 }
 
 interface PodcastsState extends Saved {
@@ -26,14 +28,16 @@ interface PodcastsState extends Saved {
   toggleStation(station: Station): void;
   /** A station just tuned in: first among the recent ones. */
   tuned(station: Station): void;
+  /** A show one of whose episodes just started: first among the recent ones. */
+  played(show: PodcastCard): void;
 }
 
 function read(): Saved {
-  const empty: Saved = { followed: [], list: [], stations: [], recentStations: [] };
+  const empty: Saved = { followed: [], list: [], stations: [], recentStations: [], recentShows: [] };
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Saved>;
     const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
-    return { followed: arr(v.followed), list: arr(v.list), stations: arr(v.stations), recentStations: arr(v.recentStations) };
+    return { followed: arr(v.followed), list: arr(v.list), stations: arr(v.stations), recentStations: arr(v.recentStations), recentShows: arr(v.recentShows) };
   } catch {
     return empty;
   }
@@ -45,9 +49,9 @@ const toggled = <T extends { id: string }>(items: T[], item: T) => (items.some((
 export const usePodcasts = create<PodcastsState>((set, get) => {
   const save = (patch: Partial<Saved>) => {
     set(patch);
-    const { followed, list, stations, recentStations } = get();
+    const { followed, list, stations, recentStations, recentShows } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ followed, list, stations, recentStations }));
+      localStorage.setItem(KEY, JSON.stringify({ followed, list, stations, recentStations, recentShows }));
     } catch {
       /* storage full or off: kept for this session */
     }
@@ -60,5 +64,6 @@ export const usePodcasts = create<PodcastsState>((set, get) => {
     removeFromList: (id) => save({ list: without(get().list, id) }),
     toggleStation: (station) => save({ stations: toggled(get().stations, station) }),
     tuned: (station) => save({ recentStations: [station, ...without(get().recentStations, station.id)].slice(0, RECENT_STATIONS) }),
+    played: (show) => save({ recentShows: [show, ...without(get().recentShows, show.id)].slice(0, RECENT_SHOWS) }),
   };
 });

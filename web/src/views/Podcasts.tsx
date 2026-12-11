@@ -83,9 +83,14 @@ const findShows: FetchPage<PodcastCard> = (q, more, signal) => api.searchPodcast
 const showGrid = "grid grid-cols-2 gap-4 px-4 sm:grid-cols-3 md:grid-cols-4 md:px-6 lg:grid-cols-5";
 
 /** An episode: play it (the list it's in plays on), put it in Up next or take it out, download it. */
-export function EpisodeRow({ episode, list, index, onRemove }: { episode: Episode; list: Episode[]; index: number; onRemove?: () => void }) {
+export function EpisodeRow({ episode, list, index, onRemove, show }: { episode: Episode; list: Episode[]; index: number; onRemove?: () => void; show?: PodcastCard }) {
   const t = useT();
-  const playList = usePlayer((s) => s.playList);
+  const playOn = usePlayer((s) => s.playList);
+  const played = usePodcasts((s) => s.played);
+  const playList = (items: Episode[], at: number) => {
+    playOn(items, at);
+    if (show) played(show);
+  };
   const current = usePlayer((s) => selectCurrent(s)?.id === episode.id);
   const inList = usePodcasts((s) => s.list.some((x) => x.id === episode.id));
   const toggleList = usePodcasts((s) => s.toggleList);
@@ -126,6 +131,7 @@ export function EpisodeRow({ episode, list, index, onRemove }: { episode: Episod
 export default function Podcasts() {
   const t = useT();
   const followed = usePodcasts((s) => s.followed);
+  const recentShows = usePodcasts((s) => s.recentShows);
   const list = usePodcasts((s) => s.list);
   const removeFromList = usePodcasts((s) => s.removeFromList);
   const entries = useDownloads((s) => s.entries);
@@ -149,6 +155,16 @@ export default function Podcasts() {
           <ul className="flex flex-col gap-1 px-2 md:px-3">
             {list.map((ep, i) => (
               <EpisodeRow key={ep.id} episode={ep} list={list} index={i} onRemove={() => removeFromList(ep.id)} />
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {recentShows.length > 0 && (
+        <Section title={t.podcasts.recentShows}>
+          <ul className={showGrid}>
+            {recentShows.map((s) => (
+              <ShowTile key={s.id} show={s} />
             ))}
           </ul>
         </Section>
@@ -208,6 +224,7 @@ export function PodcastShow() {
   const [stalled, setStalled] = useState(false);
   const following = usePodcasts((s) => s.followed.some((x) => x.id === id));
   const toggleFollow = usePodcasts((s) => s.toggleFollow);
+  const card: PodcastCard | undefined = page ? { id: page.id, title: page.title, author: page.author, thumb: page.thumb, art: page.art } : undefined;
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -250,7 +267,7 @@ export function PodcastShow() {
               <p className="text-[14px] text-fg-2">{page.author}</p>
               <button
                 type="button"
-                onClick={() => toggleFollow({ id: page.id, title: page.title, author: page.author, thumb: page.thumb, art: page.art })}
+                onClick={() => card && toggleFollow(card)}
                 aria-pressed={following}
                 className={cn("mt-1 h-9 rounded-full px-5 text-[13px] font-semibold", following ? "border border-line-strong text-fg" : "bg-accent text-accent-ink")}
               >
@@ -262,7 +279,7 @@ export function PodcastShow() {
           <Section title={t.podcasts.episodes}>
             <ul className="flex flex-col gap-1 px-2 md:px-3">
               {page.episodes.map((ep, i) => (
-                <EpisodeRow key={ep.id} episode={ep} list={page.episodes} index={i} />
+                <EpisodeRow key={ep.id} episode={ep} list={page.episodes} index={i} show={card} />
               ))}
             </ul>
             <MoreOnScroll paged={{ hasMore: !!page.more, loading: loadingMore, stalled, loadMore: () => void more() }} />
