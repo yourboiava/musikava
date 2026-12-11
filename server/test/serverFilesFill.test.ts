@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { test } from "node:test";
 import { openDb } from "../src/db.js";
 import { serverFiles } from "../src/serverFiles.js";
@@ -44,4 +45,19 @@ test("a file of one's own without artist or picture gets YouTube's, looked up on
   await files.scan();
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(asked.length, 2);
+});
+
+test("the same file sent again by the same person is the one already there, not a copy", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "musikava-again-"));
+  const files = serverFiles(await openDb(path.join(dir, "musikava.db")), { musicDir: path.join(dir, "music"), savedDir: path.join(dir, "saved"), dataDir: dir });
+  const bytes = Buffer.alloc(700, 0xbb);
+  const first = await files.upload(me, "Song.mp3", Readable.from([bytes]));
+  files.edit(me, first.id, { title: "Edited" });
+  const again = await files.upload(me, "Song.mp3", Readable.from([bytes]));
+  assert.equal(again.id, first.id);
+  assert.equal(again.title, "Edited");
+  // Another file with the same name: a file of its own.
+  const bigger = await files.upload(me, "Song.mp3", Readable.from([Buffer.alloc(900, 0xbb)]));
+  assert.notEqual(bigger.id, first.id);
+  assert.equal(files.list(me).length, 2);
 });

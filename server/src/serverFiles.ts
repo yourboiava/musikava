@@ -418,8 +418,21 @@ export function serverFiles(db: Db, opts: FilesOptions) {
     const userDir = path.join(roots.own, safeName(me.name, "user"));
     const dir = path.join(userDir, safeName(tags.albumArtist || tags.artist || "", "Unknown artist"), safeName(tags.album ?? "", "Unknown album"));
     await mkdir(dir, { recursive: true });
+    const base = safeName(path.basename(name, path.extname(name)), "Track");
     return serial(async () => {
-      const file = path.join(dir, await freeName(dir, safeName(path.basename(name, path.extname(name)), "Track"), extOf(name)));
+      // The same file sent again by the same person (its info edited since, say): the one already there, not a copy.
+      const same = (q.all.all() as Row[])
+        .map(rowOf)
+        .find(
+          (f) =>
+            f.kind === "own" &&
+            f.owner === me.id &&
+            f.size === size &&
+            extOf(f.path) === extOf(name) &&
+            path.basename(f.path, path.extname(f.path)).replace(/ \(\d+\)$/, "") === base,
+        );
+      if (same && (await onDisk(same))) return publicOf(same, me);
+      const file = path.join(dir, await freeName(dir, base, extOf(name)));
       await rename(part, file);
       return publicOf(await add("own", path.relative(roots.own, file), me.id), me);
     });

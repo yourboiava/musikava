@@ -36,7 +36,7 @@ import { paths } from "../lib/routes";
 import { usePlayer } from "../player/player";
 import { isPersonal, localSource, PERSONAL, personalTrack, useDownloads } from "../stores/downloads";
 import { useAuth } from "../stores/auth";
-import { isServerFile, serverFileOf, useServerFiles } from "../stores/serverFiles";
+import { isServerFile, serverCopyOf, serverFileOf, useServerFiles } from "../stores/serverFiles";
 import { metaOf, setHidden, useFileMeta } from "../stores/fileMeta";
 import { useLibrary } from "../stores/library";
 import { useRooms } from "../stores/rooms";
@@ -156,6 +156,8 @@ export function TrackMenu() {
   const serverOnly = !!menu && isServerFile(menu.track.id);
   const admin = useAuth((s) => !s.user || s.user.role === "admin");
   const ownName = useDownloads((s) => (personal ? s.personal.find((f) => PERSONAL + f.uri === menu.track.id)?.name : undefined));
+  // Already on the server (sent from here, or found by title and artist): sending it again would only make a copy.
+  const sent = useServerFiles((s) => (menu && personal ? !!serverCopyOf(menu.track, s) : false));
   const run = (fn: () => void) => () => {
     fn();
     close();
@@ -216,7 +218,7 @@ export function TrackMenu() {
           {t.downloads.deleteFile}
         </Item>
       )}
-      {filesOn && personal && ownName && (
+      {filesOn && personal && ownName && !sent && (
         <Item icon={<CloudArrowUpIcon size={18} />} onClick={run(() => void uploadOwn(menu.track.id, menu.track.title))}>
           {t.serverFiles.upload}
         </Item>
