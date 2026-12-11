@@ -95,6 +95,11 @@ function useStartOnNewFirst(first: string | undefined) {
 function DiscoverRow({ weekly, daily, tiles }: { weekly: TileSection | null; daily: DailyMixSection[]; tiles: TileSection[] }) {
   const t = useT();
   const row = useRowScroll<HTMLUListElement>();
+  const hasWeekly = weekly !== null;
+  // The mixes arrive after the other tiles: scroll snap and anchoring keep the old first tile in view, so start over.
+  useLayoutEffect(() => {
+    if (row.ref.current) row.ref.current.scrollLeft = 0;
+  }, [row.ref, hasWeekly, daily.length]);
   return (
     <Section
       title={t.home.discover}
