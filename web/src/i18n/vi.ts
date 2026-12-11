@@ -105,6 +105,7 @@ export const vi: Translation = {
     newPlaylistName: "Tên danh sách phát mới",
     name: "Tên",
     namePlaceholder: "VD: Tập gym, Tập trung, Đi đường",
+    defaultName: (who: string) => `Phòng của ${who}`,
     createAndAdd: "Tạo và thêm",
     shortcutsTitle: "Phím tắt",
     space: "Phím cách",

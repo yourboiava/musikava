@@ -195,6 +195,7 @@ export const fr: Messages = {
     newPlaylistName: "Nom de la nouvelle playlist",
     name: "Nom",
     namePlaceholder: "Ex. Sport, Concentration, Road trip",
+    defaultName: (who: string) => `Salle de ${who}`,
     createAndAdd: "Créer et ajouter",
     shortcutsTitle: "Raccourcis clavier",
     space: "Espace",

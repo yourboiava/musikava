@@ -195,6 +195,7 @@ export const de: Messages = {
     newPlaylistName: "Name der neuen Playlist",
     name: "Name",
     namePlaceholder: "Z. B. Workout, Fokus, Roadtrip",
+    defaultName: (who: string) => `Raum von ${who}`,
     createAndAdd: "Erstellen und hinzufügen",
     shortcutsTitle: "Tastenkürzel",
     space: "Leertaste",

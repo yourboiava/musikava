@@ -195,6 +195,7 @@ export const es: Messages = {
     newPlaylistName: "Nombre de la nueva playlist",
     name: "Nombre",
     namePlaceholder: "P. ej. Gimnasio, Concentración, Viaje",
+    defaultName: (who: string) => `Sala de ${who}`,
     createAndAdd: "Crear y añadir",
     shortcutsTitle: "Atajos de teclado",
     space: "Espacio",

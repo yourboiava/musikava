@@ -199,6 +199,7 @@ export const en = {
     newPlaylistName: "New playlist name",
     name: "Name",
     namePlaceholder: "E.g. Workout, Focus, Road trip",
+    defaultName: (who: string) => `${who}'s room`,
     createAndAdd: "Create and add",
     shortcutsTitle: "Keyboard shortcuts",
     space: "Space",

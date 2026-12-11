@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { cn } from "../lib/format";
 import { paths } from "../lib/routes";
 import { usePlayer } from "../player/player";
+import { useAuth } from "../stores/auth";
 import { useDevices } from "../stores/devices";
 import { useAllRooms, useRooms, useRoomView, type RoomSummary, type RoomView } from "../stores/rooms";
 import { Artwork } from "./Artwork";
@@ -117,6 +118,9 @@ function Lobby() {
   const join = useRooms((s) => s.join);
   const [name, setName] = useState("");
   const t = useT();
+  // Unnamed: "<account>'s room" (on a device with no account, the server or the Wi-Fi names it after the device).
+  const me = useAuth((s) => s.user?.username);
+  const fallback = me ? t.rooms.defaultName(me) : "";
   return (
     <>
       <Section title={t.rooms.openTitle}>
@@ -124,14 +128,14 @@ function Lobby() {
           className="flex items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            create(name.trim());
+            create(name.trim() || fallback);
           }}
         >
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={60}
-            placeholder={t.rooms.namePlaceholder}
+            placeholder={fallback || t.rooms.namePlaceholder}
             aria-label={t.rooms.namePlaceholder}
             className="h-10 min-w-0 flex-1 rounded-full bg-bg px-4 text-[15px] ring-1 ring-line focus:ring-accent focus:outline-none"
           />
@@ -352,7 +356,7 @@ export function RoomScreen({ room }: { room: RoomView }) {
   const host = room.role === "host";
   const art = room.track ? room.track.art || room.track.thumb : "";
   return (
-    <div className="flex flex-col gap-8 px-4 pb-10 md:px-6">
+    <div className="flex flex-col gap-8 px-4 pt-6 pb-10 md:px-6 md:pt-8">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-fg-3">{host ? t.rooms.yours : t.rooms.by(room.who)}</p>
