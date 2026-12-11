@@ -1,4 +1,4 @@
-import { CloudArrowDownIcon, EyeSlashIcon, FileAudioIcon, PencilSimpleIcon, PlayIcon, ShuffleIcon, TrashIcon } from "@phosphor-icons/react";
+import { CloudArrowDownIcon, CloudIcon, EyeSlashIcon, FileAudioIcon, PencilSimpleIcon, PlayIcon, ShuffleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Artwork } from "../components/Artwork";
@@ -101,7 +101,7 @@ export default function OfflineList() {
           <Artwork src={art} iconSize={56} className="size-40 shrink-0 rounded-[18px] shadow-[0_24px_60px_rgb(0_0_0/0.4)] md:size-48" />
         ) : (
           <span className="grid size-40 shrink-0 place-items-center rounded-[18px] bg-surface-3 text-accent-text md:size-48">
-            {kind === "hidden" ? <EyeSlashIcon size={56} /> : kind === "files" ? <FileAudioIcon size={56} /> : <CloudArrowDownIcon size={56} weight="fill" />}
+            {kind === "hidden" ? <EyeSlashIcon size={56} /> : kind === "files" ? <FileAudioIcon size={56} /> : kind === "server" ? <CloudIcon size={56} weight="fill" /> : <CloudArrowDownIcon size={56} weight="fill" />}
           </span>
         )}
         <div className="flex min-w-0 flex-col items-center gap-2 text-center md:items-start md:text-left">
@@ -164,7 +164,7 @@ export default function OfflineList() {
         </div>
       ) : (
         <EmptyState
-          icon={kind === "hidden" ? <EyeSlashIcon size={28} /> : kind === "files" ? <FileAudioIcon size={28} /> : <CloudArrowDownIcon size={28} />}
+          icon={kind === "hidden" ? <EyeSlashIcon size={28} /> : kind === "files" ? <FileAudioIcon size={28} /> : kind === "server" ? <CloudIcon size={28} /> : <CloudArrowDownIcon size={28} />}
           title={kind === "hidden" ? t.downloads.disabled : kind === "files" ? t.downloads.yourFiles : t.downloads.empty}
           body={kind === "hidden" ? t.downloads.noDisabled : kind === "files" ? (listed ? t.downloads.noFiles : t.downloads.reading) : t.downloads.emptyBody}
         />
