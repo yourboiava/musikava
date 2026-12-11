@@ -4,5 +4,5 @@
   "description": "The app's own pages: the shell's (tauri.localhost) and the local server's or client's (127.0.0.1).",
   "windows": ["*"],
   "remote": { "urls": ["http://127.0.0.1:*", "http://tauri.localhost/*"] },
-  "permissions": ["allow-ipc-invoke", "allow-ipc-send", "allow-boot-retry"]
+  "permissions": ["allow-ipc-invoke", "allow-ipc-send", "allow-boot-retry", "dialog:allow-message"]
 }

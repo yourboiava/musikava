@@ -125,7 +125,8 @@ async function uploadOwn(id: string, title: string) {
 
 async function removeFromServer(id: string, title: string) {
   const t = getT();
-  if (!window.confirm(t.serverFiles.confirmRemove(title))) return;
+  // Awaited: in the light app Tauri's confirm answers with a promise (always "true" unawaited).
+  if (!(await window.confirm(t.serverFiles.confirmRemove(title)))) return;
   try {
     await useServerFiles.getState().remove(id);
     toast(t.serverFiles.removed(title));

@@ -50,9 +50,9 @@ export function SelectionMenu({ chosen, noFavorite, onRemove }: { chosen: Track[
 
   const n = chosen.length;
   const counted = (label: string, k: number) => (k < n ? `${label} (${k})` : label);
-  const run = (fn: () => void) => () => {
+  const run = (fn: () => void | Promise<void>) => () => {
     close();
-    fn();
+    void fn();
   };
   const own = (id: string) => d.personal.find((f) => PERSONAL + f.uri === id);
   const isFav = (x: Track) => favorites.some((f) => f.id === x.id);
@@ -137,8 +137,9 @@ export function SelectionMenu({ chosen, noFavorite, onRemove }: { chosen: Track[
             <Item
               danger
               icon={<TrashIcon size={18} />}
-              onClick={run(() => {
-                if (!window.confirm(t.serverFiles.confirmRemove(t.common.songs(onServer.length)))) return;
+              onClick={run(async () => {
+                // Awaited: in the light app Tauri's confirm answers with a promise (always "true" unawaited).
+                if (!(await window.confirm(t.serverFiles.confirmRemove(t.common.songs(onServer.length))))) return;
                 void eachOf(onServer, (f) => useServerFiles.getState().remove(f.id), (k) => t.serverFiles.removed(t.common.songs(k)));
               })}
             >
