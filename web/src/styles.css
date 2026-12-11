@@ -260,6 +260,10 @@ html:not([data-accent="own"]) .rewind-backdrop {
   .scroll-area::-webkit-scrollbar-corner {
     background: transparent;
   }
+  /* The thumb stops short of the ends: at the window's rounded corners (Windows 11) it would stick out of them. */
+  .scroll-area::-webkit-scrollbar-track:vertical {
+    margin-block: 10px;
+  }
   .scroll-area::-webkit-scrollbar-thumb {
     background: var(--surface-4);
     border: 2px solid transparent;
