@@ -2,7 +2,6 @@ import { create } from "zustand";
 import { getT, useT } from "../i18n";
 import { api, capabilities, explainStreamError, link, liveSource, streamSource, systemMedia, type ApiError, type ErrorCode } from "../lib/api";
 import { createAudio } from "../lib/audio";
-import { createCrossfader } from "./crossfade";
 import { APP_NAME } from "../lib/brand";
 import { desktop } from "../lib/desktop";
 import { shuffled, varied } from "../lib/format";
@@ -189,7 +188,7 @@ interface PlayerState {
   /** The same volume for every track: loud ones are turned down to YouTube's reference level. */
   evenVolume: boolean;
   setEvenVolume: (on: boolean) => void;
-  /** The old track fades out under the new one, with no silence between them (see crossfade.ts). Off by default. */
+  /** Gapless: each track plays to its end and the next one, loaded meanwhile, starts at once (see prepareNext). Off by default. */
   crossfade: boolean;
   setCrossfade: (on: boolean) => void;
   /** Stops playback in `minutes`, at the end of this track ("track"), or turns the timer off (null). */
@@ -200,20 +199,19 @@ interface PlayerState {
 
 // Media elements live outside React so playback survives any re-render or route change.
 // On iOS this is the native player behind the same API (see lib/audio.ts).
-const audio = createAudio();
-/** Only with a real <audio>: the native players (iPhone, Android's when on) play one stream at a time. */
-/** The new track's level through a crossfade (0..1), times the volume; 1 the rest of the time. */
-let fadeIn = 1;
-/** The store's applyVolume, set once the store exists: the crossfade calls it as the new track comes in. */
-let reapplyVolume: (() => void) | null = null;
-const crossfader =
-  audio instanceof HTMLMediaElement
-    ? createCrossfader((level) => {
-        fadeIn = level;
-        reapplyVolume?.();
-      })
-    : null;
-export const canCrossfade = !!crossfader;
+const firstAudio = createAudio();
+/**
+ * With a real <audio> (not the native players of iPhone and Android, which play one stream at a time), two of them:
+ * the one playing (`audio`), and one where the next track waits, paused at its start, to play the moment this one
+ * ends (gapless, Settings > Playback). They trade places then, as the two <video>s do.
+ */
+const audios: readonly HTMLMediaElement[] =
+  firstAudio instanceof HTMLMediaElement ? [firstAudio, Object.assign(new Audio(), { preload: "auto" })] : [firstAudio];
+let audio: HTMLMediaElement = audios[0]!;
+const standbyAudio = (): HTMLMediaElement | null => audios.find((a) => a !== audio) ?? null;
+export const canCrossfade = audios.length > 1;
+/** How long before a track ends the next one starts loading in the other <audio>, in seconds. */
+const PREPARE_SECONDS = 20;
 
 function makeVideo(): HTMLVideoElement {
   const v = document.createElement("video");
@@ -495,9 +493,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
   const applyVolume = () => {
     const s = get();
     const gain = s.evenVolume && loaded ? (gains.get(loaded.media) ?? 1) : 1;
-    audio.volume = videoEl.volume = s.volume * gain * fadeIn;
+    audio.volume = videoEl.volume = s.volume * gain;
   };
-  reapplyVolume = applyVolume;
   /** Asks for a track's loudness once, and evens the volume when it's the one playing. */
   const learnGain = (id: string) => {
     if (gains.has(id) || !get().evenVolume) return;
@@ -518,31 +515,59 @@ export const usePlayer = create<PlayerState>((set, get) => {
     });
   }
 
-  /** Set while the crossfade loads the next track: the tail keeps the old one playing (see crossfade.ts). */
-  let handingOff = false;
-  /** Near the end of a track, with crossfade on and a next track in the queue: the next one starts under the fade. */
-  const crossfadeTick = (media: HTMLMediaElement) => {
+  /** The next track, waiting in the other <audio> (gapless): which queue entry, and whether it's a file here. */
+  let ready: { index: number; id: string; fromFile: string | null } | null = null;
+
+  /** Empties the other <audio>: another track loads, the next one changed, gapless turned off. */
+  function dropReady() {
+    ready = null;
+    const standby = standbyAudio();
+    if (standby?.getAttribute("src")) {
+      standby.removeAttribute("src");
+      standby.load();
+    }
+  }
+
+  /**
+   * Gapless, near the end of a track: the next one loads in the other <audio> and waits there, paused at its start.
+   * This one plays to its very end; then the next one starts at once (startReady). Nothing overlaps.
+   */
+  function prepareNext(media: HTMLMediaElement) {
     const s = get();
-    const track = s.queue[s.index];
-    if (!crossfader || !s.crossfade || media !== audio || loaded?.kind !== "audio" || s.status !== "playing") return;
-    if (!track || track.kind === "live" || s.repeat === "one" || s.sleep === "track" || s.index >= s.queue.length - 1) return;
-    if (!crossfader.tick(audio, `${s.index}:${track.id}`)) return;
-    const { volume, muted } = audio;
-    const old = audio.getAttribute("src");
-    handingOff = true;
-    try {
-      load(s.index + 1);
-    } finally {
-      handingOff = false;
-    }
-    // The next stream still resolving (on the phone, or a clip lookup): the old one would go on at full volume over
-    // the tail. Emptied, it only fires abort and emptied, which the player doesn't listen to.
-    if (audio.getAttribute("src") === old) {
-      audio.removeAttribute("src");
-      audio.load();
-    }
-    crossfader.takeOver(volume, muted);
-  };
+    const standby = standbyAudio();
+    if (!standby || !s.crossfade || media !== audio || loaded?.kind !== "audio" || s.status !== "playing") return;
+    if (!hasLength(media) || media.duration - media.currentTime > PREPARE_SECONDS) return;
+    const index = s.index + 1;
+    const next = s.queue[index];
+    if (ready && ready.index === index && ready.id === next?.id) return;
+    dropReady();
+    if (!next || s.repeat === "one" || s.sleep === "track" || next.kind === "live") return;
+    if (kindFor(next) !== "audio" || needsClipLookup(next, s.preferVideo) || isGone(next) || !playsNow(next)) return;
+    const file = unopened.has(next.id) ? null : localSource(next.id);
+    const mine = (ready = { index, id: next.id, fromFile: file ? next.id : null });
+    const put = (src: string) => {
+      if (ready !== mine) return;
+      standby.muted = get().muted;
+      standby.src = src;
+    };
+    const source = file || streamSource(mediaIdFor(next, "audio"), "audio", heightOf(next, "audio"));
+    if (typeof source === "string") put(source);
+    else source.then(put, () => ready === mine && (ready = null));
+  }
+
+  /** The track ended with the next one waiting: the two <audio> trade places and it plays now. False: load as usual. */
+  function startReady(): boolean {
+    const s = get();
+    const standby = standbyAudio();
+    const waiting = ready;
+    const next = s.queue[s.index + 1];
+    if (!waiting || !standby || !s.crossfade || waiting.index !== s.index + 1 || waiting.id !== next?.id) return false;
+    if (!standby.getAttribute("src") || standby.error) return false;
+    audio = standby;
+    // load() empties the other <audio>, now the one that just ended.
+    load(s.index + 1, { preloaded: waiting.fromFile });
+    return true;
+  }
 
   /** The server work for the track loading (its quality's download): given up when another track loads. */
   let loadWork = new AbortController();
@@ -566,9 +591,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
     load(i);
   }
 
-  function load(index: number, opts: { autoplay?: boolean; startAt?: number } = {}) {
-    // A new try of the track the crossfade goes to (a stream error, a retry) keeps the old one's end going.
-    if (!handingOff && !(crossfader?.busy() && index === get().index)) crossfader?.stop("another track loaded");
+  /** `preloaded`: the track is already in `audio`, loaded by gapless (the value is fromFile for it). */
+  function load(index: number, opts: { autoplay?: boolean; startAt?: number; preloaded?: string | null } = {}) {
+    dropReady();
     clearTimeout(settle);
     stopWaitingForOthers();
     const s = get();
@@ -665,6 +690,14 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (autoplay) play(media);
     };
     const begin = (h: number) => {
+      if (opts.preloaded !== undefined) {
+        fromFile = opts.preloaded;
+        // Its length came while it waited, when nothing listened to it.
+        if (hasLength(media)) set({ duration: media.duration });
+        lastProgress = Date.now();
+        if (autoplay) play(media);
+        return;
+      }
       // Downloaded on this device (or a file of your own): played from the file, no connection needed. Otherwise
       // the server's proxy URL is known right away; on Android the stream is first resolved on the phone.
       const file = kind === "audio" && !unopened.has(track.id) ? localSource(track.id) : null;
@@ -841,7 +874,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     loadWork.abort();
     cancelSwap();
     loaded = null;
-    for (const media of [audio, ...videos]) {
+    ready = null;
+    for (const media of [...audios, ...videos]) {
       media.pause();
       if (media.getAttribute("src")) {
         media.removeAttribute("src");
@@ -1054,7 +1088,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       }
       return;
     }
-    if (s.index < s.queue.length - 1) return load(s.index + 1);
+    if (s.index < s.queue.length - 1) return void (startReady() || load(s.index + 1));
     if (s.repeat === "all" && s.queue.length) return load(0);
     // A radio follows music only: the end of an episode is the end.
     if (s.autoRadio && isMusic(s.queue[s.index])) return void continueWithRadio();
@@ -1193,8 +1227,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       listened(media);
       if (Math.abs(media.currentTime - get().position) >= 0.2) set({ position: media.currentTime });
       syncSystemMedia(); // throttled on the other side
-      crossfader?.follow(media);
-      crossfadeTick(media);
+      prepareNext(media);
     });
     media.addEventListener("progress", () => {
       if (!isActive() || !media.buffered.length) return;
@@ -1204,7 +1237,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     media.addEventListener("ended", () => isActive() && onEnded());
     media.addEventListener("error", () => isActive() && media.getAttribute("src") && onError(media));
   }
-  wire(audio);
+  for (const a of audios) wire(a);
   for (const v of videos) wire(v);
 
   // A stream that stops arriving (the network gone, a server that stopped answering) doesn't always end in an
@@ -1503,7 +1536,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
           loaded = null;
           // Drop the request too, so the server stops waiting on YouTube for it.
           cancelSwap();
-          for (const media of [audio, ...videos]) {
+          ready = null;
+          for (const media of [...audios, ...videos]) {
             media.removeAttribute("src");
             media.load();
           }
@@ -1627,7 +1661,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
     setCrossfade: (crossfade) => {
       set({ crossfade });
-      if (!crossfade) crossfader?.stop("turned off");
+      if (!crossfade) dropReady();
     },
 
     setEvenVolume: (evenVolume) => {
@@ -1681,12 +1715,6 @@ if (typeof ResizeObserver !== "undefined") {
 
 audio.volume = videoEl.volume = usePlayer.getState().volume;
 audio.muted = videoEl.muted = usePlayer.getState().muted;
-// Paused (or handed to another device) during a fade: the old track's tail goes quiet too.
-usePlayer.subscribe((s, prev) => {
-  if (s.status === "paused" && prev.status !== "paused") crossfader?.stop("paused");
-  if (s.remote && !prev.remote) crossfader?.stop("playing on another device");
-  if (s.muted !== prev.muted) crossfader?.stop(s.muted ? "muted" : "unmuted");
-});
 standbyVideo().muted = true;
 
 export const selectCurrent = (s: PlayerState): Track | null => s.queue[s.index] ?? null;
