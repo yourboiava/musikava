@@ -154,7 +154,13 @@ export default function OfflineList() {
 
       {tracks.length ? (
         <div className="px-2 md:px-3">
-          <TrackList tracks={tracks} gone={gone} showAlbum={kind !== "album" && kind !== "files" && kind !== "hidden"} />
+          <TrackList
+            key={`${kind}:${key}`}
+            tracks={tracks}
+            gone={gone}
+            selection={{}}
+            showAlbum={kind !== "album" && kind !== "files" && kind !== "hidden"}
+          />
         </div>
       ) : (
         <EmptyState
