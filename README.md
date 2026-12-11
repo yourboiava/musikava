@@ -26,7 +26,7 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux** 
 
 - [How it works](#how-it-works)
 - [Features](#features)
-- [Install](#install): [Android](#android) · [Windows](#windows) · [Linux](#linux) · [iPhone](#iphone) · [Docker](#docker)
+- [Install](#install): [Android](#android) · [Windows](#windows) · [Linux](#linux) · [macOS](#macos) · [iPhone](#iphone) · [Docker](#docker)
 - [Guides](#guides): [Accounts](#accounts) · [HTTPS](#https) · [Radio playlist](#radio-playlist) · [Genres](#genres) · [Downloads](#downloads) · [Music files on the server](#music-files-on-the-server) · [Spotify import](#spotify-import) · [Backup and moving](#backup-and-moving) · [Android Auto](#android-auto) · [CarPlay](#carplay)
 - [Configuration](#configuration)
 - [Troubleshooting](#troubleshooting)
@@ -95,10 +95,9 @@ Downloads are in [the latest release](https://github.com/yourboiava/musikava/rel
 | Windows 10/11 | `...-Windows.exe` | Yes |
 | Windows 10/11, **light (recommended)** | `...-Lite-Setup-...-Windows-x64.exe` | Yes, connected to a server |
 | Linux x64 / arm64 | `...-Linux-x64.AppImage`, `.deb` | **No** |
+| macOS 12+ (Apple silicon / Intel) | `...-macOS-arm64.dmg`, `...-macOS-x64.dmg` | **No** |
 | iPhone | `...-iOS.ipa` (not signed) | **No** |
 | Server | `ghcr.io/yourboiava/musikava:latest` | Yes |
-
-macOS isn't built by this fork: `pnpm install && pnpm --filter musikava-desktop dist:mac` on a Mac (untested).
 
 ### Android
 
@@ -125,6 +124,12 @@ Run the installer. It installs for your user only (no admin), and keeps the libr
 - ARM computers (Raspberry Pi and the like): the `arm64` files.
 
 Like the Windows app it downloads yt-dlp, Deno and FFmpeg on first start.
+
+### macOS
+
+> **Not tested.** Built by CI from the same code as the Windows app (`arm64` for Apple silicon, `x64` for Intel), never run on a Mac by this fork.
+
+Open the .dmg and drag Musikava to Applications. The app is only ad-hoc signed (no Apple Developer ID): the first time, right click > **Open**, or **System Settings > Privacy & Security > Open Anyway**. Updates are by hand: download the new .dmg.
 
 ### iPhone
 
@@ -329,12 +334,12 @@ pnpm --filter @musikava/mobile ipa          # iPhone (Mac with Xcode)
 |---|---|
 | `server/` | Fastify 5, youtubei.js, yt-dlp: catalog, streams, library (SQLite), accounts, sync |
 | `web/` | React 19, Vite, Tailwind 4, Zustand: the app on every platform (`native/` for the phones, `tv/` for Android TV) |
-| `desktop/` | Electron: Windows and Linux apps with the server built in |
+| `desktop/` | Electron: Windows, Linux and macOS apps with the server built in |
 | `mobile/` | Capacitor 8: Android (Auto, TV) and iOS (CarPlay) |
 
 To profile the light Windows app, start it with `MUSIKAVA_DEBUG_PORT=9333` and open `http://127.0.0.1:9333` in Chrome or Edge (DevTools on the app's page).
 
-CI (`.github/workflows`) builds the APK, the Windows and Linux apps and the IPA on every push to `local` and `community`; builds of `community` also go to the `community-build` prerelease. Every API route is in `server/src/app.ts`. To add a language, copy `web/src/i18n/pt.ts`, list it in `web/src/i18n/index.ts` and add the server messages in `server/src/i18n.ts`.
+CI (`.github/workflows`) builds the APK, the Windows, Linux and macOS apps and the IPA on every push to `local` and `community`; builds of `community` also go to the `community-build` prerelease. Every API route is in `server/src/app.ts`. To add a language, copy `web/src/i18n/pt.ts`, list it in `web/src/i18n/index.ts` and add the server messages in `server/src/i18n.ts`.
 
 Ideas and bugs for this fork: [Issues](https://github.com/yourboiava/musikava/issues). For the original app: [Musike's](https://github.com/Ernani1234/musike/issues).
 

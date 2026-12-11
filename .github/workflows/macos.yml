@@ -1,0 +1,104 @@
+# The macOS app (Apple silicon and Intel .dmg), for this fork, as upstream's release.yml builds it
+# (pnpm --filter musikava-desktop dist:mac). Ad-hoc signed, no Apple Developer ID: Gatekeeper asks once
+# (right click > Open, or System Settings > Privacy & Security > Open Anyway). Not tried on a Mac by this fork.
+#
+# - push to "community" touching the app: built, and put in the community-build prerelease (never "latest");
+# - a musikava-* release published (musikava-ship release): that tag is built and both .dmg added to the release;
+# - by hand (Actions > macOS app > Run workflow): with `release` set to a musikava-* tag, the same as above
+#   (a release left without its .dmg); empty, this branch, artifact only.
+# Built on the Intel Mac: GitHub's Apple-silicon Macs often don't take the job (see ios.yml). Nothing is compiled,
+# so the Intel Mac packages the arm64 app too.
+name: macOS app
+
+on:
+  push:
+    branches: [community]
+    paths: ["web/**", "server/src/**", "desktop/**", "pnpm-lock.yaml", ".github/workflows/macos.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "A release's tag (musikava-<version>): build that tag and add the .dmg files to it. Empty: this branch, artifact only"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.event.release.tag_name || inputs.release || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  dmg:
+    # Only the fork's own releases: never upstream's v* tags, never the community-build prerelease.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'musikava-')
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - id: tag
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.release }}
+        run: |
+          set -eu
+          case "${TAG:-}" in ""|musikava-*) ;; *) echo "::error::Not a fork release tag: $TAG"; exit 1 ;; esac
+          echo "tag=${TAG:-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter musikava-desktop dist:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Summary
+        run: |
+          { echo "### macOS (ad-hoc signed, not tried on a Mac)"; ls release | sed 's/^/- /'; echo "- commit: $(git rev-parse --short HEAD)"; } >> "$GITHUB_STEP_SUMMARY"
+          found=$(ls release/*-macOS-*.dmg 2>/dev/null | wc -l)
+          [ "$found" -eq 2 ] || { echo "::error::Expected 2 files matching *-macOS-*.dmg, found $found"; ls -l release; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: musikava-macos-${{ github.run_number }}
+          path: release/*-macOS-*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  # The .dmg files added to their release, or on "community" to the community-build prerelease (the old ones out first).
+  attach:
+    needs: dmg
+    if: needs.dmg.outputs.tag != '' || github.ref == 'refs/heads/community'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: musikava-macos-${{ github.run_number }}
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          TAG: ${{ needs.dmg.outputs.tag }}
+        run: |
+          set -eu
+          if [ -z "$TAG" ]; then
+            TAG=community-build
+            if ! gh release view "$TAG" -R "$R" > /dev/null 2>&1; then
+              gh release create "$TAG" -R "$R" --prerelease --latest=false --target "$GITHUB_SHA" \
+                --title "Community build" --notes "The community branch's latest builds, for testing. Not a release." \
+                || gh release view "$TAG" -R "$R" > /dev/null
+            fi
+            for old in $(gh release view "$TAG" -R "$R" --json assets -q '.assets[].name | select(test("-macOS-"))'); do
+              gh release delete-asset "$TAG" "$old" -R "$R" -y
+            done
+          fi
+          gh release upload "$TAG" out/*-macOS-*.dmg --clobber -R "$R"
+          echo "- .dmg files added to the release $TAG" >> "$GITHUB_STEP_SUMMARY"
