@@ -7,11 +7,11 @@
 **Your music, uninterrupted.**
 
 A personal music player for YouTube Music's catalog: any song or music video, as audio or video, with no ads and no subscription.
-Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux** and **iPhone**, and a **Docker** server that keeps one library for all of them.
+Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux**, **macOS** and **iPhone**, and a **Docker** server that keeps one library for all of them.
 
 ![MIT license](https://img.shields.io/badge/license-MIT-e11d2a?style=flat-square&labelColor=121318)
 ![Android](https://img.shields.io/badge/Android-TV%20%7C%20Auto-e11d2a?style=flat-square&labelColor=121318)
-![Windows and Linux](https://img.shields.io/badge/desktop-Windows%20%7C%20Linux-e11d2a?style=flat-square&labelColor=121318)
+![Windows, Linux and macOS](https://img.shields.io/badge/desktop-Windows%20%7C%20Linux%20%7C%20macOS-e11d2a?style=flat-square&labelColor=121318)
 ![Docker](https://img.shields.io/badge/docker-amd64%20%7C%20arm64-e11d2a?style=flat-square&labelColor=121318)
 
 **[Download](https://github.com/yourboiava/musikava/releases/latest)** · [Docker](#docker) · [Configuration](#configuration)
@@ -24,14 +24,84 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux** 
 
 ## Contents
 
-- [How it works](#how-it-works)
+- [Screenshots](#screenshots)
 - [Features](#features)
+- [How it works](#how-it-works)
 - [Install](#install): [Android](#android) · [Windows](#windows) · [Linux](#linux) · [macOS](#macos) · [iPhone](#iphone) · [Docker](#docker)
 - [Guides](#guides): [Accounts](#accounts) · [HTTPS](#https) · [Radio playlist](#radio-playlist) · [Genres](#genres) · [Downloads](#downloads) · [Music files on the server](#music-files-on-the-server) · [Spotify import](#spotify-import) · [Backup and moving](#backup-and-moving) · [Android Auto](#android-auto) · [CarPlay](#carplay)
 - [Configuration](#configuration)
 - [Troubleshooting](#troubleshooting)
 - [Development](#development)
 - [Legal notice](#legal-notice)
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="66%"><img src="docs/screenshots/home-desktop.png" alt="Home on Windows" /></td>
+    <td><img src="docs/screenshots/now-playing-phone.png" alt="Now playing on a phone" /></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/artist-desktop.png" alt="An artist page" /></td>
+    <td><img src="docs/screenshots/rewind-phone.png" alt="Rewind" /></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/video-desktop.png" alt="Video mode" /></td>
+    <td><img src="docs/screenshots/search-phone.png" alt="Search All" /></td>
+  </tr>
+</table>
+
+## Features
+
+### Listening
+
+- **Search everything at once.** **All** looks for songs, videos, artists, albums and playlists together and puts first what your words most likely mean; tabs narrow it down. Paste a YouTube link to play it, or use **Search a list** to find many songs in one go ("song A, song B, ...").
+- **Gapless playback.** Each track plays to its very end and the next one, loaded ten seconds ahead, starts right after it: no silence, no overlap, also with the screen locked.
+- **A queue that does what you mean.** What you add plays before the rest of the album or radio, **Play next** before everything. Drag to reorder, swipe a row on the phone, pick many tracks at once and send them to the queue, a playlist, favorites, downloads or the server.
+- **Radio from anything.** Any track starts a radio, and when the queue runs out an endless radio carries on from what you were playing. Every radio is also a [playlist you can trim and save](#radio-playlist).
+- **Timed lyrics** from [LRCLIB](https://lrclib.net), following the song, with a full screen view.
+- **Sleep timer** (minutes, or at the end of the track) and **the same volume for every track**.
+- **Podcasts and live radio:** YouTube's podcasts with their episodes, and 24/7 live streams played like a web radio.
+
+### Video
+
+- **Audio or the official music video,** switched at any time from the same point. Musikava only takes the artist's own upload or the label's official one, so a song with no real video keeps playing as audio.
+- **Quality up to 4K** (the server's limit, `MUSIKAVA_VIDEO_MAX_HEIGHT`), changed without a gap.
+- **Cinema mode, full screen and a floating mini player;** on a computer the video pops out into a window of its own, above every app; on Android it goes on in a small window when you leave the app.
+
+### Artists, albums and discovery
+
+- **Artist pages like YouTube Music's, and more.** Most played songs with their play counts, your own plays of them, albums and singles, videos, live performances, playlists and similar artists. **See all** on videos and live performances opens a list that keeps loading as you scroll. Artists YouTube Music shows without a live or a "fans might also like" shelf get one anyway.
+- **The real release year.** YouTube Music dates a remaster by the reissue; Musikava asks MusicBrainz and shows the year the album first came out.
+- **Home** greets you by name with shortcuts, the **Weekly Mix** (the same on every device), up to five **Daily Mixes** (one for each genre you play most, half your tracks and half new ones), YouTube Music's picks and charts. Its layout is yours to change.
+- **[Genres](#genres)** from MusicBrainz and ListenBrainz: a page and a radio for any genre, a radio that moves from one genre to another, and **Steer** in the queue ("over to jazz", "more rock").
+
+### Your library and your listening
+
+- **Favorites, playlists, followed artists, saved albums and YouTube playlists,** the same on every device when connected to a server.
+- **Profile and Replay:** your most played tracks, artists and genres for today, this week, this month, this year or any period, shared as a picture.
+- **Rewind:** your year as a story of cards, from December 1 to the end of January, saved or shared as a vertical video.
+- **[Import from Spotify](#spotify-import)** through Exportify, and [a backup to a file](#backup-and-moving) of the library and every play.
+
+### Devices and offline
+
+- **One library on your own server,** live on every device, with an account per person. The **Devices** button shows what plays where: move the music to another device or use this one as its remote. The lock screen and the notification follow the device that plays.
+- **Rooms:** open your queue to the people around you. Guests find the room, ask to join and add songs; the music plays only on the host's device (a party, a car, a speaker).
+- **[Downloads for offline listening](#downloads)** on Android, iPhone, Windows, Linux and macOS, in folders any player can read, plus your own audio files with their tags, editable.
+- **[Music files on the server](#music-files-on-the-server),** shared by every account: upload your own files from any device or save YouTube tracks there, and mix them with YouTube tracks in any playlist. A server without internet still plays them.
+- **Update the app:** the server keeps the latest build of every app for its devices, and the apps tell you when a new version is out.
+
+### Everywhere you listen
+
+- **Android:** [Android Auto](#android-auto) with your favorites, playlists and queue, starting by itself in the car; **Android TV** with a remote-friendly interface; **Share > Musikava** from the YouTube app.
+- **iPhone:** the same app, with [CarPlay](#carplay) for whoever has Apple's permission.
+- **Windows, Linux, macOS:** the whole server inside the app, so it works with or without one; the light Windows app is about 4 MB.
+
+### Look
+
+- **Light and dark themes,** a rainbow or any accent colour (presets, a full colour picker, colours saved to your account).
+- The rainbow is optimized, but on some devices, especially with a 120-144 Hz screen, it still costs battery and CPU. Choose a static colour instead, for example the green (Settings > Appearance); the rainbow only moves for a moment after you touch or scroll.
+- **Seven languages:** English, Italian, German, French, Spanish, Brazilian Portuguese, Vietnamese.
 
 ## How it works
 
@@ -48,42 +118,6 @@ Every app works in one of two ways:
 | Server out of reach | Nothing changes | The apps go on from their own copy of the library and send the changes later |
 
 The Windows and Linux apps run the same server inside themselves, with their own yt-dlp, Deno and FFmpeg. The phone apps run the server's code in the app and fetch audio straight from YouTube.
-
-## Features
-
-**Listening**
-- Search songs, videos, artists, albums and playlists; **All** looks for every kind at once and puts first what the words most likely mean; paste a YouTube link to play it; **Search a list** finds many songs at once ("song A, song B, ...")
-- Switch between audio and the official music video at any time, from the same point; cinema mode, full screen, a floating mini player; on a computer the video pops out into a window of its own, above every app
-- Video quality up to the server's limit (`MUSIKAVA_VIDEO_MAX_HEIGHT`), changing without a gap
-- Queue with priorities: what you add plays before the rest of the album or radio, **Play next** before everything; drag to reorder, swipe a row on the phone
-- Pick many tracks at once (checkboxes, or a long press on the artwork on a phone), in Offline too: play them, or **...** for the queue, a playlist, favorites, downloads and the server
-- Radio from any track, and an endless radio when the queue ends
-- Timed lyrics ([LRCLIB](https://lrclib.net)), sleep timer, the same volume for every track
-- The next two tracks are fetched ahead, so they start at once
-
-**Your library and you**
-- Favorites, playlists, followed artists, saved albums and YouTube playlists
-- [Radio playlist](#radio-playlist): every radio becomes a playlist you trim and save
-- Profile with your most played tracks, artists and playlists; statistics for any period (Replay) and a shareable report
-- **Rewind:** your year as a story of cards, from December 1 to the end of January, shareable as a vertical video
-- Home: Weekly Mix, up to five Daily Mixes (one per genre you play most), YouTube Music's picks and charts
-- [Genres](#genres) from MusicBrainz and ListenBrainz: genre pages, genre radio, steering the queue towards a genre
-- [Import from Spotify](#spotify-import) through Exportify, [backup to a file](#backup-and-moving)
-
-**Devices**
-- One library on your server, live on every device; any device can control the one playing (Devices button)
-- [Downloads for offline listening](#downloads) on Android, iPhone, Windows and Linux, plus your own audio files
-- [Music files on the server](#music-files-on-the-server), shared by every account: your own files uploaded from any device, YouTube tracks saved there; playlists can mix them with YouTube tracks. A file without an artist or a cover gets YouTube Music's
-- A server without internet still plays its own files and your downloads; what it can't reach is greyed out
-- **Android:** Android Auto, Android TV, Share > Musikava from YouTube, a video goes on in a small window when you leave the app
-- The lock screen and notification show and drive the device that plays, also when the phone controls another one
-- **iPhone:** CarPlay (needs an Apple permission, see [CarPlay](#carplay))
-- **Settings > Update the app:** the server keeps the latest build of each app for its devices; the apps say when a new version is out (on their own, they ask GitHub)
-
-**Look**
-- Light and dark themes, a rainbow or any accent colour (presets, picker, saved colours on your account), configurable Home
-- The rainbow is optimized, but on some devices, especially with a 120-144 Hz screen, it still costs battery and CPU. Choose a static colour instead, for example the green (Settings > Appearance); the rainbow only moves for a moment after you touch or scroll.
-- English, Italian, German, French, Spanish, Brazilian Portuguese, Vietnamese
 
 ## Install
 
