@@ -80,7 +80,8 @@ final class MusikavaYouTube: NSObject, WKScriptMessageHandler {
             let details = result?["videoDetails"] as? [String: Any] ?? [:]
             let formats = ((result?["streamingData"] as? [String: Any])?["adaptiveFormats"] as? [[String: Any]] ?? [])
                 .filter { ($0["mimeType"] as? String)?.hasPrefix("audio/mp4") == true && $0["url"] != nil }
-                .sorted { Self.int($0["bitrate"]) > Self.int($1["bitrate"]) }
+                // The original language before dubbed tracks, then the highest bitrate.
+                .sorted { (Self.dubbed($0), Self.int($1["bitrate"])) < (Self.dubbed($1), Self.int($0["bitrate"])) }
             guard let best = formats.first, let url = best["url"] as? String else {
                 done(["error": "No audio format available for this video.", "code": "no_audio"])
                 return
@@ -159,6 +160,16 @@ final class MusikavaYouTube: NSObject, WKScriptMessageHandler {
             }
             done(try? JSONSerialization.jsonObject(with: data) as? [String: Any])
         }.resume()
+    }
+
+    /// 1 for a dubbed or described audio track: its xtags (base64 protobuf) carry acont=dubbed, dubbed-auto or descriptive.
+    private static func dubbed(_ format: [String: Any]) -> Int {
+        guard var tags = format["xtags"] as? String else { return 0 }
+        tags = tags.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while tags.count % 4 != 0 { tags += "=" }
+        guard let data = Data(base64Encoded: tags) else { return 0 }
+        let raw = String(decoding: data, as: UTF8.self)
+        return raw.contains("dubbed") || raw.contains("descriptive") ? 1 : 0
     }
 
     private static func int(_ value: Any?) -> Int {

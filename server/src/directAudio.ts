@@ -50,6 +50,10 @@ export async function fetchRemoteClients(key: "clients" | "ios" = "clients"): Pr
   return null; // keep what we have
 }
 
+/** 1 for a dubbed or described audio track, 0 for the original (or a video with one track). */
+export const dubbed = (f: { is_dubbed?: boolean; is_auto_dubbed?: boolean; is_descriptive?: boolean }): number =>
+  Number(!!(f.is_dubbed || f.is_auto_dubbed || f.is_descriptive));
+
 const finite = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
 /** Tries each client in turn. Throws with YouTube's reason (or an empty message) when none of them has audio. */
@@ -66,9 +70,13 @@ export async function directAudio(id: string, clients: string[], lang?: Lang): P
       const formats: any[] = [...(info.streaming_data?.adaptive_formats ?? []), ...(info.streaming_data?.formats ?? [])].filter(
         (f) => f.has_audio && !f.has_video && typeof f.url === "string",
       );
-      // AAC (m4a) first: it plays everywhere. Highest bitrate within the same kind.
+      // The original language before dubbed tracks (auto-dubbed podcasts would otherwise speak the viewer's language),
+      // then AAC (m4a): it plays everywhere. Highest bitrate within the same kind.
       const best = formats.sort(
-        (a, b) => Number(b.mime_type?.startsWith("audio/mp4")) - Number(a.mime_type?.startsWith("audio/mp4")) || (b.bitrate ?? 0) - (a.bitrate ?? 0),
+        (a, b) =>
+          dubbed(a) - dubbed(b) ||
+          Number(b.mime_type?.startsWith("audio/mp4")) - Number(a.mime_type?.startsWith("audio/mp4")) ||
+          (b.bitrate ?? 0) - (a.bitrate ?? 0),
       )[0];
       if (!best) continue;
       const expire = Number(new URL(best.url).searchParams.get("expire")) * 1000;
