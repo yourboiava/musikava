@@ -33,7 +33,7 @@ await build({
   format: "iife",
   target: "es2022",
   alias: { electron: path.join(root, "host", "renderer.ts") },
-  define: { "process.platform": '"win32"' },
+  define: { "process.platform": '"win32"', "process.arch": '"x64"' },
   logLevel: "warning",
 });
 
