@@ -528,12 +528,19 @@ export const usePlayer = create<PlayerState>((set, get) => {
   /** The join (JOIN_SECONDS): its start, armed, and the cross while it runs. */
   let joinTimer: ReturnType<typeof setTimeout> | undefined;
   let joinRamp: ReturnType<typeof setInterval> | undefined;
+  /** Steps the cross made: few of them means the screen was off and timers ran slow. */
+  let joinSteps = 0;
+
+  /** What the join does, in the log (Settings > Advanced): how it behaves with the screen off, where timers run late. */
+  const joinLog = (what: string, extra = "") =>
+    console.info(`[join] ${what} hidden=${document.hidden} at=${audio.currentTime.toFixed(2)}/${audio.duration.toFixed(2)} ${extra}`.trim());
 
   /** The join called off (a pause, a seek, another track): the next track back to its start, waiting. */
   function cancelJoin() {
     clearTimeout(joinTimer);
     joinTimer = undefined;
     if (joinRamp === undefined) return;
+    joinLog("cancelled");
     clearInterval(joinRamp);
     joinRamp = undefined;
     const standby = standbyAudio();
@@ -618,6 +625,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
   function armJoin(media: HTMLMediaElement, standby: HTMLMediaElement, left: number) {
     if (joinTimer !== undefined || joinRamp !== undefined || media.playbackRate !== 1) return;
     if (left > 1 || standby.readyState < 3 || standby.error) return;
+    joinLog("armed", `left=${left.toFixed(2)} wait=${Math.max(0, left - JOIN_SECONDS).toFixed(2)}`);
     joinTimer = setTimeout(() => startJoin(media, standby), Math.max(0, (left - JOIN_SECONDS) * 1000));
   }
 
@@ -629,12 +637,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (!waiting || media !== audio || media.paused || s.status !== "playing" || standby.readyState < 3) return;
     // Sought back meanwhile: the next timeupdate arms it again.
     if (media.duration - media.currentTime > JOIN_SECONDS + 0.15) return;
+    joinLog("start", `late=${(media.duration - media.currentTime - JOIN_SECONDS).toFixed(2)}`);
     const from = media.volume;
     const to = s.volume * (s.evenVolume ? (gains.get(waiting.media) ?? 1) : 1);
     // Heard from its first note, even where the ramp below runs late (hidden page).
     standby.volume = to * JOIN_FLOOR;
     play(standby);
+    joinSteps = 0;
     joinRamp = setInterval(() => {
+      joinSteps++;
       const x = Math.min(1, Math.max(0, 1 - (media.duration - media.currentTime) / JOIN_SECONDS));
       media.volume = from * Math.cos((x * Math.PI) / 2);
       standby.volume = to * (JOIN_FLOOR + (1 - JOIN_FLOOR) * Math.sin((Math.min(1, x * 2) * Math.PI) / 2));
@@ -647,8 +658,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const standby = standbyAudio();
     const waiting = ready;
     const next = s.queue[s.index + 1];
-    if (!waiting || !standby || !s.crossfade || waiting.index !== s.index + 1 || waiting.id !== next?.id) return false;
-    if (!standby.getAttribute("src") || standby.error) return false;
+    if (!waiting || !standby || !s.crossfade || waiting.index !== s.index + 1 || waiting.id !== next?.id) {
+      joinLog("ended, next not ready", `gapless=${s.crossfade} waiting=${!!waiting}`);
+      return false;
+    }
+    if (!standby.getAttribute("src") || standby.error) {
+      joinLog("ended, next has no source or failed");
+      return false;
+    }
+    joinLog("ended", `joined=${joinRamp !== undefined} steps=${joinSteps} next=${standby.currentTime.toFixed(2)} paused=${standby.paused}`);
     clearInterval(joinRamp);
     joinRamp = undefined;
     audio = standby;

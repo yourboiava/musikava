@@ -167,11 +167,14 @@ function heightOf(q: unknown): number {
   return legacy === "hd" ? 720 : 0;
 }
 
+/** Why a request was cut short because its client left: a skip or a closed page, not a failure of the server. */
+const CLIENT_GONE = "the client went away";
+
 /** Aborted when the client goes away before its answer is sent. */
 function gone(reply: FastifyReply): AbortSignal {
   const controller = new AbortController();
   reply.raw.on("close", () => {
-    if (!reply.raw.writableFinished) controller.abort(new Error("the client went away"));
+    if (!reply.raw.writableFinished) controller.abort(new Error(CLIENT_GONE));
   });
   return controller.signal;
 }
@@ -370,7 +373,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   app.setErrorHandler((err, req, reply) => {
     const e = err as Error & { statusCode?: number };
     const status = e instanceof HttpError ? e.status : e.statusCode ?? 500;
-    if (status >= 500) app.log.error(e);
+    if (e.message === CLIENT_GONE) app.log.debug(CLIENT_GONE);
+    else if (status >= 500) app.log.error(e);
     // Musikava's own errors are translated into the language the app asked for.
     const error = e instanceof HttpError ? tr(langOf(req), e.text) : e.message;
     if (!reply.sent) reply.code(status).send({ error, code: e instanceof HttpError ? e.code : undefined });
