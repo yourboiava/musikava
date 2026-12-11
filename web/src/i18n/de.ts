@@ -995,6 +995,7 @@ export const de: Messages = {
     infoArtist: "Künstler",
     infoAlbum: "Album",
     infoAlbumArtist: "Album-Künstler (für Compilations)",
+    infoAlbumArtistHint: "Leer lassen, wenn das ganze Album von einem Künstler ist. Bei einer Compilation einen Namen für alle Titel eintragen (z. B. \"Verschiedene Künstler\"): Dann bleiben sie in einem Album, statt sich nach Künstler aufzuteilen.",
     infoYear: "Jahr",
     infoNumber: "Track-Nr.",
     infoHint: "Ändert nur, wie Musikava den Titel zeigt und unter welchem Künstler und Album er in Offline steht. Die Datei bleibt, wie sie ist.",

@@ -995,6 +995,7 @@ export const fr: Messages = {
     infoArtist: "Artiste",
     infoAlbum: "Album",
     infoAlbumArtist: "Artiste de l'album (compilations)",
+    infoAlbumArtistHint: "Laissez vide si tout l'album est d'un seul artiste. Pour une compilation, indiquez un seul nom pour tous les titres (ex. \"Artistes divers\") : ils restent alors dans un seul album au lieu d'être séparés par artiste.",
     infoYear: "Année",
     infoNumber: "N° de piste",
     infoHint: "Change seulement l'affichage dans Musikava et l'artiste et l'album sous lesquels le titre est rangé dans Hors ligne. Le fichier reste tel quel.",

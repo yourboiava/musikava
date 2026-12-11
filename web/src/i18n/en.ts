@@ -1004,6 +1004,7 @@ export const en = {
     infoArtist: "Artist",
     infoAlbum: "Album",
     infoAlbumArtist: "Album artist (for compilations)",
+    infoAlbumArtistHint: "Leave it empty if one artist made the whole album. For a compilation, type one name for all of it (e.g. \"Various artists\"): its songs then stay in one album instead of splitting by artist.",
     infoYear: "Year",
     infoNumber: "Track no.",
     infoHint: "Only changes how Musikava shows the track and which artist and album it files it under in Offline. The file stays as it is.",

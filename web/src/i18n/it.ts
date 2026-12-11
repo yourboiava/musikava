@@ -993,6 +993,7 @@ export const it: Messages = {
     infoArtist: "Artista",
     infoAlbum: "Album",
     infoAlbumArtist: "Artista dell'album (per le raccolte)",
+    infoAlbumArtistHint: "Lascialo vuoto se l'album è di un solo artista. Per una raccolta scrivi un nome unico per tutti i brani (es. \"Artisti vari\"): così restano in un solo album invece di dividersi per artista.",
     infoYear: "Anno",
     infoNumber: "N. traccia",
     infoHint: "Cambia solo come Musikava mostra il brano e in quale artista e album lo mette in Offline. Il file resta com'è.",

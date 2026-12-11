@@ -995,6 +995,7 @@ export const es: Messages = {
     infoArtist: "Artista",
     infoAlbum: "Álbum",
     infoAlbumArtist: "Artista del álbum (recopilatorios)",
+    infoAlbumArtistHint: "Déjalo vacío si todo el álbum es de un solo artista. En un recopilatorio, escribe un único nombre para todas las canciones (p. ej. \"Varios artistas\"): así quedan en un solo álbum en vez de separarse por artista.",
     infoYear: "Año",
     infoNumber: "N.º de pista",
     infoHint: "Solo cambia cómo Musikava muestra la canción y en qué artista y álbum la pone en Sin conexión. El archivo queda como está.",

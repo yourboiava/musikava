@@ -102,6 +102,7 @@ export function FileInfoDialog() {
                   onChange={(e) => setFields({ ...fields, [k]: e.target.value })}
                   className="h-11 min-w-0 rounded-full border border-line-strong bg-surface-1 px-4 text-[15px] focus:border-accent focus:outline-none"
                 />
+                {k === "albumArtist" && <span className="px-1 text-xs text-fg-3">{t.downloads.infoAlbumArtistHint}</span>}
               </label>
             ))}
           </div>

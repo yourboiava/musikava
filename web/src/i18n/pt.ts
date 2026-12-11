@@ -997,6 +997,7 @@ export const pt: Messages = {
     infoArtist: "Artista",
     infoAlbum: "Álbum",
     infoAlbumArtist: "Artista do álbum (coletâneas)",
+    infoAlbumArtistHint: "Deixe vazio se o álbum inteiro for de um só artista. Numa coletânea, escreva um único nome para todas as faixas (ex.: \"Vários artistas\"): assim ficam num só álbum em vez de se dividirem por artista.",
     infoYear: "Ano",
     infoNumber: "Nº da faixa",
     infoHint: "Só muda como o Musikava mostra a faixa e em qual artista e álbum ela fica no Offline. O arquivo continua como está.",
