@@ -556,7 +556,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   function load(index: number, opts: { autoplay?: boolean; startAt?: number } = {}) {
-    if (!handingOff) crossfader?.stop();
+    if (!handingOff) crossfader?.stop("another track loaded");
     clearTimeout(settle);
     stopWaitingForOthers();
     const s = get();
@@ -1614,7 +1614,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
     setCrossfade: (crossfade) => {
       set({ crossfade });
-      if (!crossfade) crossfader?.stop();
+      if (!crossfade) crossfader?.stop("turned off");
     },
 
     setEvenVolume: (evenVolume) => {
@@ -1670,7 +1670,8 @@ audio.volume = videoEl.volume = usePlayer.getState().volume;
 audio.muted = videoEl.muted = usePlayer.getState().muted;
 // Paused (or handed to another device) during a fade: the old track's tail goes quiet too.
 usePlayer.subscribe((s, prev) => {
-  if ((s.status === "paused" && prev.status !== "paused") || (s.remote && !prev.remote)) crossfader?.stop();
+  if (s.status === "paused" && prev.status !== "paused") crossfader?.stop("paused");
+  if (s.remote && !prev.remote) crossfader?.stop("playing on another device");
 });
 standbyVideo().muted = true;
 

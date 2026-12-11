@@ -14,6 +14,8 @@ const PRIME_SECONDS = 3;
 /** Tracks shorter than this end as they always did. */
 const MIN_TRACK_SECONDS = 30;
 const FADE_STEP_MS = 100;
+// In the device's log (Settings > Advanced): what the crossfade did, to tell why a fade wasn't heard.
+const note = (msg: string) => console.info(`[crossfade] ${msg}`);
 /** Out of step by more than this (seconds), the tail is moved; a seek lands late, so it aims that much ahead. */
 const IN_STEP = 0.03;
 const MAX_LEAD = 0.5;
@@ -34,8 +36,8 @@ export interface Crossfader {
   tick(main: HTMLMediaElement, key: string): boolean;
   /** The next track is loading: the tail becomes audible at the main volume and fades out. */
   takeOver(volume: number, muted: boolean): void;
-  /** Paused, skipped, seeked away: the tail goes quiet at once. */
-  stop(): void;
+  /** Paused, skipped, seeked away: the tail goes quiet at once. `why` goes to the log. */
+  stop(why?: string): void;
 }
 
 export function createCrossfader(): Crossfader {
@@ -47,7 +49,8 @@ export function createCrossfader(): Crossfader {
   /** How late the tail's seeks land, learnt while priming. */
   let lead = 0;
 
-  const stop = () => {
+  const stop = (why = "done") => {
+    if (primedFor || fading) note(`tail stopped (${why}) at ${tail.currentTime.toFixed(1)}s`);
     clearInterval(fading);
     fading = undefined;
     primedFor = "";
@@ -65,15 +68,26 @@ export function createCrossfader(): Crossfader {
     tail.src = main.currentSrc || main.src;
     // In step with the main element once it plays (the start takes a moment).
     tail.currentTime = main.currentTime;
-    tail.play().catch(() => (primedFor = ""));
+    note(`primed ${key} at ${main.currentTime.toFixed(1)}/${main.duration.toFixed(1)}s`);
+    tail.play().catch((e: Error) => {
+      note(`tail refused to play: ${e.name} ${e.message}`);
+      primedFor = "";
+    });
   };
+  // Stopped by the engine (not by stop()) while it was the one being heard: the old track's end would be lost.
+  tail.addEventListener("pause", () => {
+    if (!fading || tail.ended) return;
+    note(`tail paused by the engine at ${tail.currentTime.toFixed(1)}s, playing it again`);
+    tail.play().catch((e: Error) => note(`tail could not go on: ${e.name} ${e.message}`));
+  });
+  tail.addEventListener("error", () => primedFor && note(`tail stream error ${tail.error?.code ?? "?"} ${tail.error?.message ?? ""}`));
 
   return {
     tick(main, key) {
       if (fading) return false;
       const moment = momentOf(main.currentTime, main.duration);
       if (moment === "wait") {
-        if (primedFor) stop(); // sought back from the end
+        if (primedFor) stop("sought back"); // sought back from the end
         return false;
       }
       if (primedFor !== key) {
@@ -94,11 +108,14 @@ export function createCrossfader(): Crossfader {
     takeOver(volume, muted) {
       tail.volume = volume;
       tail.muted = muted;
-      const steps = Math.max(1, Math.round((Math.max(0, tail.duration - tail.currentTime) * 1000) / FADE_STEP_MS));
+      const left = tail.duration - tail.currentTime;
+      const seconds = Number.isFinite(left) && left > 0 ? left : CROSSFADE_SECONDS;
+      const steps = Math.max(1, Math.round((seconds * 1000) / FADE_STEP_MS));
+      note(`fading out from ${tail.currentTime.toFixed(1)}s over ${seconds.toFixed(1)}s, volume ${volume.toFixed(2)}${muted ? " muted" : ""}`);
       let step = 0;
       fading = setInterval(() => {
         step += 1;
-        if (step >= steps || tail.ended) return stop();
+        if (step >= steps || tail.ended) return stop("faded out");
         tail.volume = volume * (1 - step / steps);
       }, FADE_STEP_MS);
     },
