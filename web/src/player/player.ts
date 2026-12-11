@@ -202,7 +202,17 @@ interface PlayerState {
 // On iOS this is the native player behind the same API (see lib/audio.ts).
 const audio = createAudio();
 /** Only with a real <audio>: the native players (iPhone, Android's when on) play one stream at a time. */
-const crossfader = audio instanceof HTMLMediaElement ? createCrossfader() : null;
+/** The new track's level through a crossfade (0..1), times the volume; 1 the rest of the time. */
+let fadeIn = 1;
+/** The store's applyVolume, set once the store exists: the crossfade calls it as the new track comes in. */
+let reapplyVolume: (() => void) | null = null;
+const crossfader =
+  audio instanceof HTMLMediaElement
+    ? createCrossfader((level) => {
+        fadeIn = level;
+        reapplyVolume?.();
+      })
+    : null;
 export const canCrossfade = !!crossfader;
 
 function makeVideo(): HTMLVideoElement {
@@ -485,8 +495,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
   const applyVolume = () => {
     const s = get();
     const gain = s.evenVolume && loaded ? (gains.get(loaded.media) ?? 1) : 1;
-    audio.volume = videoEl.volume = s.volume * gain;
+    audio.volume = videoEl.volume = s.volume * gain * fadeIn;
   };
+  reapplyVolume = applyVolume;
   /** Asks for a track's loudness once, and evens the volume when it's the one playing. */
   const learnGain = (id: string) => {
     if (gains.has(id) || !get().evenVolume) return;
@@ -556,7 +567,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   function load(index: number, opts: { autoplay?: boolean; startAt?: number } = {}) {
-    if (!handingOff) crossfader?.stop("another track loaded");
+    // A new try of the track the crossfade goes to (a stream error, a retry) keeps the old one's end going.
+    if (!handingOff && !(crossfader?.busy() && index === get().index)) crossfader?.stop("another track loaded");
     clearTimeout(settle);
     stopWaitingForOthers();
     const s = get();
@@ -1181,6 +1193,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       listened(media);
       if (Math.abs(media.currentTime - get().position) >= 0.2) set({ position: media.currentTime });
       syncSystemMedia(); // throttled on the other side
+      crossfader?.follow(media);
       crossfadeTick(media);
     });
     media.addEventListener("progress", () => {
@@ -1672,6 +1685,7 @@ audio.muted = videoEl.muted = usePlayer.getState().muted;
 usePlayer.subscribe((s, prev) => {
   if (s.status === "paused" && prev.status !== "paused") crossfader?.stop("paused");
   if (s.remote && !prev.remote) crossfader?.stop("playing on another device");
+  if (s.muted !== prev.muted) crossfader?.stop(s.muted ? "muted" : "unmuted");
 });
 standbyVideo().muted = true;
 

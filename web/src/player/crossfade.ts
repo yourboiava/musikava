@@ -2,18 +2,20 @@
  * Crossfade between tracks (Settings > Playback, off by default): no silence while the next stream starts.
  *
  * The player has one audio element. A few seconds before a track ends, a second ("tail") element picks the same
- * stream up at the same point, muted. When the fade starts the next track loads on the main element, and the tail
- * goes on with the end of the old one, fading out under the new one. Only with a real <audio> (not the native
- * players on iPhone and Android).
+ * stream up at the same point, muted. Then the next track loads on the main element and the tail carries the end of
+ * the old one, at full volume until the new one is really playing; from there one fades out as the other fades in
+ * (equal power, so the sum stays as loud). Only with a real <audio> (not the native players on iPhone and Android).
  */
 
-/** How long the old track fades under the new one, in seconds. */
+/** How long before the end the next track starts loading, in seconds: its start and the fade both fit in it. */
 export const CROSSFADE_SECONDS = 5;
 /** The tail starts this much earlier, muted, so it is playing in step by the time it's heard. */
 const PRIME_SECONDS = 3;
 /** Tracks shorter than this end as they always did. */
 const MIN_TRACK_SECONDS = 30;
-const FADE_STEP_MS = 100;
+/** Less of the old track left than this when the new one starts: no fade, the old one just ends. */
+const MIN_FADE_SECONDS = 0.3;
+const FADE_STEP_MS = 50;
 // In the device's log (Settings > Advanced): what the crossfade did, to tell why a fade wasn't heard.
 const note = (msg: string) => console.info(`[crossfade] ${msg}`);
 /** Out of step by more than this (seconds), the tail is moved; a seek lands late, so it aims that much ahead. */
@@ -31,34 +33,52 @@ export function momentOf(position: number, duration: number): Moment {
   return "wait";
 }
 
+/** Equal-power levels at `x` (0..1) through the fade: the old track's and the new one's. */
+export function levelsAt(x: number): { out: number; in: number } {
+  const t = Math.min(1, Math.max(0, x));
+  return { out: Math.cos((t * Math.PI) / 2), in: Math.sin((t * Math.PI) / 2) };
+}
+
 export interface Crossfader {
   /** On the main element's timeupdate: true when the next track should load now (the tail has the old one). */
   tick(main: HTMLMediaElement, key: string): boolean;
-  /** The next track is loading: the tail becomes audible at the main volume and fades out. */
+  /** The next track is loading: the tail is heard at the old volume, the new track held at 0 until it plays. */
   takeOver(volume: number, muted: boolean): void;
-  /** Paused, skipped, seeked away: the tail goes quiet at once. `why` goes to the log. */
+  /** On the playing element's timeupdate: once the new track really plays, the two cross. */
+  follow(main: HTMLMediaElement): void;
+  /** The old track's end is being heard (a retry of the new track must not cut it). */
+  busy(): boolean;
+  /** Paused, skipped, seeked away: the tail goes quiet at once, the new track at full volume. `why` goes to the log. */
   stop(why?: string): void;
 }
 
-export function createCrossfader(): Crossfader {
+/** `onLevel` gets the new track's level (0..1), which the player multiplies into its volume. */
+export function createCrossfader(onLevel: (level: number) => void): Crossfader {
   const tail = new Audio();
   tail.preload = "auto";
   /** The track (by key) the tail was primed for; empty when idle. */
   let primedFor = "";
+  /** The tail is the one heard: from the hand-over to the end of the fade. */
+  let handedOver = false;
   let fading: ReturnType<typeof setInterval> | undefined;
+  /** The old track's volume when it was handed over. */
+  let volume = 1;
   /** How late the tail's seeks land, learnt while priming. */
   let lead = 0;
 
   const stop = (why = "done") => {
-    if (primedFor || fading) note(`tail stopped (${why}) at ${tail.currentTime.toFixed(1)}s`);
+    const wasHeard = handedOver;
+    if (primedFor || handedOver) note(`tail stopped (${why}) at ${tail.currentTime.toFixed(1)}s`);
     clearInterval(fading);
     fading = undefined;
     primedFor = "";
+    handedOver = false; // before pause(): the pause listener must not play it again
     tail.pause();
     if (tail.getAttribute("src")) {
       tail.removeAttribute("src");
       tail.load();
     }
+    if (wasHeard) onLevel(1);
   };
 
   const prime = (main: HTMLMediaElement, key: string) => {
@@ -66,7 +86,6 @@ export function createCrossfader(): Crossfader {
     lead = 0;
     tail.muted = true;
     tail.src = main.currentSrc || main.src;
-    // In step with the main element once it plays (the start takes a moment).
     tail.currentTime = main.currentTime;
     note(`primed ${key} at ${main.currentTime.toFixed(1)}/${main.duration.toFixed(1)}s`);
     tail.play().catch((e: Error) => {
@@ -74,20 +93,38 @@ export function createCrossfader(): Crossfader {
       primedFor = "";
     });
   };
+
+  const fade = (main: HTMLMediaElement) => {
+    const left = tail.duration - tail.currentTime;
+    if (!Number.isFinite(left) || left < MIN_FADE_SECONDS) return stop("ended before the next one played");
+    note(`next track playing at ${main.currentTime.toFixed(1)}s: crossing over ${left.toFixed(1)}s`);
+    const start = performance.now();
+    fading = setInterval(() => {
+      // By the clock, not by steps: timers run late in a window in the background.
+      const x = (performance.now() - start) / (left * 1000);
+      if (x >= 1 || tail.ended) return stop("faded out");
+      const { out, in: level } = levelsAt(x);
+      tail.volume = volume * out;
+      onLevel(level);
+    }, FADE_STEP_MS);
+  };
+
   // Stopped by the engine (not by stop()) while it was the one being heard: the old track's end would be lost.
   tail.addEventListener("pause", () => {
-    if (!fading || tail.ended) return;
+    if (!handedOver || tail.ended) return;
     note(`tail paused by the engine at ${tail.currentTime.toFixed(1)}s, playing it again`);
     tail.play().catch((e: Error) => note(`tail could not go on: ${e.name} ${e.message}`));
   });
+  // The new track never got going: the old one played to its end, and the new one comes in at full volume.
+  tail.addEventListener("ended", () => handedOver && stop("ended"));
   tail.addEventListener("error", () => primedFor && note(`tail stream error ${tail.error?.code ?? "?"} ${tail.error?.message ?? ""}`));
 
   return {
     tick(main, key) {
-      if (fading) return false;
+      if (handedOver) return false;
       const moment = momentOf(main.currentTime, main.duration);
       if (moment === "wait") {
-        if (primedFor) stop("sought back"); // sought back from the end
+        if (primedFor) stop("sought back");
         return false;
       }
       if (primedFor !== key) {
@@ -102,23 +139,21 @@ export function createCrossfader(): Crossfader {
           tail.currentTime = main.currentTime + lead;
         }
       }
-      // Faded only once the tail really plays; otherwise the track ends as it always did.
+      // Handed over only once the tail really plays; otherwise the track ends as it always did.
       return moment === "fade" && !tail.paused && tail.readyState >= 3;
     },
-    takeOver(volume, muted) {
-      tail.volume = volume;
+    takeOver(level, muted) {
+      handedOver = true;
+      volume = level;
+      tail.volume = level;
       tail.muted = muted;
-      const left = tail.duration - tail.currentTime;
-      const seconds = Number.isFinite(left) && left > 0 ? left : CROSSFADE_SECONDS;
-      const steps = Math.max(1, Math.round((seconds * 1000) / FADE_STEP_MS));
-      note(`fading out from ${tail.currentTime.toFixed(1)}s over ${seconds.toFixed(1)}s, volume ${volume.toFixed(2)}${muted ? " muted" : ""}`);
-      let step = 0;
-      fading = setInterval(() => {
-        step += 1;
-        if (step >= steps || tail.ended) return stop("faded out");
-        tail.volume = volume * (1 - step / steps);
-      }, FADE_STEP_MS);
+      onLevel(0);
+      note(`handed over at ${tail.currentTime.toFixed(1)}/${tail.duration.toFixed(1)}s, volume ${level.toFixed(2)}${muted ? " muted" : ""}`);
     },
+    follow(main) {
+      if (handedOver && !fading && !main.paused && main.currentTime > 0) fade(main);
+    },
+    busy: () => handedOver,
     stop,
   };
 }
