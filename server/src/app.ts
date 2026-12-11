@@ -20,6 +20,7 @@ import {
   album,
   ARTIST_ID,
   artist,
+  artistVideos,
   GENRE_ID,
   genre,
   genreArtists,
@@ -742,6 +743,13 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     if (!GENRE_ID.test(gid)) throw new HttpError(400, msg("invalidGenre"));
     if (!Number.isInteger(offset) || offset < 0 || offset > 1000) throw new HttpError(400, msg("invalidOffset"));
     return genreArtists(gid, offset, langOf(req));
+  });
+
+  app.get("/api/artists/:aid/videos", async (req) => {
+    const { aid } = req.params as { aid: string };
+    const { kind, more } = req.query as { kind?: string; more?: string };
+    if (!ARTIST_ID.test(aid)) throw new HttpError(400, msg("invalidArtist"));
+    return artistVideos(aid, kind === "live" ? "live" : "videos", langOf(req), typeof more === "string" && more ? more : undefined);
   });
 
   app.get("/api/artists/:aid", async (req) => {

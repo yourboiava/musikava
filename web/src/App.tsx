@@ -40,6 +40,7 @@ import { toast, useUi } from "./stores/ui";
 import Album from "./views/Album";
 import YtPlaylist from "./views/YtPlaylist";
 import Artist from "./views/Artist";
+import ArtistVideos from "./views/ArtistVideos";
 import BatchSearch from "./views/BatchSearch";
 import Collection from "./views/Collection";
 import Genre from "./views/Genre";
@@ -237,6 +238,7 @@ export default function App() {
               <Route path={paths.searchList} element={<BatchSearch />} />
               <Route path="/search/genre/:id" element={<Genre />} />
               <Route path="/search/artist/:id" element={<Artist />} />
+              <Route path="/search/artist/:id/videos/:kind" element={<ArtistVideos />} />
               <Route path="/search/album/:id" element={<Album />} />
               <Route path="/search/playlist/:id" element={<YtPlaylist />} />
               <Route path="/discover/section" element={<SectionDetail />} />

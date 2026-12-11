@@ -1,7 +1,9 @@
-import { YTNodes, type Innertube } from "youtubei.js";
+import { YT, YTNodes, type Innertube } from "youtubei.js";
 import { config } from "./config.js";
 import { isLang, msg, tr, youtubeLang, type Lang } from "./i18n.js";
 import { artistsNamed, releasesOf, type BrainzRelease } from "./brainz.js";
+import { nextOf } from "./live.js";
+import { MORE } from "./podcasts.js";
 import { artistIdOf, radio, sized, suggestions, text, toTrack, tracksFrom, videoThumbs, withClient } from "./search.js";
 import type { Track } from "./types.js";
 import { ALBUM_ID, ARTIST_ID, HttpError, MIX_ID, VIDEO_ID, YT_PLAYLIST_ID } from "./types.js";
@@ -532,6 +534,49 @@ const artistPage = cached(30 * MINUTE, async (key): Promise<ArtistPage> => {
     mix,
   };
 });
+
+/** `more` for the first page of YouTube's search, after YouTube Music's own list. */
+const SEARCH_START = "search-start";
+
+/**
+ * An artist's videos (or live performances) in full, a page at a time: YouTube Music's own list first (the shelf's
+ * "See all"), then YouTube's search for the artist, as long as it finds more. The artist's channel on YouTube Music
+ * is a "Topic" one, with no videos tab to read instead.
+ */
+export async function artistVideos(id: string, kind: "videos" | "live", lang: Lang, more?: string): Promise<{ tracks: Track[]; more?: string }> {
+  if (more !== undefined && more !== SEARCH_START && !MORE.test(more)) throw new HttpError(400, msg("emptyQuery"));
+  const page = await artistPage(keyOf(lang, id));
+  if (!more) {
+    // The live shelf is the second shelf of videos (the one made here too, when YouTube Music has none).
+    const shelf = page.shelves.filter((s) => s.kind === "videos")[kind === "live" ? 1 : 0];
+    const shown = shelf?.kind === "videos" ? shelf.tracks : [];
+    const link = shelf?.more;
+    const all = !link
+      ? shown
+      : link.browseId.startsWith("VL")
+        ? (await ytPlaylist(link.browseId, lang).catch(() => null))?.tracks
+        : await moreSection(link, lang).then((s) => (s.kind === "tracks" ? s.items : null), () => null);
+    return { tracks: all && all.length >= shown.length ? all : shown, more: page.name ? SEARCH_START : undefined };
+  }
+  const query = kind === "live" ? `${page.name} live` : page.name;
+  const r: any = await withClient(
+    async (yt) =>
+      more === SEARCH_START
+        ? yt.search(query, { type: "video" })
+        : new YT.Search(yt.actions, await yt.actions.execute("/search", { continuation: more, parse: true }), true),
+    lang,
+  );
+  const key = page.name.toLocaleLowerCase();
+  const tracks = (r?.videos ?? [])
+    .map((v: any) => toTrack(v, "video"))
+    .filter(
+      (t: Track | null): t is Track =>
+        !!t &&
+        (t.artistId === id || t.artist.toLocaleLowerCase().includes(key) || t.title.toLocaleLowerCase().includes(key)) &&
+        (kind === "live") === LIVE_TITLE.test(t.title),
+    );
+  return { tracks, more: nextOf(r?.page) };
+}
 
 /** Titles of live recordings, in the languages YouTube's uploads use. */
 const LIVE_TITLE = /\b(live|dal vivo|ao vivo|en vivo|en directo|en concert|unplugged|concert|concerto|session)\b/i;

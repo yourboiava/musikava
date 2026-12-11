@@ -10,6 +10,7 @@ export const paths = {
   searchList: "/search/list",
   genre: (id: string) => `/search/genre/${encodeURIComponent(id)}`,
   artist: (id: string) => `/search/artist/${id}`,
+  artistVideos: (id: string, kind: "videos" | "live") => `/search/artist/${id}/videos/${kind}`,
   album: (id: string) => `/search/album/${id}`,
   ytPlaylist: (id: string) => `/search/playlist/${id}`,
   /** Discover in full: every shelf as a tile, every row of playlists. */

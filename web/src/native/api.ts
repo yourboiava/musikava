@@ -7,6 +7,7 @@ import {
   album as albumPage,
   ALBUM_ID,
   artist as artistPage,
+  artistVideos,
   ARTIST_ID,
   GENRE_ID,
   genre as genrePage,
@@ -241,6 +242,11 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
       return genrePage(id, getLang());
     }, signal),
   genreArtists: (id, offset) => call(() => genreArtists(id, offset, getLang())),
+  artistVideos: (id, kind, more, signal) =>
+    call(async () => {
+      if (!ARTIST_ID.test(id)) throw fail(400, "invalidArtist");
+      return artistVideos(id, kind, getLang(), more);
+    }, signal),
   artist: (id, signal) =>
     call(async () => {
       if (!ARTIST_ID.test(id)) throw fail(400, "invalidArtist");

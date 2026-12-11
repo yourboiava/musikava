@@ -12,7 +12,7 @@ import { HttpError, VIDEO_ID, type Track } from "./types.js";
 export type Station = Track & { kind: "live"; watching: string };
 
 /** Where the next results are: the continuation item at the end of a search page. */
-function nextOf(page: any): string | undefined {
+export function nextOf(page: any): string | undefined {
   const items = [...(page?.contents_memo?.getType?.(YTNodes.ContinuationItem) ?? []), ...(page?.on_response_received_commands_memo?.getType?.(YTNodes.ContinuationItem) ?? [])];
   const token = items[0]?.endpoint?.payload?.token;
   return typeof token === "string" && MORE.test(token) ? token : undefined;

@@ -136,6 +136,11 @@ export function httpBackend(opts: HttpBackendOptions) {
     genreArtists: (id: string, offset: number) =>
       request<{ artists: GenreArtist[]; hasMore: boolean }>(`/api/genres/${encodeURIComponent(id)}/artists?offset=${offset}`),
     artist: (id: string, signal?: AbortSignal) => request<ArtistPage>(`/api/artists/${encodeURIComponent(id)}`, { signal }),
+    artistVideos: (id: string, kind: "videos" | "live", more?: string, signal?: AbortSignal) =>
+      request<{ tracks: Track[]; more?: string }>(
+        `/api/artists/${encodeURIComponent(id)}/videos?${new URLSearchParams(more ? { kind, more } : { kind })}`,
+        { signal },
+      ),
     album: (id: string, signal?: AbortSignal) => request<AlbumPage>(`/api/albums/${encodeURIComponent(id)}`, { signal }),
     searchAlbums: (q: string, signal?: AbortSignal) =>
       request<{ albums: AlbumCard[] }>(`/api/search/albums?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.albums),

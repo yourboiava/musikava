@@ -358,6 +358,8 @@ export interface MusikavaApi {
   genre(id: string, signal?: AbortSignal): Promise<GenrePage>;
   genreArtists(id: string, offset: number): Promise<{ artists: GenreArtist[]; hasMore: boolean }>;
   artist(id: string, signal?: AbortSignal): Promise<ArtistPage>;
+  /** An artist's videos (or live performances) in full, a page at a time; with `more`, the next ones. */
+  artistVideos(id: string, kind: "videos" | "live", more?: string, signal?: AbortSignal): Promise<{ tracks: Track[]; more?: string }>;
   album(id: string, signal?: AbortSignal): Promise<AlbumPage>;
   searchAlbums(q: string, signal?: AbortSignal): Promise<AlbumCard[]>;
   searchArtists(q: string, signal?: AbortSignal): Promise<ArtistCard[]>;
