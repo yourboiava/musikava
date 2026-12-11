@@ -194,8 +194,11 @@ export interface FilesOptions {
   dataDir: string;
   /** A YouTube track's audio on the server's disk (audioCache.ts), fetched first if needed. */
   audioOf?: (videoId: string) => Promise<{ file: string; mime: string } | null>;
-  /** The artist of a song by its title, from YouTube Music: for files of one's own without one in their tags. */
-  artistOf?: (title: string) => Promise<string | null>;
+  /**
+   * The same song on YouTube Music, by its title (and artist, when known): its artist and picture, for files of one's
+   * own without them.
+   */
+  songOf?: (title: string, artist?: string) => Promise<{ artist: string; thumb: string } | null>;
 }
 
 /** Shown for a file whose artist is in neither its tags nor YouTube. */
@@ -303,21 +306,35 @@ export function serverFiles(db: Db, opts: FilesOptions) {
     q.insert.run(id, kind, rel, owner, videoId, JSON.stringify(tags), JSON.stringify(extra.edits ?? {}), extra.duration ?? 0, s.size, Math.trunc(s.mtimeMs), Date.now());
     const row = rowOf(q.one.get(id) as Row);
     // One YouTube lookup at a time: a folder of hundreds of untagged files doesn't send hundreds of searches at once.
-    if (kind === "own") lookups = lookups.then(() => fillArtist(row)).catch(() => {});
+    if (kind === "own") fillLater(row);
     return row;
   }
 
   let lookups: Promise<void> = Promise.resolve();
+  const fillLater = (f: FileRow) => {
+    lookups = lookups.then(() => fillFromYouTube(f.id)).catch(() => {});
+  };
 
-  /** A file of one's own with no artist in its tags: YouTube Music's, by its title, kept as an edit (changeable). */
-  async function fillArtist(f: FileRow) {
-    const t = { ...f.tags, ...f.edits };
-    if (!opts.artistOf || t.artist || t.albumArtist) return;
-    const artist = await opts.artistOf(t.title || path.basename(f.path, path.extname(f.path))).catch(() => null);
-    if (!artist) return;
+  const artistIn = (f: FileRow) => f.edits.artist || f.edits.albumArtist || f.tags.artist || f.tags.albumArtist || "";
+  /** A file of one's own not looked up yet (`thumb` is set once it is) with no artist or no picture. */
+  const wantsFill = (f: FileRow) => f.kind === "own" && f.edits.thumb === undefined && (!artistIn(f) || !(f.tags.cover || f.customCover));
+
+  /**
+   * A file of one's own without an artist or a picture: YouTube Music's, from the same song by its title, kept as
+   * edits (changeable). Looked up once: no match keeps an empty picture, so the scans don't search again.
+   */
+  async function fillFromYouTube(id: string) {
+    const row = q.one.get(id) as Row | undefined;
+    if (!opts.songOf || !row || !wantsFill(rowOf(row))) return;
+    const f = rowOf(row);
+    const title = f.edits.title || f.tags.title || path.basename(f.path, path.extname(f.path));
+    const hit = await opts.songOf(title, artistIn(f) || undefined).catch(() => null);
     await serial(async () => {
-      const now = q.one.get(f.id) as Row | undefined;
-      if (now) q.edits.run(JSON.stringify({ ...rowOf(now).edits, artist }), f.id);
+      const now = q.one.get(id) as Row | undefined;
+      if (!now) return;
+      const latest = rowOf(now);
+      const artist = !artistIn(latest) && hit?.artist ? { artist: hit.artist } : {};
+      q.edits.run(JSON.stringify({ ...latest.edits, ...artist, thumb: latest.edits.thumb || hit?.thumb || "" }), id);
     });
   }
 
@@ -334,6 +351,8 @@ export function serverFiles(db: Db, opts: FilesOptions) {
           try {
             if (!row) await add(kind, rel, null);
             else {
+              // Files from before the pictures were looked up get theirs too.
+              if (wantsFill(row)) fillLater(row);
               const s = await stat(path.join(roots[kind], rel));
               if (s.size !== row.size || Math.trunc(s.mtimeMs) !== row.mtime) {
                 const tags = await readFileTags(path.join(roots[kind], rel), s.size).catch(() => ({}));
@@ -511,8 +530,8 @@ export function serverFiles(db: Db, opts: FilesOptions) {
     edit(me: Who, id: string, edits: FileEdits): ServerFile {
       const f = need(id);
       if (!publicOf(f, me).canEdit) throw new HttpError(403, msg("fileNotYours"));
-      // A saved track keeps its picture (YouTube's) under any rename.
-      q.edits.run(JSON.stringify({ ...edits, ...(f.edits.thumb ? { thumb: f.edits.thumb } : {}) }), f.id);
+      // A file keeps its picture from YouTube (and that it was looked up) under any rename.
+      q.edits.run(JSON.stringify({ ...edits, ...(f.edits.thumb !== undefined ? { thumb: f.edits.thumb } : {}) }), f.id);
       return publicOf(need(id), me);
     },
 

@@ -339,13 +339,17 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
             await cacheAudio(id);
             return cachedAudio(id);
           },
-          artistOf: async (title) => {
-            // Only a song with the same title (letters and digits compared): a loose match would put a stranger's name on it.
+          songOf: async (title, artist) => {
+            // Only a song with the same title (letters and digits compared), and by the same artist when the file says
+            // one: a loose match would put a stranger's name or picture on it.
             const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
             const want = plain(title);
+            const by = plain(artist ?? "");
             if (!want) return null;
-            const hit = (await search(title, "song")).find((x) => plain(x.title) === want);
-            return hit?.artist || null;
+            const hit = (await search(artist ? `${title} ${artist}` : title, "song")).find(
+              (x) => plain(x.title) === want && (!by || (!!plain(x.artist) && (plain(x.artist).includes(by) || by.includes(plain(x.artist))))),
+            );
+            return hit ? { artist: hit.artist, thumb: hit.art || hit.thumb } : null;
           },
         })
       : null;
