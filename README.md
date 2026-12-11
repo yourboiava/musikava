@@ -38,16 +38,23 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux**,
 
 <table>
   <tr>
-    <td width="66%"><img src="docs/screenshots/home-desktop.png" alt="Home on Windows" /></td>
-    <td><img src="docs/screenshots/now-playing-phone.png" alt="Now playing on a phone" /></td>
+    <td width="70%"><img src="docs/screenshots/home-desktop.jpg" alt="Home in the Windows app" /></td>
+    <td><img src="docs/screenshots/home-phone.jpg" alt="Home on a phone" /></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/artist-desktop.png" alt="An artist page" /></td>
-    <td><img src="docs/screenshots/rewind-phone.png" alt="Rewind" /></td>
+    <td><img src="docs/screenshots/artist-desktop.jpg" alt="An artist page" /></td>
+    <td><img src="docs/screenshots/now-playing-phone.jpg" alt="Now playing on a phone, controlling the Windows app" /></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/video-desktop.png" alt="Video mode" /></td>
-    <td><img src="docs/screenshots/search-phone.png" alt="Search All" /></td>
+    <td><img src="docs/screenshots/video-desktop.jpg" alt="Video mode in full screen" /></td>
+    <td><img src="docs/screenshots/search-phone.jpg" alt="Search All with the top result" /></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/lyrics-phone.jpg" alt="Timed lyrics" /></td>
+    <td width="50%"><img src="docs/screenshots/rewind-phone.jpg" alt="Rewind: your top artists of the year" /></td>
   </tr>
 </table>
 
