@@ -140,7 +140,13 @@ export default function Artist() {
     <div className="pb-8">
       <PageHeader title={name} actions={<BackButton fallback={paths.search} />} />
 
-      <div className="relative mx-4 overflow-hidden rounded-[20px] bg-surface-2 ring-1 ring-line md:mx-6">
+      {/* YouTube Music banners are 12:5; a fixed height on a wide window cut the face off. */}
+      <div
+        className={cn(
+          "relative mx-4 overflow-hidden rounded-[20px] bg-surface-2 ring-1 ring-line md:mx-6",
+          data?.banner && "md:flex md:aspect-[12/5] md:flex-col md:justify-end",
+        )}
+      >
         {data?.banner && (
           <div className="absolute inset-0">
             <Artwork src={data.banner} className="size-full" />
