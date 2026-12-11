@@ -38,23 +38,44 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux**,
 
 <table>
   <tr>
-    <td width="70%"><img src="docs/screenshots/home-desktop.jpg" alt="Home in the Windows app" /></td>
-    <td><img src="docs/screenshots/home-phone.jpg" alt="Home on a phone" /></td>
+    <td width="70%">
+      <img src="docs/screenshots/home-desktop.jpg" alt="Home in the Windows app" /><br/>
+      <sub><b>Home.</b> Shortcuts, Replay, Weekly and Daily Mixes, and the queue beside the player.</sub>
+    </td>
+    <td>
+      <img src="docs/screenshots/home-phone.jpg" alt="Home on a phone" /><br/>
+      <sub><b>Home on a phone.</b> Favorites, recently played, Rewind and Replay in one screen.</sub>
+    </td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/artist-desktop.jpg" alt="An artist page" /></td>
-    <td><img src="docs/screenshots/now-playing-phone.jpg" alt="Now playing on a phone, controlling the Windows app" /></td>
+    <td>
+      <img src="docs/screenshots/artist-desktop.jpg" alt="An artist page" /><br/>
+      <sub><b>Artist page.</b> Most played songs with play counts, your own plays, and the See all shelves.</sub>
+    </td>
+    <td>
+      <img src="docs/screenshots/now-playing-phone.jpg" alt="Now playing on a phone, controlling the Windows app" /><br/>
+      <sub><b>Now playing.</b> Full screen on a phone, playing on another device (here the Windows app).</sub>
+    </td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/video-desktop.jpg" alt="Video mode in full screen" /></td>
-    <td><img src="docs/screenshots/search-phone.jpg" alt="Search All with the top result" /></td>
+    <td>
+      <img src="docs/screenshots/video-desktop.jpg" alt="Video mode in full screen" /><br/>
+      <sub><b>Video mode.</b> The official music video, full screen, with quality and the player controls.</sub>
+    </td>
+    <td>
+      <img src="docs/screenshots/search-phone.jpg" alt="Search All with the top result" /><br/>
+      <sub><b>Search All.</b> Songs, artists, albums and playlists at once, the best match first.</sub>
+    </td>
   </tr>
-</table>
-
-<table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/lyrics-phone.jpg" alt="Timed lyrics" /></td>
-    <td width="50%"><img src="docs/screenshots/rewind-phone.jpg" alt="Rewind: your top artists of the year" /></td>
+    <td>
+      <img src="docs/screenshots/lyrics-phone.jpg" alt="Timed lyrics" /><br/>
+      <sub><b>Timed lyrics.</b> The line being sung is highlighted as the song plays.</sub>
+    </td>
+    <td>
+      <img src="docs/screenshots/rewind.gif" alt="Rewind, animated: your year in cards" /><br/>
+      <sub><b>Rewind.</b> Your year as a story of cards, from December to January, ready to share.</sub>
+    </td>
   </tr>
 </table>
 
