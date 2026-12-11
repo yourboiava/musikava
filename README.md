@@ -52,11 +52,11 @@ The Windows and Linux apps run the same server inside themselves, with their own
 ## Features
 
 **Listening**
-- Search songs, videos, artists, albums and playlists; paste a YouTube link to play it; **Search a list** finds many songs at once ("song A, song B, ...")
-- Switch between audio and the official music video at any time, from the same point; cinema mode, full screen, a floating mini player
+- Search songs, videos, artists, albums and playlists; **All** looks for every kind at once and puts first what the words most likely mean; paste a YouTube link to play it; **Search a list** finds many songs at once ("song A, song B, ...")
+- Switch between audio and the official music video at any time, from the same point; cinema mode, full screen, a floating mini player; on a computer the video pops out into a window of its own, above every app
 - Video quality up to the server's limit (`MUSIKAVA_VIDEO_MAX_HEIGHT`), changing without a gap
 - Queue with priorities: what you add plays before the rest of the album or radio, **Play next** before everything; drag to reorder, swipe a row on the phone
-- Pick many tracks at once (checkboxes, or a long press on the artwork on a phone): play them, or **...** for the queue, a playlist, favorites, downloads and the server
+- Pick many tracks at once (checkboxes, or a long press on the artwork on a phone), in Offline too: play them, or **...** for the queue, a playlist, favorites, downloads and the server
 - Radio from any track, and an endless radio when the queue ends
 - Timed lyrics ([LRCLIB](https://lrclib.net)), sleep timer, the same volume for every track
 - The next two tracks are fetched ahead, so they start at once
@@ -73,7 +73,7 @@ The Windows and Linux apps run the same server inside themselves, with their own
 **Devices**
 - One library on your server, live on every device; any device can control the one playing (Devices button)
 - [Downloads for offline listening](#downloads) on Android, iPhone, Windows and Linux, plus your own audio files
-- [Music files on the server](#music-files-on-the-server), shared by every account: your own files uploaded from any device, YouTube tracks saved there; playlists can mix them with YouTube tracks
+- [Music files on the server](#music-files-on-the-server), shared by every account: your own files uploaded from any device, YouTube tracks saved there; playlists can mix them with YouTube tracks. A file without an artist or a cover gets YouTube Music's
 - A server without internet still plays its own files and your downloads; what it can't reach is greyed out
 - **Android:** Android Auto, Android TV, Share > Musikava from YouTube, a video goes on in a small window when you leave the app
 - The lock screen and notification show and drive the device that plays, also when the phone controls another one
@@ -234,7 +234,7 @@ Music kept on the server, for every account: **Offline > On the server**. Two wa
 - **Your own files:** **Upload to the server** in a file's menu (Offline > Your files), from any device, in pieces of 4 MB (big files too). Or copy them by hand into the music folder: the server reads it at start and every 15 minutes.
 - **YouTube tracks:** **Save on the server** in a track's menu: the server downloads it and plays it from its disk from then on.
 
-They play on every device, download like any track, and go in favorites and playlists next to YouTube tracks. The one who uploaded a file (or an admin) can edit its info and cover, or delete it. A file of your own on a phone plays on another device only once it's on the server. Off until both folders are set (and the library is in SQLite, the default):
+They play on every device, download like any track, and go in favorites and playlists next to YouTube tracks. Each file says who put it there. The same file sent again by the same person updates the one already there instead of adding a copy. A file of your own without an artist or a cover in its tags gets them from the same song on YouTube Music (same title, and same artist when the file has one), once, as an edit you can change; with no match the artist shows N/A. **Album artist** in Edit info is for compilations: one name for every track ("Various artists") keeps them in one album instead of one per artist. The one who uploaded a file (or an admin) can edit its info and cover, or delete it. A file of your own on a phone plays on another device only once it's on the server. Off until both folders are set (and the library is in SQLite, the default):
 
 ```yaml
     volumes:
@@ -307,6 +307,7 @@ Server environment variables, all optional:
 - **Slow starts through the server:** `docker compose logs --since 1h musikava | grep "slow stream start"`. High `heldMs` means YouTube holding the VPN's address back; high `resolveMs` means yt-dlp, so keep `MUSIKAVA_DIRECT_AUDIO` on.
 - **A browser tab doesn't start playing from another device:** browsers need one click on the page after each reload; the tab says **Click to play here**.
 - **Video mode shows the cover instead of a video:** Musikava found no official video for that song. It takes the artist's own upload, or a label's upload titled with the artist and "Official Video"; fan uploads, covers, lyric and live videos are left out, so the song keeps playing as audio.
+- **Something went wrong:** **Settings > Advanced > Export log** saves the last 24 hours of the device (and of the server, for an admin) as a text file, all of it or only warnings and errors. Attach it to the issue.
 - **Android, iPhone and Linux issues:** open an [issue](https://github.com/yourboiava/musikava/issues), with Settings > Android Auto's log for the car.
 
 ## Development
@@ -327,6 +328,8 @@ pnpm --filter @musikava/mobile ipa          # iPhone (Mac with Xcode)
 | `web/` | React 19, Vite, Tailwind 4, Zustand: the app on every platform (`native/` for the phones, `tv/` for Android TV) |
 | `desktop/` | Electron: Windows and Linux apps with the server built in |
 | `mobile/` | Capacitor 8: Android (Auto, TV) and iOS (CarPlay) |
+
+To profile the light Windows app, start it with `MUSIKAVA_DEBUG_PORT=9333` and open `http://127.0.0.1:9333` in Chrome or Edge (DevTools on the app's page).
 
 CI (`.github/workflows`) builds the APK, the Windows and Linux apps and the IPA on every push to `local` and `community`; builds of `community` also go to the `community-build` prerelease. Every API route is in `server/src/app.ts`. To add a language, copy `web/src/i18n/pt.ts`, list it in `web/src/i18n/index.ts` and add the server messages in `server/src/i18n.ts`.
 
