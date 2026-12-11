@@ -29,6 +29,27 @@ const HOLD_MAX_MS = 60_000;
  * YouTube holds streams back far more often than on a home connection.
  */
 const SLOW_START_MS = 3000;
+/**
+ * YouTube serves one big range at about twice real time (an hour-long podcast kept buffering), and a 10 MB range at
+ * full speed: the bytes are asked for in pieces of this size, as yt-dlp does, and sent on as one response.
+ */
+export const PIECE_BYTES = 10 * 1024 * 1024;
+
+/** The range asked of YouTube for a client's Range header (none: from the start); null when it can't be split. */
+export function firstPiece(range: string | undefined, piece = PIECE_BYTES): { start: number; end?: number; header: string } | null {
+  if (range === undefined) return { start: 0, header: `bytes=0-${piece - 1}` };
+  const m = /^bytes=(\d+)-(\d*)$/.exec(range.trim());
+  if (!m) return null; // a suffix ("bytes=-500") or several ranges: passed on as they are
+  const start = Number(m[1]);
+  const end = m[2] ? Number(m[2]) : undefined;
+  return { start, end, header: `bytes=${start}-${Math.min(end ?? Infinity, start + piece - 1)}` };
+}
+
+/** "bytes 0-10485759/65000000" as numbers; null for anything else. */
+export function contentRange(value: string | null): { from: number; to: number; total: number } | null {
+  const m = value ? /^bytes (\d+)-(\d+)\/(\d+)$/.exec(value.trim()) : null;
+  return m ? { from: Number(m[1]), to: Number(m[2]), total: Number(m[3]) } : null;
+}
 
 /** Until when a 403 is retried on this URL. */
 function holdDeadline(fmt: StreamFormat): number {
@@ -66,10 +87,12 @@ export async function proxyStream(req: FastifyRequest, reply: FastifyReply, id: 
     if (!reply.raw.writableFinished) controller.abort();
   });
 
+  const asked = typeof req.headers.range === "string" ? req.headers.range : undefined;
+  const piece = firstPiece(asked);
   const request = async (fmt: StreamFormat) => {
     const headers: Record<string, string> = { ...fmt.headers };
-    const range = req.headers.range;
-    if (typeof range === "string") headers.Range = range;
+    const range = piece?.header ?? asked;
+    if (range) headers.Range = range;
     return fetch(fmt.url, { headers, signal: controller.signal });
   };
 
@@ -129,18 +152,43 @@ export async function proxyStream(req: FastifyRequest, reply: FastifyReply, id: 
     req.log.warn({ videoId: id, kind, totalMs, ...spent, steps: steps.join(", "), range: req.headers.range ?? "" }, "slow stream start");
   }
 
-  reply.code(upstream.status);
   reply.header("content-type", fmt.mime);
   reply.header("cache-control", "no-store");
+  reply.header("accept-ranges", "bytes");
+  const got = upstream.status === 206 ? contentRange(upstream.headers.get("content-range")) : null;
+  if (piece && got) {
+    // Asked in pieces: the client gets the whole range it asked for (or the whole file) as one response.
+    const last = Math.min(piece.end ?? got.total - 1, got.total - 1);
+    reply.code(asked ? 206 : 200);
+    if (asked) reply.header("content-range", `bytes ${piece.start}-${last}/${got.total}`);
+    reply.header("content-length", String(last - piece.start + 1));
+    const lm = upstream.headers.get("last-modified");
+    if (lm) reply.header("last-modified", lm);
+    const body = Readable.from(pieces(upstream.body, fmt, got.to + 1, last, controller.signal));
+    body.on("error", () => body.destroy());
+    return reply.send(body);
+  }
+  reply.code(upstream.status);
   for (const h of PASS_HEADERS) {
     const v = upstream.headers.get(h);
     if (v) reply.header(h, v);
   }
-  if (!upstream.headers.get("accept-ranges")) reply.header("accept-ranges", "bytes");
 
   const body = Readable.fromWeb(upstream.body as any);
   body.on("error", () => body.destroy());
   return reply.send(body);
+}
+
+/** The first piece's bytes, then the next pieces up to `last`, each asked of YouTube when the one before ends. */
+async function* pieces(first: ReadableStream<Uint8Array>, fmt: StreamFormat, from: number, last: number, signal: AbortSignal) {
+  for await (const chunk of Readable.fromWeb(first as any)) yield chunk as Buffer;
+  for (let at = from; at <= last; at += PIECE_BYTES) {
+    const to = Math.min(at + PIECE_BYTES - 1, last);
+    const res = await fetch(fmt.url, { headers: { ...fmt.headers, Range: `bytes=${at}-${to}` }, signal });
+    // Cut short, the client asks again from where it stopped, as it would after any dropped connection.
+    if (res.status !== 206 || !res.body) throw new Error(`YouTube answered ${res.status} for bytes ${at}-${to}`);
+    for await (const chunk of Readable.fromWeb(res.body as any)) yield chunk as Buffer;
+  }
 }
 
 /**
@@ -170,8 +218,8 @@ export async function serveHead(req: FastifyRequest, reply: FastifyReply, id: st
   async function* body() {
     yield* headBytes(head, start, Math.min(end, size - 1));
     if (!rest) return;
-    const res = await rest;
-    for await (const chunk of Readable.fromWeb(res.body as any)) yield chunk as Buffer;
+    const { res, fmt, to } = await rest;
+    yield* pieces(res.body!, fmt, to + 1, end, controller.signal);
   }
 
   reply.code(asked ? 206 : 200);
@@ -208,19 +256,23 @@ async function* headBytes(head: Head, from: number, to: number) {
 }
 
 /** The bytes after the head, up to `end`: once more with a fresh URL when YouTube refuses the first. */
-async function restOf(id: string, head: Head, end: number, signal: AbortSignal): Promise<Response> {
-  const ask = (fmt: StreamFormat) => fetch(fmt.url, { headers: { ...fmt.headers, Range: `bytes=${head.size}-${end}` }, signal });
-  let res = await ask(head.fmt);
+async function restOf(id: string, head: Head, end: number, signal: AbortSignal): Promise<{ res: Response; fmt: StreamFormat; to: number }> {
+  // Its first piece only (see PIECE_BYTES); pieces() asks for the others.
+  const to = Math.min(end, head.size + PIECE_BYTES - 1);
+  const ask = (fmt: StreamFormat) => fetch(fmt.url, { headers: { ...fmt.headers, Range: `bytes=${head.size}-${to}` }, signal });
+  let fmt = head.fmt;
+  let res = await ask(fmt);
   if (res.status === 403 || res.status === 410) {
     await res.body?.cancel();
     invalidate(id);
-    res = await ask(await resolveAudio(id));
+    fmt = await resolveAudio(id);
+    res = await ask(fmt);
   }
   if (res.status !== 206 || !res.body) {
     await res.body?.cancel();
     throw new Error(`HTTP ${res.status}`);
   }
-  return res;
+  return { res, fmt, to };
 }
 
 /** Serves a local file with byte-range support (used for cached HD video). */
