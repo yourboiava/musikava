@@ -40,6 +40,19 @@ export const COMMUNITY_TAG = "community-build";
 export const RELEASES_PAGE = (repo: string) => `https://github.com/${repo}/releases/latest`;
 
 export const isPlatform = (v: unknown): v is Platform => typeof v === "string" && (PLATFORMS as readonly string[]).includes(v);
+/**
+ * MUSIKAVA_UPDATE_PLATFORMS: which builds a server keeps, as a list ("android,windowsLite,macArm64"; case and spaces
+ * don't matter). Unset or empty: all of them. Names it doesn't know come back apart, to be logged.
+ */
+export function platformsOf(list: string | undefined): { platforms: Platform[]; unknown: string[] } {
+  const names = (list ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (names.length === 0) return { platforms: [...PLATFORMS], unknown: [] };
+  const known = (n: string) => PLATFORMS.find((p) => p.toLowerCase() === n.toLowerCase());
+  return {
+    platforms: PLATFORMS.filter((p) => names.some((n) => known(n) === p)),
+    unknown: names.filter((n) => !known(n)),
+  };
+}
 export const emptyFiles = (): AppFiles => ({ android: null, windows: null, windowsLite: null, linux: null, macArm64: null, macX64: null, ios: null });
 
 /** "musikava-1.1.0" -> "1.1.0" (a date after it, for a version released twice, is dropped). */

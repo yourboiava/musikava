@@ -302,6 +302,7 @@ Server environment variables, all optional:
 | `MUSIKAVA_MUSIC_DIR` / `MUSIKAVA_SAVED_DIR` | | [Music files on the server](#music-files-on-the-server): uploads and own files / tracks saved from YouTube |
 | `MUSIKAVA_LASTFM_KEY` | | Last.fm key (Pro), optional |
 | `MUSIKAVA_UPDATE_REPO` | `yourboiava/musikava` | Repository whose builds the server keeps for **Update the app** (empty: off) |
+| `MUSIKAVA_UPDATE_PLATFORMS` | all | Builds the server keeps, comma separated: `android`, `windows`, `windowsLite`, `linux`, `macArm64`, `macX64`, `ios` (e.g. `android,windowsLite`). The others aren't downloaded, and their files are removed |
 | `MUSIKAVA_UPDATE_CHANNEL` | `release` | `community`: the `community-build` prerelease, rebuilt on every push to `community` (for a test server) |
 | `YTDLP_CHANNEL` | | `stable` or `nightly`: keeps yt-dlp updated |
 | `YTDLP_EXTRA_ARGS` | | Extra yt-dlp flags (pot provider, cookies) |

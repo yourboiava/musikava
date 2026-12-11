@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { platformsOf } from "./appReleases.js";
 
 // Folder of the server package (bundled builds pass every path through env instead).
 const root = typeof import.meta.url === "string" ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..") : process.cwd();
@@ -43,6 +44,11 @@ export const config = {
    * community-build prerelease the CI refreshes on every push to the community branch (a test server's choice).
    */
   updateChannel: process.env.MUSIKAVA_UPDATE_CHANNEL === "community" ? ("community" as const) : ("release" as const),
+  /**
+   * Which builds the server keeps (MUSIKAVA_UPDATE_PLATFORMS, comma separated: android, windows, windowsLite, linux,
+   * macArm64, macX64, ios). Unset: all.
+   */
+  updatePlatforms: platformsOf(process.env.MUSIKAVA_UPDATE_PLATFORMS),
   /** MUSIKAVA_AUTH=on: accounts. Everyone signs in and has their own library; an admin manages the accounts. */
   auth: ["on", "true", "1"].includes((process.env.MUSIKAVA_AUTH ?? "").toLowerCase()),
   /**

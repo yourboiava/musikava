@@ -19,14 +19,21 @@ export { assetsOf, isPlatform, PLATFORMS, type AppFile, type AppFiles, type Plat
 const CHECK_MS = 3 * 3600_000;
 const MANIFEST = "manifest.json";
 
-export function appUpdates(dataDir: string, repo: string, channel: "release" | "community", log: { warn: (o: object, m: string) => void }) {
+export function appUpdates(
+  dataDir: string,
+  repo: string,
+  channel: "release" | "community",
+  log: { warn: (o: object, m: string) => void },
+  /** The builds kept (MUSIKAVA_UPDATE_PLATFORMS): the others aren't downloaded, and one kept before is removed. */
+  platforms: readonly Platform[] = PLATFORMS,
+) {
   const dir = path.join(dataDir, "updates");
 
   const read = (): AppFiles => {
     try {
       const v = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), "utf8")) as Record<string, unknown>;
       const out = emptyFiles();
-      for (const p of PLATFORMS) {
+      for (const p of platforms) {
         const f = v[p] as AppFile | null | undefined;
         // Kept before versions were recorded: worked out from the tag.
         if (f && typeof f.name === "string" && /^[\w.-]+$/.test(f.name) && fs.existsSync(path.join(dir, f.name))) out[p] = { ...f, version: f.version ?? versionOf(f.tag) };
@@ -70,7 +77,12 @@ export function appUpdates(dataDir: string, repo: string, channel: "release" | "
       await fs.promises.mkdir(dir, { recursive: true });
       const offered = assetsOf(await fetchRelease(repo, channel));
       let files = read();
-      for (const p of PLATFORMS) {
+      // A build no longer wanted: its file goes (read() already leaves it out of the list).
+      const kept = new Set(Object.values(files).flatMap((f) => (f ? [f.name] : [])));
+      for (const name of await fs.promises.readdir(dir)) {
+        if (name !== MANIFEST && !name.endsWith(".part") && !kept.has(name)) await fs.promises.rm(path.join(dir, name), { force: true });
+      }
+      for (const p of platforms) {
         const next = offered[p];
         const have = files[p];
         if (!next || (have && have.name === next.name && have.size === next.size && have.tag === next.tag && have.date === next.date)) continue;

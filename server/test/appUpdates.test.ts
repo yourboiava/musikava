@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assetsOf } from "../src/appUpdates.ts";
-import { isNewer, versionOf } from "../src/appReleases.ts";
+import { isNewer, PLATFORMS, platformsOf, versionOf } from "../src/appReleases.ts";
 
 const asset = (name: string, url = `https://github.com/yourboiava/musikava/releases/download/t/${name}`) => ({ name, size: 10, browser_download_url: url });
 
@@ -73,6 +73,13 @@ test("the version comes from a musikava tag, and GitHub's SHA-256 is kept only w
   assert.equal(out.android?.sha256, sha);
   assert.equal(out.ios?.sha256, null);
   assert.equal(assetsOf({ tag_name: "community-build", assets: [asset("x.apk")] }).android?.version, null);
+});
+
+test("MUSIKAVA_UPDATE_PLATFORMS picks builds by name, any case; unset means all, unknown names come back apart", () => {
+  assert.deepEqual(platformsOf(undefined).platforms, [...PLATFORMS]);
+  assert.deepEqual(platformsOf(" ").platforms, [...PLATFORMS]);
+  assert.deepEqual(platformsOf("ios, WindowsLite,android,mac").platforms, ["android", "windowsLite", "ios"]);
+  assert.deepEqual(platformsOf("ios, WindowsLite,android,mac").unknown, ["mac"]);
 });
 
 test("versions compare by number, not as text", () => {

@@ -63,7 +63,7 @@ import { discover, type Discover } from "./profile.js";
 import { findVideoFor, radio, search, suggestions } from "./search.js";
 import { passwordGate, sameOriginWrites, securityHeaders } from "./security.js";
 import { keepBackups } from "./backups.js";
-import { appUpdates, isPlatform } from "./appUpdates.js";
+import { appUpdates, isPlatform, PLATFORMS } from "./appUpdates.js";
 import { openServerLibrary } from "./storage.js";
 import { proxyStream, serveFile, serveHead } from "./stream.js";
 import { syncHub, type LibraryPart } from "./sync.js";
@@ -803,7 +803,10 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   });
 
   // The apps' latest builds (appUpdates.ts): what there is, a link the system's browser can open, and the file.
-  const updates = appUpdates(config.dataDir, config.updateRepo ?? "", config.updateChannel, app.log);
+  const updates = appUpdates(config.dataDir, config.updateRepo ?? "", config.updateChannel, app.log, config.updatePlatforms.platforms);
+  if (config.updatePlatforms.unknown.length > 0) {
+    app.log.warn({ unknown: config.updatePlatforms.unknown, known: PLATFORMS }, "MUSIKAVA_UPDATE_PLATFORMS: names not known, left out");
+  }
   // A server that keeps the files hands them out; one that doesn't (the desktop app's own) links to the release.
   const keepsUpdates = !!config.updateRepo && !opts.portFallback;
   app.get("/api/app/updates", async () => (keepsUpdates || !config.updateRepo ? updates.files() : updates.links()));
