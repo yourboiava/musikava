@@ -84,7 +84,8 @@ export default function Search() {
     setGenresOpenState(open);
   };
 
-  const setQuery = (next: string, nextKind = kind) => {
+  // A new search starts from All (Videos stays Videos): a list of one kind is only for "See all".
+  const setQuery = (next: string, nextKind: Kind = kind === "video" ? "video" : "all") => {
     const p = new URLSearchParams();
     if (next.trim()) p.set("q", next.trim());
     const type = KIND_PARAM[nextKind];
@@ -287,10 +288,11 @@ export default function Search() {
           <div className="flex flex-wrap items-center gap-2">
             <div role="tablist" aria-label={t.search.resultType} className="no-scrollbar flex max-w-full gap-2 overflow-x-auto">
               {tab("all", t.search.all)}
-              {tab("song", t.search.songs)}
-              {tab("artist", t.search.artists)}
-              {tab("album", t.search.albums)}
-              {tab("playlist", t.search.playlists)}
+              {/* A list of one kind, opened from All's "See all": shown while it's open. */}
+              {kind === "song" && tab("song", t.search.songs)}
+              {kind === "artist" && tab("artist", t.search.artists)}
+              {kind === "album" && tab("album", t.search.albums)}
+              {kind === "playlist" && tab("playlist", t.search.playlists)}
               {tab("video", t.search.videos)}
             </div>
             <span className="flex-1" />
