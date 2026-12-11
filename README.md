@@ -82,6 +82,7 @@ The Windows and Linux apps run the same server inside themselves, with their own
 
 **Look**
 - Light and dark themes, a rainbow or any accent colour (presets, picker, saved colours on your account), configurable Home
+- The rainbow is optimized, but on some devices, especially with a 120-144 Hz screen, it still costs battery and CPU. Choose a static colour instead, for example the green (Settings > Appearance); the rainbow only moves for a moment after you touch or scroll.
 - English, Italian, German, French, Spanish, Brazilian Portuguese, Vietnamese
 
 ## Install
@@ -92,7 +93,7 @@ Downloads are in [the latest release](https://github.com/yourboiava/musikava/rel
 |---|---|---|
 | Android 7+ (phone, TV, Auto) | `...-Android.apk` | Yes |
 | Windows 10/11 | `...-Windows.exe` | Yes |
-| Windows 10/11, light (test) | `...-Lite-Setup-...-Windows-x64.exe` | Yes, connected to a server |
+| Windows 10/11, **light (recommended)** | `...-Lite-Setup-...-Windows-x64.exe` | Yes, connected to a server |
 | Linux x64 / arm64 | `...-Linux-x64.AppImage`, `.deb` | **No** |
 | iPhone | `...-iOS.ipa` (not signed) | **No** |
 | Server | `ghcr.io/yourboiava/musikava:latest` | Yes |
@@ -111,7 +112,9 @@ To open YouTube links in Musikava: **Settings > Apps > Musikava > Open by defaul
 
 Run the installer. It installs for your user only (no admin), and keeps the library when updating. "Windows protected your PC": **More info > Run anyway** (the installer isn't code-signed). On first start the app downloads yt-dlp, Deno and FFmpeg. Data lives in `%APPDATA%\Musikava` (moved from `%APPDATA%\Musike` at the first start of 1.0), never deleted by updates or uninstalling; a copy of the library is kept before each update in `backups`.
 
-**Light app (test):** `Musikava-Lite-Setup-<version>-Windows-x64.exe` is the same app in a much smaller shell (Tauri and Windows' own WebView2 instead of Electron, about 4 MB to download). On its own it downloads Node at the first start. It shares `%APPDATA%\Musikava` with the Electron app: don't run both on their own at the same time. A Last.fm key saved by the Electron app must be entered again. It will replace the Electron app in a later release.
+**Light app (recommended):** `Musikava-Lite-Setup-<version>-Windows-x64.exe` is the same app in a much lighter shell (Tauri and Windows' own WebView2 instead of Electron, about 4 MB to download, far less memory and CPU). Use it rather than the Electron installer. On its own it downloads Node at the first start. It shares `%APPDATA%\Musikava` with the Electron app: don't run both on their own at the same time. A Last.fm key saved by the Electron app must be entered again.
+
+> **The Electron app (`Musikava-Setup-<version>-Windows.exe`) is heavier and will be discontinued in a future release.** Move to the light app now; your library stays in the same folder.
 
 ### Linux
 
