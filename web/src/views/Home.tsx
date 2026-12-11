@@ -95,11 +95,6 @@ function useStartOnNewFirst(first: string | undefined) {
 function DiscoverRow({ weekly, daily, tiles }: { weekly: TileSection | null; daily: DailyMixSection[]; tiles: TileSection[] }) {
   const t = useT();
   const row = useRowScroll<HTMLUListElement>();
-  const hasWeekly = weekly !== null;
-  // The mixes arrive after the other tiles: scroll snap and anchoring keep the old first tile in view, so start over.
-  useLayoutEffect(() => {
-    if (row.ref.current) row.ref.current.scrollLeft = 0;
-  }, [row.ref, hasWeekly, daily.length]);
   return (
     <Section
       title={t.home.discover}
@@ -143,7 +138,8 @@ function DiscoverSections() {
   const dailyMixes = useRemote<DailyMixSection[]>(`daily-mixes:${lang}`, (signal) => api.dailyMixes(signal));
   const daily = dailyMixes.status === "ok" ? dailyMixes.data : [];
 
-  if (feed.status === "loading" && !weekly && !daily.length) {
+  // The row waits for the mixes too: added in front later, scroll snap would keep the old first tile in view.
+  if (feed.status === "loading" || mix.status === "loading" || dailyMixes.status === "loading") {
     return (
       <div className="flex flex-col gap-3">
         <h2 className="px-4 text-xl font-semibold tracking-tight md:px-6">{t.home.discover}</h2>
