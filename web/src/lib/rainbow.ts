@@ -77,13 +77,53 @@ function blobsOf(colors: readonly string[]): Blob[] {
   });
 }
 
+/** Point on a path at a fraction of its length (animateMotion moves at a steady pace along it). */
+const pathCache = new Map<string, SVGPathElement>();
+function pointOn(d: string, frac: number): Point {
+  let path = pathCache.get(d);
+  if (!path) {
+    path = document.createElementNS(NS, "path");
+    path.setAttribute("d", d);
+    pathCache.set(d, path);
+  }
+  const pt = path.getPointAtLength(path.getTotalLength() * frac);
+  return [pt.x, pt.y];
+}
+
+/** The ease of the breathing (keySplines ".45 0 .55 1"): y for x, the curve solved by halving. */
+function eased(x: number): number {
+  const bx = (t: number) => 3 * (1 - t) * (1 - t) * t * 0.45 + 3 * (1 - t) * t * t * 0.55 + t * t * t;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (bx(mid) < x) lo = mid;
+    else hi = mid;
+  }
+  const t = (lo + hi) / 2;
+  return 3 * (1 - t) * t * t + t * t * t;
+}
+
+/** Where a blob is, and how big, `at` seconds into its movement: the frame the moving field shows then. */
+function blobAt(b: Blob, at: number): { x: number; y: number; r: number } {
+  const frac = (dur: number) => (at % dur) / dur;
+  const far = pointOn(b.far, frac(b.farDur));
+  const near = pointOn(b.near, frac(b.nearDur));
+  const levels = b.breath.split(";").map(Number);
+  const pos = frac(b.breathDur) * (levels.length - 1);
+  const i = Math.min(Math.floor(pos), levels.length - 2);
+  const r = levels[i]! + (levels[i + 1]! - levels[i]!) * eased(pos - i);
+  return { x: far[0] + near[0], y: far[1] + near[1], r };
+}
+
 /**
  * The field as an SVG document. Each blob drifts along a long random loop and, inside it, along a short one: two
  * loops of unrelated lengths, so the whole never visibly repeats. Durations are drawn per blob for the same reason.
- * Still (reduced motion, or the window not in front): the same blobs where the moving field starts.
- * `nonce` makes a new image, so a moving field shown again starts from the beginning (where the still one is).
+ * `at`: seconds of movement so far. Still, the blobs are where the moving field had taken them; moving, it carries
+ * on from there (its animations began `at` seconds ago), so stopping and starting again never jumps.
+ * `nonce` makes a new image, so a moving field shown again starts its clock when shown.
  */
-function fieldOf(colors: readonly string[], blobs: readonly Blob[], tilt: number, still: boolean, nonce = 0): string {
+function fieldOf(colors: readonly string[], blobs: readonly Blob[], tilt: number, still: boolean, at: number, nonce = 0): string {
   const defs: string[] = [];
   const shapes: string[] = [];
   blobs.forEach((b, i) => {
@@ -91,12 +131,14 @@ function fieldOf(colors: readonly string[], blobs: readonly Blob[], tilt: number
       `<radialGradient id="g${i}"><stop offset="0" stop-color="${b.color}"/><stop offset=".45" stop-color="${b.color}" stop-opacity=".85"/><stop offset="1" stop-color="${b.color}" stop-opacity="0"/></radialGradient>`,
     );
     if (still) {
-      shapes.push(`<circle cx="${n1(b.start[0])}" cy="${n1(b.start[1])}" r="${b.r}" fill="url(#g${i})"/>`);
+      const now = blobAt(b, at);
+      shapes.push(`<circle cx="${n1(now.x)}" cy="${n1(now.y)}" r="${n1(now.r)}" fill="url(#g${i})"/>`);
       return;
     }
-    const far = `<animateMotion dur="${b.farDur}s" repeatCount="indefinite" path="${b.far}"/>`;
-    const near = `<animateMotion dur="${b.nearDur}s" repeatCount="indefinite" path="${b.near}"/>`;
-    const size = `<animate attributeName="r" dur="${b.breathDur}s" repeatCount="indefinite" values="${b.breath}" calcMode="spline" keySplines="${Array(5).fill(".45 0 .55 1").join(";")}"/>`;
+    const begin = `begin="${-n1(at)}s"`;
+    const far = `<animateMotion ${begin} dur="${b.farDur}s" repeatCount="indefinite" path="${b.far}"/>`;
+    const near = `<animateMotion ${begin} dur="${b.nearDur}s" repeatCount="indefinite" path="${b.near}"/>`;
+    const size = `<animate ${begin} attributeName="r" dur="${b.breathDur}s" repeatCount="indefinite" values="${b.breath}" calcMode="spline" keySplines="${Array(5).fill(".45 0 .55 1").join(";")}"/>`;
     shapes.push(`<g>${far}<g>${near}<circle r="${b.r}" fill="url(#g${i})">${size}</circle></g></g>`);
   });
   // Under the blobs, the seven colours as a band at a random slant, so no spot of the field is ever empty.
@@ -148,10 +190,14 @@ function scan() {
   for (const svg of want) hole(svg);
 }
 
+/** How long the field keeps moving after the last touch, scroll or key. */
+const MOVE_AFTER_INPUT_MS = 2500;
+
 /**
- * Makes this start's field and keeps the accent icons as holes onto it. The field moves only while the window is in
- * front: every moving frame repaints each coloured element on the main thread (~9% of it on a PC), for nobody when
- * another window has the focus. Hidden pages (minimized, the phone's app in the background) aren't drawn anyway.
+ * Makes this start's field and keeps the accent icons as holes onto it. The field moves only for a moment after the
+ * person touches, scrolls or types, with the window in front: every moving frame restyles and repaints the page on the
+ * main thread, at the screen's rate (144 Hz: 15-20% of a core on Home, nearly all of it on Profile). Still, it costs
+ * nothing, and it stops where it was.
  */
 export function startRainbow() {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -162,14 +208,33 @@ export function startRainbow() {
   ].map((f) => ({ ...f, blobs: blobsOf(f.colors), tilt: Math.round(rnd(0, 360)) }));
   let shown: boolean | null = null;
   let nonce = 0;
+  /** Seconds the field has moved, before the current movement; and when the current one began. */
+  let moved = 0;
+  let since = 0;
   const show = (moving: boolean) => {
     if (moving === shown) return;
+    if (shown) moved += (performance.now() - since) / 1000;
     shown = moving;
+    since = performance.now();
     nonce++;
-    for (const f of fields) root.setProperty(f.name, fieldOf(f.colors, f.blobs, f.tilt, !moving, nonce));
+    for (const f of fields) root.setProperty(f.name, fieldOf(f.colors, f.blobs, f.tilt, !moving, moved, nonce));
   };
-  const follow = () => show(!reduced && document.hasFocus() && document.visibilityState === "visible");
+  let lastInput = -Infinity;
+  let stopTimer: ReturnType<typeof setTimeout> | undefined;
+  const follow = () => {
+    const active = performance.now() - lastInput < MOVE_AFTER_INPUT_MS;
+    show(!reduced && active && document.hasFocus() && document.visibilityState === "visible");
+  };
+  const touched = () => {
+    lastInput = performance.now();
+    follow();
+    clearTimeout(stopTimer);
+    stopTimer = setTimeout(follow, MOVE_AFTER_INPUT_MS);
+  };
   follow();
+  for (const type of ["pointerdown", "wheel", "keydown", "touchmove"] as const) window.addEventListener(type, touched, { passive: true });
+  // Scrolling inside the app's panels doesn't reach window: caught on the way down.
+  document.addEventListener("scroll", touched, { passive: true, capture: true });
   window.addEventListener("focus", follow);
   window.addEventListener("blur", follow);
   document.addEventListener("visibilitychange", follow);
