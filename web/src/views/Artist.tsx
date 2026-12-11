@@ -1,6 +1,6 @@
 import { CaretDownIcon, CaretUpIcon, CircleNotchIcon, MusicNotesIcon, PlayIcon, ShareNetworkIcon, ShuffleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { share } from "../lib/share";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { AlbumRow } from "../components/AlbumTiles";
 import { SectionSeeAll } from "../components/DiscoverTiles";
@@ -116,6 +116,12 @@ export default function Artist() {
   const data = page.status === "ok" ? page.data : null;
   const tracks = data?.tracks ?? [];
 
+  // Opened on the artist's name, the banner above it out of view: scrolling up shows the picture whole.
+  const nameRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (data?.banner) nameRef.current?.scrollIntoView({ block: "start" });
+  }, [data?.id]);
+
   // Opened: on top of the Search page's Recent list.
   const pushRecent = useRecent((s) => s.push);
   useEffect(() => {
@@ -157,7 +163,13 @@ export default function Artist() {
         {page.status === "loading" && <div className="skeleton absolute inset-0" />}
         <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/80 via-black/25 to-transparent" />
         <div className="relative flex min-h-44 flex-col justify-end gap-1 p-5 md:min-h-60 md:p-8">
-          <span className="text-xs font-medium text-white/75">{t.artist.label}</span>
+          {/* Below the sticky header (h-14, md:h-16, plus the phone's status bar). */}
+          <span
+            ref={nameRef}
+            className="scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)] text-xs font-medium text-white/75 md:scroll-mt-24"
+          >
+            {t.artist.label}
+          </span>
           <h1 className="text-[28px] leading-[1.1] font-bold tracking-tight break-words text-white md:text-5xl">{name}</h1>
         </div>
       </div>
