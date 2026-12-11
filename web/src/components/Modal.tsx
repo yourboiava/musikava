@@ -95,7 +95,7 @@ export function Modal({ open, onClose, title, children, wide = false }: Props) {
                   </IconButton>
                 </div>
                 {/* Room for the fields' focus rings, which a scrolling box would cut. */}
-                <div className="scroll-area -m-1 min-h-0 overflow-y-auto p-1">{children}</div>
+                <div className="scroll-area -m-1 min-h-0 overflow-x-hidden overflow-y-auto p-1">{children}</div>
               </div>
             </motion.div>
           </motion.div>
