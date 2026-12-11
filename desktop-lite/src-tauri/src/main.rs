@@ -429,6 +429,10 @@ fn create_window(app: &AppHandle, m: &Value) -> Result<(), String> {
         .decorations(o.get("frame").and_then(Value::as_bool).unwrap_or(true))
         .resizable(o.get("resizable").and_then(Value::as_bool).unwrap_or(true))
         .visible(false)
+        // The page's title ("Title · Artist" while playing) is the window's: the taskbar and its preview show it.
+        .on_document_title_changed(|w, title| {
+            let _ = w.set_title(&title);
+        })
         .initialization_script(&script)
         .additional_browser_args(browser_args())
         .on_navigation(move |url| {
