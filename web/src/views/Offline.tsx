@@ -102,7 +102,14 @@ export default function Offline() {
   const all = useMemo(() => inOrder(Object.values(entries)).map((e) => e.track).filter((x) => x.kind !== "episode"), [entries]);
   // Your own files with an artist or an album (their tags, or what you wrote) join the downloads' artists and albums.
   // And the files on the server (a download of one here wins: it plays without the server).
-  const grouped = useMemo(() => ({ ...serverEntries(onServer), ...entries, ...personalEntries(shown, meta) }), [onServer, entries, shown, meta]);
+  const files = useMemo(() => shown.map((f) => personalTrack(f, meta)), [shown, meta]);
+  const copies = useServerFiles((s) => s.copies);
+  // Your own files' copies on the server stay out: the file here is the same track.
+  const grouped = useMemo(
+    () => ({ ...serverEntries(onServer, files), ...entries, ...personalEntries(shown, meta) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- copies: serverEntries reads them from the store
+    [onServer, entries, shown, meta, files, copies],
+  );
   const artists = useMemo(() => artistsOf(grouped), [grouped]);
   const albums = useMemo(() => albumsOf(grouped), [grouped]);
   const playlists = useMemo(
@@ -117,7 +124,6 @@ export default function Offline() {
         .map(({ plays: _plays, ...x }) => x),
     [all, counts, t],
   );
-  const files = useMemo(() => shown.map((f) => personalTrack(f, meta)), [shown, meta]);
   const mb = toMb(usedBytes(entries));
 
   return (

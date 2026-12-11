@@ -63,7 +63,7 @@ export default function OfflineList() {
     }
     // Artists and albums of your own files too (stores/fileMeta), as on the Offline page.
     const grouped =
-      kind === "artist" || kind === "album" ? { ...serverEntries(onServer), ...entries, ...personalEntries(ownFiles(personal, meta), meta) } : entries;
+      kind === "artist" || kind === "album" ? { ...serverEntries(onServer, ownFiles(personal, meta).map((f) => personalTrack(f, meta))), ...entries, ...personalEntries(ownFiles(personal, meta), meta) } : entries;
     if (kind === "artist") {
       const g = artistsOf(grouped).find((a) => a.key === key);
       return g ? { ...none, title: g.name, art: g.art, tracks: g.entries.map((e) => e.track) } : { ...none, title: key };

@@ -144,9 +144,12 @@ export function portableList(tracks: Track[], start: number): { tracks: Track[];
 }
 
 /** The files as Offline's entries, so their artists and albums show next to the downloaded ones. */
-export function serverEntries(list: ServerFile[] | null): Record<string, DownloadEntry> {
+export function serverEntries(list: ServerFile[] | null, own: Track[] = []): Record<string, DownloadEntry> {
+  // A file of your own here and its copy on the server are one track: the one on this device is listed.
+  const copies = new Set(own.map((x) => serverCopyOf(x)?.id));
   const out: Record<string, DownloadEntry> = {};
   for (const f of list ?? []) {
+    if (copies.has(f.id)) continue;
     const track = serverTrack(f);
     const album = f.album ? { title: f.album, artist: f.albumArtist || f.artist, n: f.n, year: f.year } : undefined;
     out[track.id] = { track, path: "", uri: "", bytes: f.size, mime: "", at: f.addedAt, album };
