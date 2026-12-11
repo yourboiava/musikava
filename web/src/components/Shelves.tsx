@@ -8,15 +8,19 @@ import { usePlayer } from "../player/player";
 import { Artwork } from "./Artwork";
 
 /** A titled row that scrolls sideways, like the album rows: the frame for an artist page's other shelves. */
-export function Shelf({ title, children }: { title: string; children: ReactNode }) {
-  return <ScrollRow title={title}>{children}</ScrollRow>;
+export function Shelf({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <ScrollRow title={title} action={action}>
+      {children}
+    </ScrollRow>
+  );
 }
 
 /** Videos as wide tiles; a tile plays the shelf from that video on. */
-export function VideoShelf({ title, tracks }: { title: string; tracks: Track[] }) {
+export function VideoShelf({ title, tracks, action }: { title: string; tracks: Track[]; action?: ReactNode }) {
   const playFrom = usePlayer((s) => s.playFrom);
   return (
-    <Shelf title={title}>
+    <Shelf title={title} action={action}>
       {tracks.map((v, i) => (
         <li key={v.id} className="w-56 shrink-0 snap-start md:w-64">
           <button type="button" onClick={() => playFrom(tracks, i)} className="group flex w-full flex-col gap-2 text-left">
@@ -42,9 +46,9 @@ export function VideoShelf({ title, tracks }: { title: string; tracks: Track[] }
 }
 
 /** YouTube Music playlists as square tiles; each opens the playlist. */
-export function PlaylistShelf({ title, playlists }: { title: string; playlists: PlaylistCard[] }) {
+export function PlaylistShelf({ title, playlists, action }: { title: string; playlists: PlaylistCard[]; action?: ReactNode }) {
   return (
-    <Shelf title={title}>
+    <Shelf title={title} action={action}>
       {playlists.map((p) => (
         <li key={p.id} className="w-36 shrink-0 snap-start md:w-44">
           <Link to={paths.ytPlaylist(p.id)} state={{ name: p.title }} className="group flex flex-col gap-2">
@@ -67,9 +71,9 @@ export function PlaylistShelf({ title, playlists }: { title: string; playlists: 
 }
 
 /** Artists as round photos; each opens the artist's page. */
-export function ArtistShelf({ title, artists }: { title: string; artists: ArtistCard[] }) {
+export function ArtistShelf({ title, artists, action }: { title: string; artists: ArtistCard[]; action?: ReactNode }) {
   return (
-    <Shelf title={title}>
+    <Shelf title={title} action={action}>
       {artists.map((a) => (
         <li key={a.id} className="w-32 shrink-0 snap-start md:w-40">
           <Link to={paths.artist(a.id)} state={{ name: a.name, art: a.art }} className="group flex flex-col items-center gap-2 text-center">

@@ -255,3 +255,35 @@ export async function genreNames(): Promise<string[]> {
     .map((s) => s.trim())
     .filter(Boolean);
 }
+
+/** A release (album, EP, single) as MusicBrainz knows it: its title and the year it first came out. */
+export interface BrainzRelease {
+  title: string;
+  year: number;
+}
+
+/** Up to this many of an artist's releases (two pages of MusicBrainz's browse). */
+const MAX_RELEASES = 200;
+
+/** Every release group of an artist (MusicBrainz id), with the year of its first release. */
+export async function releasesOf(artistId: string): Promise<BrainzRelease[]> {
+  const out: BrainzRelease[] = [];
+  for (let offset = 0; offset < MAX_RELEASES; offset += 100) {
+    const url = new URL(`${MB}/release-group`);
+    url.searchParams.set("artist", artistId);
+    url.searchParams.set("limit", "100");
+    url.searchParams.set("offset", String(offset));
+    url.searchParams.set("fmt", "json");
+    const r = await getJson<{ "release-group-count"?: number; "release-groups"?: { title?: string; "first-release-date"?: string }[] }>(
+      url,
+      musicbrainz,
+      "MusicBrainz",
+    );
+    for (const g of r["release-groups"] ?? []) {
+      const year = Number(/^\d{4}/.exec(g["first-release-date"] ?? "")?.[0]);
+      if (g.title && year) out.push({ title: g.title, year });
+    }
+    if ((r["release-group-count"] ?? 0) <= offset + 100) break;
+  }
+  return out;
+}

@@ -221,11 +221,12 @@ export interface ArtistPage {
   mix?: string | null;
 }
 
-/** A shelf of an artist page: videos (live performances too), playlists or artists. */
-export type ArtistShelf =
-  | { kind: "videos"; title: string; tracks: Track[] }
-  | { kind: "playlists"; title: string; playlists: PlaylistCard[] }
-  | { kind: "artists"; title: string; artists: ArtistCard[] };
+/** A shelf of an artist page: videos (live performances too), playlists or artists; `more`: its "See all". */
+export type ArtistShelf = { title: string; more?: MoreLink } & (
+  | { kind: "videos"; tracks: Track[] }
+  | { kind: "playlists"; playlists: PlaylistCard[] }
+  | { kind: "artists"; artists: ArtistCard[] }
+);
 
 /** A genre as Last.fm's listeners tag it, with how much (0-100). */
 export interface GenreTag {

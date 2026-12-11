@@ -1,7 +1,8 @@
 import { YTNodes, type Innertube } from "youtubei.js";
 import { config } from "./config.js";
 import { isLang, msg, tr, youtubeLang, type Lang } from "./i18n.js";
-import { artistIdOf, radio, sized, suggestions, text, toTrack, videoThumbs, withClient } from "./search.js";
+import { artistsNamed, releasesOf, type BrainzRelease } from "./brainz.js";
+import { artistIdOf, radio, sized, suggestions, text, toTrack, tracksFrom, videoThumbs, withClient } from "./search.js";
 import type { Track } from "./types.js";
 import { ALBUM_ID, ARTIST_ID, HttpError, MIX_ID, VIDEO_ID, YT_PLAYLIST_ID } from "./types.js";
 
@@ -68,11 +69,15 @@ export interface ArtistPage {
   mix: string | null;
 }
 
-/** A shelf of an artist page: videos (live performances too), playlists (featured on, by the artist) or artists. */
-export type ArtistShelf =
-  | { kind: "videos"; title: string; tracks: Track[] }
-  | { kind: "playlists"; title: string; playlists: PlaylistCard[] }
-  | { kind: "artists"; title: string; artists: ArtistCard[] };
+/**
+ * A shelf of an artist page: videos (live performances too), playlists (featured on, by the artist) or artists.
+ * `more`: its page on YouTube Music, with everything in it ("See all").
+ */
+export type ArtistShelf = { title: string; more?: MoreLink } & (
+  | { kind: "videos"; tracks: Track[] }
+  | { kind: "playlists"; playlists: PlaylistCard[] }
+  | { kind: "artists"; artists: ArtistCard[] }
+);
 
 /** A YouTube Music playlist as a search result. */
 export interface PlaylistCard {
@@ -455,15 +460,17 @@ export function artistShelves(sections: any[]): ArtistShelf[] {
     const types = new Set(items.map((i: any) => i?.item_type));
     const only = (t: string) => types.size === 1 && types.has(t);
     if (only("album")) continue;
+    const more = moreOf(s);
+    const base = { title, ...(more ? { more } : {}) };
     if (only("playlist")) {
       const playlists = items.map(playlistCard).filter((p): p is PlaylistCard => !!p);
-      if (playlists.length) shelves.push({ kind: "playlists", title, playlists });
+      if (playlists.length) shelves.push({ ...base, kind: "playlists", playlists });
     } else if (only("artist")) {
       const artists = items.map(artistCard).filter((a): a is ArtistCard => !!a);
-      if (artists.length) shelves.push({ kind: "artists", title, artists });
+      if (artists.length) shelves.push({ ...base, kind: "artists", artists });
     } else if ([...types].every((t) => t === "video" || t === "song")) {
       const tracks = items.map(videoTrack).filter((t): t is Track => !!t);
-      if (tracks.length) shelves.push({ kind: "videos", title, tracks });
+      if (tracks.length) shelves.push({ ...base, kind: "videos", tracks });
     }
   }
   return shelves;
@@ -500,6 +507,19 @@ const artistPage = cached(30 * MINUTE, async (key): Promise<ArtistPage> => {
   if (!name && !tracks.length) throw new HttpError(404, msg("artistNotFound"));
   // The header's "Radio" button: the same mix YouTube lists among the artist's results ("Mix - Name").
   const mixId = header?.start_radio_button?.endpoint?.payload?.playlistId;
+  const mix = typeof mixId === "string" && MIX_ID.test(mixId) ? mixId : null;
+  const shelves = artistShelves(page.sections);
+  // YouTube Music leaves out "Live performances" and "Fans might also like" for many artists: made here instead.
+  // Live: a second shelf of videos (the first is the music videos); its title can't tell, it's translated.
+  const [live, fans] = await Promise.all([
+    shelves.filter((s) => s.kind === "videos").length < 2 ? liveVideos(id, name, lang) : null,
+    shelves.some((s) => s.kind === "artists") || !mix ? null : fansAlsoLike(id, mix, lang),
+  ]);
+  if (live) {
+    const after = shelves.findIndex((s) => s.kind === "videos");
+    shelves.splice(after + 1, 0, { kind: "videos", title: tr(lang, msg("liveShelf")), tracks: live });
+  }
+  if (fans) shelves.push({ kind: "artists", title: tr(lang, msg("fansShelf")), artists: fans });
   return {
     id,
     name,
@@ -508,10 +528,106 @@ const artistPage = cached(30 * MINUTE, async (key): Promise<ArtistPage> => {
     tracks,
     albums,
     singles: releaseShelves[1] ? albumCards(itemsOf(releaseShelves[1])) : [],
-    shelves: artistShelves(page.sections),
-    mix: typeof mixId === "string" && MIX_ID.test(mixId) ? mixId : null,
+    shelves,
+    mix,
   };
 });
+
+/** Titles of live recordings, in the languages YouTube's uploads use. */
+const LIVE_TITLE = /\b(live|dal vivo|ao vivo|en vivo|en directo|en concert|unplugged|concert|concerto|session)\b/i;
+/** Fewer than this and the made-up shelf isn't worth showing. */
+const MIN_SHELF = 3;
+
+/** An artist's live performances, searched for: videos with a live title naming them, their own first. Null when too few. */
+async function liveVideos(id: string, name: string, lang: Lang): Promise<Track[] | null> {
+  if (!name) return null;
+  const found = await withClient((yt) => yt.music.search(`${name} live`, { type: "video" }), lang).catch(() => null);
+  const key = name.toLocaleLowerCase();
+  const own = (t: Track) => t.artistId === id || t.artist.toLocaleLowerCase().includes(key);
+  const tracks = (found ? tracksFrom(found, "video") : [])
+    .filter((t) => LIVE_TITLE.test(t.title) && (own(t) || t.title.toLocaleLowerCase().includes(key)))
+    .sort((a, b) => Number(own(b)) - Number(own(a)));
+  return tracks.length >= MIN_SHELF ? tracks : null;
+}
+
+/** Most played alongside the artist in their mix: the artists it plays most, as YouTube's radio picks them. */
+async function fansAlsoLike(id: string, mixId: string, lang: Lang): Promise<ArtistCard[] | null> {
+  const tracks = await mix(mixId, lang).catch(() => []);
+  const seen = new Map<string, ArtistCard & { n: number }>();
+  for (const t of tracks) {
+    if (!t.artistId || t.artistId === id) continue;
+    const hit = seen.get(t.artistId);
+    if (hit) hit.n++;
+    else seen.set(t.artistId, { id: t.artistId, name: t.artist.split(/, | & /)[0]!, info: "", thumb: t.thumb, art: t.art, n: 1 });
+  }
+  const artists = [...seen.values()].sort((a, b) => b.n - a.n).slice(0, 10).map(({ n: _n, ...a }) => a);
+  return artists.length >= MIN_SHELF ? artists : null;
+}
+
+// ---- Release years ------------------------------------------------------------------------------------------
+// YouTube Music dates a reissue (a remaster, a deluxe edition) by the reissue: MusicBrainz knows the first release.
+
+/** "Bollicine 40° RPLAY Special Edition (Remastered 2023)" -> "bollicine 40° rplay special edition" */
+const plainTitle = (s: string) =>
+  s
+    .toLocaleLowerCase()
+    .replace(/[‘’ʼ`]/g, "'")
+    .replace(/\s*[([].*?[)\]]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+/** What a reissue adds after the title: "Special Edition", "40th Anniversary", "Deluxe", "Remastered 2011"... */
+const EDITION =
+  /^(?:[\s\-–—:,.]|\d+(?:°|º|th|st|nd|rd)?|anniversary|anniversario|special|speciale|deluxe|edition|edizione|expanded|remaster(?:ed)?|rimasterizzato|version|versione|super|collector'?s|legacy|bonus|tracks?|reissue|rplay|disc|disk|cd)*$/i;
+
+type Dated = { title: string; year: number };
+
+/** The year a release first came out: of the release groups it is (or is an edition of), the earliest. */
+export function firstYear(title: string, releases: readonly Dated[]): number | undefined {
+  const t = plainTitle(title);
+  let best: number | undefined;
+  for (const r of releases) {
+    if (!r.title || !t.startsWith(r.title)) continue;
+    const rest = t.slice(r.title.length);
+    if (rest && !/^[\s\-–—:,.]/.test(rest)) continue;
+    if (!EDITION.test(rest)) continue;
+    best = best === undefined ? r.year : Math.min(best, r.year);
+  }
+  return best;
+}
+
+/** Each card dated by its first release where that is earlier, newest first again. */
+export function withFirstYears(cards: AlbumCard[], releases: readonly Dated[]): AlbumCard[] {
+  return cards
+    .map((c) => {
+      const y = firstYear(c.title, releases);
+      return y && (!Number(c.year) || y < Number(c.year)) ? { ...c, year: String(y) } : c;
+    })
+    .sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
+}
+
+const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
+
+/** The releases of the MusicBrainz artist named so (the best match), titles made plain for `firstYear`. */
+const releaseYears = cached(7 * 24 * 60 * MINUTE, async (name): Promise<Dated[]> => {
+  const found = (await artistsNamed(name, 5)).find((a) => sameName(a.name, name));
+  if (!found) return [];
+  return (await releasesOf(found.id)).map((r: BrainzRelease) => ({ title: plainTitle(r.title), year: r.year }));
+});
+
+/** How long an artist page waits for MusicBrainz the first time; later visits find the years cached. */
+const YEARS_WAIT_MS = 2500;
+
+/** The artist's albums and singles dated by their first release. Untouched when MusicBrainz is slow or knows another artist. */
+async function datedByFirstRelease(page: ArtistPage): Promise<ArtistPage> {
+  if (!page.name) return page;
+  const timer = new Promise<null>((done) => setTimeout(done, YEARS_WAIT_MS, null));
+  const releases = await Promise.race([releaseYears(page.name).catch(() => null), timer]);
+  if (!releases?.length) return page;
+  // Same name, another artist: none of the titles match.
+  const titles = new Set(releases.map((r) => r.title));
+  if (![...page.albums, ...page.singles].some((c) => titles.has(plainTitle(c.title)))) return page;
+  return { ...page, albums: withFirstYears(page.albums, releases), singles: withFirstYears(page.singles, releases) };
+}
 
 /** An artist's mix: its tracks, as YouTube Music's player would queue them (about 50). */
 const mixPage = cached(30 * MINUTE, async (key): Promise<Track[]> => {
@@ -528,7 +644,7 @@ const mixPage = cached(30 * MINUTE, async (key): Promise<Track[]> => {
 
 export const mix = (id: string, lang: Lang) => mixPage(keyOf(lang, id));
 
-export const artist = (id: string, lang: Lang) => artistPage(keyOf(lang, id));
+export const artist = async (id: string, lang: Lang) => datedByFirstRelease(await artistPage(keyOf(lang, id)));
 
 /** An album's tracks in order. Its tracks carry no cover or artist of their own: they get the album's. */
 const albumPage = cached(60 * MINUTE, async (key): Promise<AlbumPage> => {
@@ -704,7 +820,8 @@ export type HomeSection = Shelf & { cover?: string } &
     | { kind: "artists"; items: ArtistCard[] }
   );
 
-const MORE_BROWSE = /^(FEmusic_[a-z_]{3,60}|VL[\w-]{10,80}|MPSP[\w-]{10,80})$/;
+// UC...: an artist page with params, as its "Live performances" and "Playlists" open.
+const MORE_BROWSE = /^(FEmusic_[a-z_]{3,60}|VL[\w-]{10,80}|MPSP[\w-]{10,80}|UC[\w-]{22})$/;
 const MORE_PARAMS = /^[\w%=-]{1,600}$/;
 export const isMoreLink = (v: { browseId?: unknown; params?: unknown }): v is MoreLink =>
   typeof v.browseId === "string" &&

@@ -3,6 +3,7 @@ import { share } from "../lib/share";
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { AlbumRow } from "../components/AlbumTiles";
+import { SectionSeeAll } from "../components/DiscoverTiles";
 import { Artwork } from "../components/Artwork";
 import { IconButton, PlayDisc } from "../components/IconButton";
 import { BackButton, EmptyState, PageHeader } from "../components/Page";
@@ -229,15 +230,17 @@ export default function Artist() {
       {data && data.albums.length > 0 && <AlbumRow title={t.artist.albums} albums={data.albums} />}
       {data && data.singles.length > 0 && <AlbumRow title={t.artist.singles} albums={data.singles} />}
 
-      {data?.shelves?.map((s, i) =>
-        s.kind === "videos" ? (
-          <VideoShelf key={i} title={s.title} tracks={s.tracks} />
+      {data?.shelves?.map((s, i) => {
+        // "See all" opens the shelf as a Discover section: its YouTube Music page read in full.
+        const base = { title: s.title, ...(s.more ? { more: s.more } : {}) };
+        return s.kind === "videos" ? (
+          <VideoShelf key={i} title={s.title} tracks={s.tracks} action={<SectionSeeAll section={{ ...base, kind: "tracks", items: s.tracks }} />} />
         ) : s.kind === "playlists" ? (
-          <PlaylistShelf key={i} title={s.title} playlists={s.playlists} />
+          <PlaylistShelf key={i} title={s.title} playlists={s.playlists} action={<SectionSeeAll section={{ ...base, kind: "playlists", items: s.playlists }} />} />
         ) : (
-          <ArtistShelf key={i} title={s.title} artists={s.artists} />
-        ),
-      )}
+          <ArtistShelf key={i} title={s.title} artists={s.artists} action={<SectionSeeAll section={{ ...base, kind: "artists", items: s.artists }} />} />
+        );
+      })}
 
       {data?.description && (
         <section className="flex flex-col gap-2 px-4 pt-8 md:px-6">

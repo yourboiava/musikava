@@ -118,7 +118,7 @@ export function toTrack(item: any, kind: Track["kind"]): Track | null {
 }
 
 /** Tracks from every shelf of a search response, not just the first (a "did you mean" block can come first). */
-function tracksFrom(result: { contents?: unknown }, kind: Track["kind"]): Track[] {
+export function tracksFrom(result: { contents?: unknown }, kind: Track["kind"]): Track[] {
   const seen = new Set<string>();
   const tracks: Track[] = [];
   const sections = Array.isArray(result.contents) ? (result.contents as { contents?: unknown }[]) : [];
