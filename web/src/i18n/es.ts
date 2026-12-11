@@ -627,6 +627,8 @@ export const es: Messages = {
     playback: "Reproducción",
     evenVolume: "El mismo volumen para todas las canciones",
     evenVolumeBody: "Baja las canciones más fuertes al nivel de YouTube.",
+    crossfade: "Fundido entre canciones",
+    crossfadeBody: "La siguiente empieza mientras esta se desvanece en 5 segundos, sin silencio entre ellas.",
     systemPlayer: "Reproductor de Android",
     systemPlayerBody: "Se pausa con las llamadas, pero las canciones nuevas tardan más en empezar y pueden entrecortarse. La app se reinicia.",
     title: "Ajustes",

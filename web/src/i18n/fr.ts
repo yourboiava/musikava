@@ -627,6 +627,8 @@ export const fr: Messages = {
     playback: "Lecture",
     evenVolume: "Le même volume pour chaque titre",
     evenVolumeBody: "Baisse les titres trop forts au niveau de YouTube.",
+    crossfade: "Fondu enchaîné entre les titres",
+    crossfadeBody: "Le titre suivant commence pendant que celui-ci s'estompe sur 5 secondes, sans silence entre les deux.",
     systemPlayer: "Lecteur d'Android",
     systemPlayerBody: "Se met en pause pendant les appels, mais les nouveaux morceaux démarrent plus tard et peuvent saccader. L'app redémarre.",
     title: "Paramètres",

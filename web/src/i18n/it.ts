@@ -624,6 +624,8 @@ export const it: Messages = {
     playback: "Riproduzione",
     evenVolume: "Stesso volume per ogni brano",
     evenVolumeBody: "Abbassa i brani più forti al livello di YouTube.",
+    crossfade: "Dissolvenza tra i brani",
+    crossfadeBody: "Il brano dopo parte mentre questo sfuma in 5 secondi, senza silenzio in mezzo.",
     systemPlayer: "Player di Android",
     systemPlayerBody: "Si ferma per le chiamate, ma i brani nuovi partono dopo e possono scattare. L'app si riavvia.",
     title: "Impostazioni",

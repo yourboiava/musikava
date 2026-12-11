@@ -627,6 +627,8 @@ export const de: Messages = {
     playback: "Wiedergabe",
     evenVolume: "Gleiche Lautstärke für alle Titel",
     evenVolumeBody: "Regelt laute Titel auf das Niveau von YouTube herunter.",
+    crossfade: "Überblenden zwischen Titeln",
+    crossfadeBody: "Der nächste Titel beginnt, während dieser über 5 Sekunden ausblendet, ohne Pause dazwischen.",
     systemPlayer: "Player von Android",
     systemPlayerBody: "Pausiert bei Anrufen, aber neue Songs starten später und können stocken. Die App startet neu.",
     title: "Einstellungen",

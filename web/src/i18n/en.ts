@@ -632,6 +632,8 @@ export const en = {
     playback: "Playback",
     evenVolume: "The same volume for every track",
     evenVolumeBody: "Turns loud tracks down to YouTube's level.",
+    crossfade: "Crossfade between tracks",
+    crossfadeBody: "The next track starts as this one fades out over 5 seconds, with no silence between them.",
     systemPlayer: "Android's player",
     systemPlayerBody: "Pauses for calls, but new songs start later and may stutter. The app restarts.",
     title: "Settings",

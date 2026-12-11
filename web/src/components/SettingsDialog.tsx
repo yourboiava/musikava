@@ -20,7 +20,7 @@ import { cn } from "../lib/format";
 import { useShare } from "../lib/share";
 import { car, systemPlayer } from "../lib/api";
 import { useCarLyrics } from "../lib/carLyrics";
-import { usePlayer } from "../player/player";
+import { canCrossfade, usePlayer } from "../player/player";
 import { useAuth } from "../stores/auth";
 import { useSystem } from "../stores/system";
 import { toast, useUi, type SettingsTab } from "../stores/ui";
@@ -375,6 +375,8 @@ function PlaybackSection() {
   const t = useT();
   const even = usePlayer((s) => s.evenVolume);
   const setEven = usePlayer((s) => s.setEvenVolume);
+  const crossfade = usePlayer((s) => s.crossfade);
+  const setCrossfade = usePlayer((s) => s.setCrossfade);
   return (
     <section className="flex flex-col gap-2">
       <h3 className="flex items-center gap-1.5 text-xs font-medium text-fg-3">
@@ -401,6 +403,11 @@ function PlaybackSection() {
           />
         </span>
       </label>
+      {canCrossfade && (
+        <div className="rounded-[14px] bg-surface-1 ring-1 ring-line">
+          <SwitchRow label={t.settings.crossfade} body={t.settings.crossfadeBody} checked={crossfade} onChange={setCrossfade} />
+        </div>
+      )}
       {systemPlayer && (
         <div className="rounded-[14px] bg-surface-1 ring-1 ring-line">
           <SwitchRow

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { getT, useT } from "../i18n";
 import { api, capabilities, explainStreamError, link, liveSource, streamSource, systemMedia, type ApiError, type ErrorCode } from "../lib/api";
 import { createAudio } from "../lib/audio";
+import { createCrossfader } from "./crossfade";
 import { APP_NAME } from "../lib/brand";
 import { desktop } from "../lib/desktop";
 import { shuffled, varied } from "../lib/format";
@@ -188,6 +189,9 @@ interface PlayerState {
   /** The same volume for every track: loud ones are turned down to YouTube's reference level. */
   evenVolume: boolean;
   setEvenVolume: (on: boolean) => void;
+  /** The old track fades out under the new one, with no silence between them (see crossfade.ts). Off by default. */
+  crossfade: boolean;
+  setCrossfade: (on: boolean) => void;
   /** Stops playback in `minutes`, at the end of this track ("track"), or turns the timer off (null). */
   setSleep: (minutes: number | "track" | null) => void;
   /** Another device hands its playback over: its queue, from where it was, playing. */
@@ -197,6 +201,9 @@ interface PlayerState {
 // Media elements live outside React so playback survives any re-render or route change.
 // On iOS this is the native player behind the same API (see lib/audio.ts).
 const audio = createAudio();
+/** Only with a real <audio>: the native players (iPhone, Android's when on) play one stream at a time. */
+const crossfader = audio instanceof HTMLMediaElement ? createCrossfader() : null;
+export const canCrossfade = !!crossfader;
 
 function makeVideo(): HTMLVideoElement {
   const v = document.createElement("video");
@@ -305,6 +312,7 @@ const STORAGE_KEY = "musikava:player";
 
 interface Saved {
   evenVolume: boolean;
+  crossfade?: boolean;
   queue: Track[];
   /** Where in `queue` the tracks you queued yourself are (see `byYou`). */
   byYou?: number[];
@@ -499,6 +507,32 @@ export const usePlayer = create<PlayerState>((set, get) => {
     });
   }
 
+  /** Set while the crossfade loads the next track: the tail keeps the old one playing (see crossfade.ts). */
+  let handingOff = false;
+  /** Near the end of a track, with crossfade on and a next track in the queue: the next one starts under the fade. */
+  const crossfadeTick = (media: HTMLMediaElement) => {
+    const s = get();
+    const track = s.queue[s.index];
+    if (!crossfader || !s.crossfade || media !== audio || loaded?.kind !== "audio" || s.status !== "playing") return;
+    if (!track || track.kind === "live" || s.repeat === "one" || s.sleep === "track" || s.index >= s.queue.length - 1) return;
+    if (!crossfader.tick(audio, `${s.index}:${track.id}`)) return;
+    const { volume, muted } = audio;
+    const old = audio.getAttribute("src");
+    handingOff = true;
+    try {
+      load(s.index + 1);
+    } finally {
+      handingOff = false;
+    }
+    // The next stream still resolving (on the phone, or a clip lookup): the old one would go on at full volume over
+    // the tail. Emptied, it only fires abort and emptied, which the player doesn't listen to.
+    if (audio.getAttribute("src") === old) {
+      audio.removeAttribute("src");
+      audio.load();
+    }
+    crossfader.takeOver(volume, muted);
+  };
+
   /** The server work for the track loading (its quality's download): given up when another track loads. */
   let loadWork = new AbortController();
   /** Skipping through in Video mode: the track it stopped on loads after this (see skipTo). */
@@ -522,6 +556,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   function load(index: number, opts: { autoplay?: boolean; startAt?: number } = {}) {
+    if (!handingOff) crossfader?.stop();
     clearTimeout(settle);
     stopWaitingForOthers();
     const s = get();
@@ -1146,6 +1181,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       listened(media);
       if (Math.abs(media.currentTime - get().position) >= 0.2) set({ position: media.currentTime });
       syncSystemMedia(); // throttled on the other side
+      crossfadeTick(media);
     });
     media.addEventListener("progress", () => {
       if (!isActive() || !media.buffered.length) return;
@@ -1219,6 +1255,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     quality: toQuality(saved.quality),
     sleep: null,
     evenVolume: saved.evenVolume ?? true,
+    crossfade: saved.crossfade ?? false,
     videoQuality: SD,
     autoRadio: saved.autoRadio ?? true,
 
@@ -1575,6 +1612,11 @@ export const usePlayer = create<PlayerState>((set, get) => {
       set({ autoRadio });
     },
 
+    setCrossfade: (crossfade) => {
+      set({ crossfade });
+      if (!crossfade) crossfader?.stop();
+    },
+
     setEvenVolume: (evenVolume) => {
       set({ evenVolume });
       const id = loaded?.media;
@@ -1626,6 +1668,10 @@ if (typeof ResizeObserver !== "undefined") {
 
 audio.volume = videoEl.volume = usePlayer.getState().volume;
 audio.muted = videoEl.muted = usePlayer.getState().muted;
+// Paused (or handed to another device) during a fade: the old track's tail goes quiet too.
+usePlayer.subscribe((s, prev) => {
+  if ((s.status === "paused" && prev.status !== "paused") || (s.remote && !prev.remote)) crossfader?.stop();
+});
 standbyVideo().muted = true;
 
 export const selectCurrent = (s: PlayerState): Track | null => s.queue[s.index] ?? null;
@@ -1667,6 +1713,7 @@ function persist() {
     quality: s.quality,
     autoRadio: s.autoRadio,
     evenVolume: s.evenVolume,
+    crossfade: s.crossfade,
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
