@@ -301,7 +301,8 @@ function createMainWindow(url: string): BrowserWindow {
   });
 
   win.once("ready-to-show", () => {
-    if (state.maximized) win.maximize();
+    // Always starts maximized; the saved size is what "Restore down" goes back to.
+    win.maximize();
     win.show();
     // Windows needs time to create the taskbar button after the window is shown.
     // Registering the toolbar while the window is hidden can leave it invisible.
