@@ -71,9 +71,9 @@ export function BackButton({ fallback, label }: { fallback: string; label?: stri
     <button
       type="button"
       onClick={() => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate(fallback))}
-      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-fg-2 hover:bg-surface-3 hover:text-fg"
+      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-3 px-3.5 text-sm font-semibold text-fg ring-1 ring-line hover:bg-surface-4 focus-visible:outline-2 focus-visible:outline-accent active:scale-95"
     >
-      <ArrowLeftIcon size={16} /> {label ?? t.common.back}
+      <ArrowLeftIcon size={16} weight="bold" /> {label ?? t.common.back}
     </button>
   );
 }
