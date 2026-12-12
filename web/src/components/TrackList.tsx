@@ -108,13 +108,15 @@ const TrackRow = memo(function TrackRow({
       className={cn(
         "group relative grid items-center gap-3 rounded-xl px-2 py-1.5 transition-colors duration-150 select-none hover:bg-surface-2 md:px-3 [-webkit-touch-callout:none]",
         unavailable && "opacity-40",
+        // Narrow: the heart and duration, then the "..." button where there's no long press (a mouse).
+        checks ? (touch ? "grid-cols-[auto_auto_1fr_auto]" : "grid-cols-[auto_auto_1fr_auto_auto]") : touch ? "grid-cols-[auto_1fr_auto]" : "grid-cols-[auto_1fr_auto_auto]",
         checks
           ? showAlbum
-            ? "grid-cols-[auto_auto_1fr_auto] md:grid-cols-[auto_28px_auto_1fr_auto_auto] lg:grid-cols-[auto_28px_auto_minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]"
-            : "grid-cols-[auto_auto_1fr_auto] md:grid-cols-[auto_28px_auto_1fr_auto_auto]"
+            ? "md:grid-cols-[auto_28px_auto_1fr_auto_auto] lg:grid-cols-[auto_28px_auto_minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]"
+            : "md:grid-cols-[auto_28px_auto_1fr_auto_auto]"
           : showAlbum
-            ? "grid-cols-[auto_1fr_auto] md:grid-cols-[28px_auto_1fr_auto_auto] lg:grid-cols-[28px_auto_minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]"
-            : "grid-cols-[auto_1fr_auto] md:grid-cols-[28px_auto_1fr_auto_auto]",
+            ? "md:grid-cols-[28px_auto_1fr_auto_auto] lg:grid-cols-[28px_auto_minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]"
+            : "md:grid-cols-[28px_auto_1fr_auto_auto]",
       )}
     >
       <button
@@ -172,20 +174,21 @@ const TrackRow = memo(function TrackRow({
         </p>
       )}
 
-      <div className="relative z-10 hidden items-center gap-1 md:flex">
+      {/* The heart: a song into Favorites at a tap, without playing it (the row's own button is under it). */}
+      <div className="relative z-10 flex items-center gap-0.5 md:gap-1">
         <button
           type="button"
           onClick={() => void toggleFavorite(track)}
           aria-label={isFavorite ? t.common.removeFromFavorites : t.common.addToFavorites}
           title={isFavorite ? t.common.removeFromFavorites : t.common.addToFavorites}
           className={cn(
-            "grid size-8 place-items-center rounded-full transition-[opacity,transform] active:scale-90",
-            isFavorite ? "text-accent-text" : "text-fg-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-fg",
+            "grid size-9 place-items-center rounded-full transition-[color,transform] active:scale-90 md:size-8",
+            isFavorite ? "text-accent-text" : "text-fg-3 hover:text-fg focus-visible:text-fg",
           )}
         >
           <HeartIcon size={17} weight={isFavorite ? "fill" : "regular"} />
         </button>
-        <span className="pointer-events-none w-11 text-right font-mono text-[13px] text-fg-3 tabular-nums">
+        <span className="pointer-events-none w-10 text-right font-mono text-[13px] text-fg-3 tabular-nums md:w-11">
           {track.duration ? formatTime(track.duration) : ""}
         </span>
       </div>
