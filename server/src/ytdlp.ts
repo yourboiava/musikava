@@ -143,9 +143,18 @@ export function withYoutubeArg(extra: string[], arg: string): string[] {
   return [...out, "--extractor-args", `youtube:${arg}`];
 }
 
+/**
+ * The YouTube clients yt-dlp asks for the streams the server passes on (audio, SD video): TV's simple client first,
+ * its own defaults after. From a VPN's address the defaults' URLs were refused when fetched (403 on every format, 2
+ * videos in 3) where TV's played at once; a refused URL meant a second resolution and YouTube holding the stream
+ * back, 15 to 20 seconds. Downloads keep yt-dlp's own clients (it fetches those itself). An admin's own player_client
+ * in YTDLP_EXTRA_ARGS stays as it is.
+ */
+export const PLAYER_CLIENTS = "player_client=tv_simply,default";
+
 interface RunOptions {
   /** Joined to the youtube extractor arguments (see withYoutubeArg). */
-  youtubeArg?: string;
+  youtubeArgs?: string[];
   /** Stops the run: out of the line if it's still waiting, the process ended if it's running. */
   signal?: AbortSignal;
 }
@@ -158,7 +167,7 @@ async function run(args: string[], timeoutMs: number, lane: Lane = "quick", opts
   }
   const done = await turn(lane, opts.signal);
   try {
-    const extra = opts.youtubeArg ? withYoutubeArg(config.ytdlpExtraArgs, opts.youtubeArg) : config.ytdlpExtraArgs;
+    const extra = (opts.youtubeArgs ?? []).reduce(withYoutubeArg, config.ytdlpExtraArgs);
     return await spawnYtdlp(ytdlp, env, [...extra, ...args], timeoutMs, opts.signal);
   } finally {
     done();
@@ -364,7 +373,9 @@ export function resolveStreams(id: string): Promise<Resolved> {
   const inflight = cache.get(id);
   if (inflight) return inflight;
 
-  const job = run(["-J", "--no-playlist", "--no-warnings", `https://www.youtube.com/watch?v=${id}`], RESOLVE_TIMEOUT_MS)
+  const job = run(["-J", "--no-playlist", "--no-warnings", `https://www.youtube.com/watch?v=${id}`], RESOLVE_TIMEOUT_MS, "quick", {
+    youtubeArgs: [PLAYER_CLIENTS],
+  })
     .then((stdout): Resolved => {
       const info = JSON.parse(stdout) as { title: string; duration?: number; formats: RawFormat[] };
       const audio = pickAudio(info.formats);
@@ -593,7 +604,8 @@ export async function downloadVideo(id: string, wanted: number, signal?: AbortSi
         "download",
         // YouTube's formats as pieces of 10 MB (DASH), so -N fetches several at once: a plain HTTPS format downloads
         // as one sequence of requests, whatever -N says, and a 1080p video took minutes behind a slow connection.
-        { youtubeArg: "formats=dashy", signal: stop.signal },
+        // Its own clients here: with TV's first, some downloads stopped on a missing piece ("fragment 1 not found").
+        { youtubeArgs: ["formats=dashy"], signal: stop.signal },
       ),
     )
     .then(async () => {
