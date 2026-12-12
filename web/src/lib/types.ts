@@ -219,6 +219,8 @@ export interface ArtistPage {
   shelves?: ArtistShelf[];
   /** The artist's mix on YouTube Music (api.mix), null or missing when there is none (older servers). */
   mix?: string | null;
+  /** The albums' first-release years (MusicBrainz) still on their way: the page asks again in a moment. */
+  yearsPending?: boolean;
 }
 
 /** A shelf of an artist page: videos (live performances too), playlists or artists; `more`: its "See all". */

@@ -69,6 +69,8 @@ export interface ArtistPage {
   shelves: ArtistShelf[];
   /** The artist's mix (their songs and similar artists', see `mix`), null when YouTube Music has none. */
   mix: string | null;
+  /** MusicBrainz's first-release years still on their way: asked again in a moment, the albums come in their order. */
+  yearsPending?: boolean;
 }
 
 /**
@@ -130,17 +132,43 @@ const MAX_GENRE_TRACKS = 150;
 const MAX_HITS = 50;
 const MAX_PLAYLIST_TRACKS = 200;
 
-/** Time-boxed memo: these pages change slowly, and going back and forth between them should be instant. */
-function cached<T>(ttl: number, load: (key: string) => Promise<T>): (key: string) => Promise<T> {
-  const memo = new Map<string, { at: number; value: Promise<T> }>();
+/**
+ * Time-boxed memo: these pages change slowly, and going back and forth between them should be instant. With
+ * `staleFor`, a value past its time is still given at once (up to that much longer) while a fresh one loads behind it.
+ */
+export function cached<T>(ttl: number, load: (key: string) => Promise<T>, staleFor = 0): (key: string) => Promise<T> {
+  const memo = new Map<string, { at: number; value: Promise<T>; refreshing?: boolean }>();
+  const start = (key: string) => {
+    const value = load(key);
+    value.then(
+      () => {
+        memo.delete(key);
+        memo.set(key, { at: Date.now(), value });
+        if (memo.size > 200) memo.delete(memo.keys().next().value!);
+      },
+      // Failures are not cached, so the next visit tries again; a stale value stays in their place.
+      () => {
+        const hit = memo.get(key);
+        if (hit?.value === value) memo.delete(key);
+        else if (hit) hit.refreshing = false;
+      },
+    );
+    return value;
+  };
   return (key) => {
     const hit = memo.get(key);
-    if (hit && Date.now() - hit.at < ttl) return hit.value;
-    if (memo.size > 200) memo.delete(memo.keys().next().value!);
-    const value = load(key);
+    const age = hit ? Date.now() - hit.at : Infinity;
+    if (hit && age < ttl) return hit.value;
+    if (hit && age < ttl + staleFor) {
+      if (!hit.refreshing) {
+        hit.refreshing = true;
+        start(key);
+      }
+      return hit.value;
+    }
+    const value = start(key);
     memo.set(key, { at: Date.now(), value });
-    // Failures are not cached, so the next visit tries again.
-    value.catch(() => memo.get(key)?.value === value && memo.delete(key));
+    if (memo.size > 200) memo.delete(memo.keys().next().value!);
     return value;
   };
 }
@@ -508,48 +536,54 @@ const artistSongsOf = cached(30 * MINUTE, async (key): Promise<Track[]> => {
  */
 export const artistSongs = (id: string, lang: Lang) => artistSongsOf(keyOf(lang, id));
 
-const artistPage = cached(30 * MINUTE, async (key): Promise<ArtistPage> => {
-  const { lang, id } = parseKey(key);
-  const page = await withClient((yt) => yt.music.getArtist(id), lang).catch(() => {
-    throw new HttpError(502, msg("artistUnavailable"));
-  });
-  const header: any = page.header;
-  // Album shelves are told apart by what they hold, not by their (translated) titles: albums come first, then singles.
-  const releaseShelves: any[] = page.sections.filter((s: any) => itemsOf(s).some((i) => i.item_type === "album"));
-  const [tracks, albums] = await Promise.all([
-    rankedSongs(page, lang),
-    releaseShelves[0] ? allAlbums(releaseShelves[0], lang) : Promise.resolve([]),
-  ]);
-  const banner = (header?.thumbnail?.contents ?? header?.thumbnail ?? [])[0]?.url;
-  const name = text(header?.title);
-  if (!name && !tracks.length) throw new HttpError(404, msg("artistNotFound"));
-  // The header's "Radio" button: the same mix YouTube lists among the artist's results ("Mix - Name").
-  const mixId = header?.start_radio_button?.endpoint?.payload?.playlistId;
-  const mix = typeof mixId === "string" && MIX_ID.test(mixId) ? mixId : null;
-  const shelves = artistShelves(page.sections);
-  // YouTube Music leaves out "Live performances" and "Fans might also like" for many artists: made here instead.
-  // Live: a second shelf of videos (the first is the music videos); its title can't tell, it's translated.
-  const [live, fans] = await Promise.all([
-    shelves.filter((s) => s.kind === "videos").length < 2 ? liveVideos(id, name, lang) : null,
-    shelves.some((s) => s.kind === "artists") || !mix ? null : fansAlsoLike(id, mix, lang),
-  ]);
-  if (live) {
-    const after = shelves.findIndex((s) => s.kind === "videos");
-    shelves.splice(after + 1, 0, { kind: "videos", title: tr(lang, msg("liveShelf")), tracks: live });
-  }
-  if (fans) shelves.push({ kind: "artists", title: tr(lang, msg("fansShelf")), artists: fans });
-  return {
-    id,
-    name,
-    description: text(header?.description),
-    banner: typeof banner === "string" && banner.startsWith("https://") ? banner : "",
-    tracks,
-    albums,
-    singles: releaseShelves[1] ? albumCards(itemsOf(releaseShelves[1])) : [],
-    shelves,
-    mix,
-  };
-});
+/** Kept fresh 30 minutes; after that, for a day, shown at once while it's asked again behind. */
+const artistPage = cached(
+  30 * MINUTE,
+  async (key): Promise<ArtistPage> => {
+    const { lang, id } = parseKey(key);
+    const page = await withClient((yt) => yt.music.getArtist(id), lang).catch(() => {
+      throw new HttpError(502, msg("artistUnavailable"));
+    });
+    const header: any = page.header;
+    // Album shelves are told apart by what they hold, not by their (translated) titles: albums come first, then singles.
+    const releaseShelves: any[] = page.sections.filter((s: any) => itemsOf(s).some((i) => i.item_type === "album"));
+    const banner = (header?.thumbnail?.contents ?? header?.thumbnail ?? [])[0]?.url;
+    const name = text(header?.title);
+    // The header's "Radio" button: the same mix YouTube lists among the artist's results ("Mix - Name").
+    const mixId = header?.start_radio_button?.endpoint?.payload?.playlistId;
+    const mix = typeof mixId === "string" && MIX_ID.test(mixId) ? mixId : null;
+    const shelves = artistShelves(page.sections);
+    // MusicBrainz's years start now, alongside YouTube: ready sooner, when the page is asked again for them.
+    if (name) releaseYears(name).catch(() => {});
+    // YouTube Music leaves out "Live performances" and "Fans might also like" for many artists: made here instead,
+    // asked together with the songs and albums. Live: a second shelf of videos (the first is the music videos); its
+    // title can't tell, it's translated.
+    const [tracks, albums, live, fans] = await Promise.all([
+      rankedSongs(page, lang),
+      releaseShelves[0] ? allAlbums(releaseShelves[0], lang) : Promise.resolve([]),
+      shelves.filter((s) => s.kind === "videos").length < 2 ? liveVideos(id, name, lang) : null,
+      shelves.some((s) => s.kind === "artists") || !mix ? null : fansAlsoLike(id, mix, lang),
+    ]);
+    if (!name && !tracks.length) throw new HttpError(404, msg("artistNotFound"));
+    if (live) {
+      const after = shelves.findIndex((s) => s.kind === "videos");
+      shelves.splice(after + 1, 0, { kind: "videos", title: tr(lang, msg("liveShelf")), tracks: live });
+    }
+    if (fans) shelves.push({ kind: "artists", title: tr(lang, msg("fansShelf")), artists: fans });
+    return {
+      id,
+      name,
+      description: text(header?.description),
+      banner: typeof banner === "string" && banner.startsWith("https://") ? banner : "",
+      tracks,
+      albums,
+      singles: releaseShelves[1] ? albumCards(itemsOf(releaseShelves[1])) : [],
+      shelves,
+      mix,
+    };
+  },
+  24 * 60 * MINUTE,
+);
 
 /** `more` for the first page of YouTube's search, after YouTube Music's own list. */
 const SEARCH_START = "search-start";
@@ -675,14 +709,19 @@ const releaseYears = cached(7 * 24 * 60 * MINUTE, async (name): Promise<Dated[]>
   return (await releasesOf(found.id)).map((r: BrainzRelease) => ({ title: plainTitle(r.title), year: r.year }));
 });
 
-/** How long an artist page waits for MusicBrainz the first time; later visits find the years cached. */
-const YEARS_WAIT_MS = 2500;
+/**
+ * How long an artist page waits for MusicBrainz: hardly at all (its queue goes a request a second, a first visit
+ * would wait seconds). Not there yet, the page says so and the app asks again (`yearsPending`).
+ */
+const YEARS_WAIT_MS = 50;
 
-/** The artist's albums and singles dated by their first release. Untouched when MusicBrainz is slow or knows another artist. */
+/** The artist's albums and singles dated by their first release. Untouched when MusicBrainz fails or knows another artist. */
 async function datedByFirstRelease(page: ArtistPage): Promise<ArtistPage> {
   if (!page.name) return page;
-  const timer = new Promise<null>((done) => setTimeout(done, YEARS_WAIT_MS, null));
+  const pending = Symbol();
+  const timer = new Promise<typeof pending>((done) => setTimeout(done, YEARS_WAIT_MS, pending));
   const releases = await Promise.race([releaseYears(page.name).catch(() => null), timer]);
+  if (releases === pending) return { ...page, yearsPending: true };
   if (!releases?.length) return page;
   // Same name, another artist: none of the titles match.
   const titles = new Set(releases.map((r) => r.title));
@@ -706,6 +745,16 @@ const mixPage = cached(30 * MINUTE, async (key): Promise<Track[]> => {
 export const mix = (id: string, lang: Lang) => mixPage(keyOf(lang, id));
 
 export const artist = async (id: string, lang: Lang) => datedByFirstRelease(await artistPage(keyOf(lang, id)));
+
+/**
+ * The followed artists' pages (and their years) loaded in the background, so opening one is instant. Two at a time:
+ * more would slow down the songs playing meanwhile.
+ */
+export async function warmArtists(ids: readonly string[], lang: Lang): Promise<void> {
+  for (let i = 0; i < ids.length; i += 2) {
+    await Promise.allSettled(ids.slice(i, i + 2).map((id) => artistPage(keyOf(lang, id))));
+  }
+}
 
 /** An album's tracks in order. Its tracks carry no cover or artist of their own: they get the album's. */
 const albumPage = cached(60 * MINUTE, async (key): Promise<AlbumPage> => {

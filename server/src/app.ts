@@ -22,6 +22,7 @@ import {
   artist,
   artistSongs,
   artistVideos,
+  warmArtists,
   GENRE_ID,
   genre,
   genreArtists,
@@ -71,7 +72,7 @@ import { proxyStream, serveFile, serveHead } from "./stream.js";
 import { syncHub, type LibraryPart } from "./sync.js";
 import { FILE_ID, sanitizeEdits, serverFiles, type Who } from "./serverFiles.js";
 import { Readable } from "node:stream";
-import { langOf, msg, tr } from "./i18n.js";
+import { langOf, msg, tr, type Lang } from "./i18n.js";
 import { searchLive } from "./live.js";
 import { serveLive } from "./liveStream.js";
 import { podcast, searchPodcasts } from "./podcasts.js";
@@ -297,6 +298,8 @@ const APP_LANGS = new Set(["en", "pt-BR", "it", "vi", "de", "fr", "es"]);
 const PROFILE_RANGE_MS = 91 * 24 * 3600_000;
 /** How long the profile's suggestions are kept before they're worked out again. */
 const DISCOVER_MS = 24 * 3600_000;
+/** How often the followed artists' pages are loaded again behind Home (their pages are shown stale up to a day). */
+const WARM_ARTISTS_MS = 6 * 3600_000;
 
 /** The device a request comes from (sync.ts's id for it), as the web app says in a header. */
 function deviceOf(req: FastifyRequest): string | undefined {
@@ -709,11 +712,21 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     return { mixes };
   });
 
+  // The followed artists' pages, loaded behind Home (which asks for "Discover your artists") every few hours.
+  const warmed = new Map<string, number>();
+  const warm = (who: string, ids: string[], lang: Lang) => {
+    const key = `${who}:${lang}`;
+    if (Date.now() - (warmed.get(key) ?? 0) < WARM_ARTISTS_MS) return;
+    warmed.set(key, Date.now());
+    void warmArtists(ids, lang);
+  };
+
   /** Discover your artists: today's mix of the followed artists' songs one hasn't heard, the same on every device. */
   app.get("/api/your-artists", async (req) => {
     const lib = libOf(req);
     const [l, plays] = await Promise.all([lib.getLibraryLite(), lib.topPlays(0, YOUR_ARTISTS_PLAYS)]);
     const lang = langOf(req);
+    warm(String(req.user?.id ?? DEFAULT_USER), l.artists.map((a) => a.id), lang);
     const tracks = await yourArtistsMix(
       String(req.user?.id ?? DEFAULT_USER),
       { plays: plays.map((p) => ({ track: p.track, count: p.count })), artists: l.artists },

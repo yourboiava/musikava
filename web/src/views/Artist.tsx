@@ -92,6 +92,9 @@ function MixCard({ id, name, art }: { id: string; name: string; art: string }) {
  * then albums, singles and the page's other shelves (videos, live performances, playlists, similar artists),
  * and the bio at the end.
  */
+const YEARS_RETRY_MS = 2500;
+const YEARS_TRIES = 8;
+
 export default function Artist() {
   const { id = "" } = useParams();
   const location = useLocation();
@@ -113,7 +116,30 @@ export default function Artist() {
     void toggleArtist({ id, name: page.data.name || name, thumb: art, art, savedAt: Date.now() });
   };
 
-  const data = page.status === "ok" ? page.data : null;
+  // The albums' years not there yet: asked again a few times, the albums then shown in the order of their first release.
+  const first = page.status === "ok" ? page.data : null;
+  const [dated, setDated] = useState<ArtistPage | null>(null);
+  useEffect(() => {
+    if (!first?.yearsPending) return;
+    const ctl = new AbortController();
+    let tries = 0;
+    const every = setInterval(() => {
+      if (++tries > YEARS_TRIES) return clearInterval(every);
+      api.artist(id, ctl.signal).then(
+        (p) => {
+          if (p.yearsPending) return;
+          clearInterval(every);
+          setDated(p);
+        },
+        () => {},
+      );
+    }, YEARS_RETRY_MS);
+    return () => {
+      clearInterval(every);
+      ctl.abort();
+    };
+  }, [first]);
+  const data = dated?.id === id ? dated : first;
   const tracks = data?.tracks ?? [];
 
   // Opened on the artist's name, the banner above it out of view: scrolling up shows the picture whole.
