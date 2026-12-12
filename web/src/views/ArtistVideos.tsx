@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { useLocation, useParams } from "react-router";
 import { IconButton, PlayDisc } from "../components/IconButton";
 import { BackButton, PageHeader } from "../components/Page";
-import { SelectableTrackList } from "../components/Selection";
+import { VideoTile } from "../components/Shelves";
 import { MoreOnScroll, usePagedSearch, type FetchPage } from "../hooks/usePagedSearch";
 import { useT } from "../i18n";
 import { api } from "../lib/api";
@@ -13,8 +13,8 @@ import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
 
 /**
- * An artist's videos (or live performances) in full, from their shelf's "See all": YouTube Music's list first, then
- * more found on YouTube as the list is scrolled, for as long as there are more.
+ * An artist's videos (or live performances) in full, from their shelf's "See all", as wide tiles with the picture
+ * large: YouTube Music's list first, then more found on YouTube as the list is scrolled, for as long as there are more.
  */
 export default function ArtistVideos() {
   const { id = "", kind: rawKind } = useParams();
@@ -44,7 +44,13 @@ export default function ArtistVideos() {
       )}
       {paged.items === null && !paged.failed && <p className="px-4 text-sm text-fg-3 md:px-6">{t.common.loading}</p>}
       {paged.failed && <p className="px-4 text-sm text-fg-2 md:px-6">{t.podcasts.tryAgain}</p>}
-      {tracks.length > 0 && <SelectableTrackList tracks={tracks} />}
+      {tracks.length > 0 && (
+        <ul className="grid grid-cols-1 gap-5 px-4 sm:grid-cols-2 md:px-6 lg:grid-cols-3 xl:grid-cols-4">
+          {tracks.map((v, i) => (
+            <VideoTile key={`${i}:${v.id}`} tracks={tracks} index={i} />
+          ))}
+        </ul>
+      )}
       <MoreOnScroll paged={paged} />
     </div>
   );

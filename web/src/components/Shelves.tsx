@@ -16,30 +16,38 @@ export function Shelf({ title, action, children }: { title: string; action?: Rea
   );
 }
 
+/** A video as a wide tile, its picture large; it plays `tracks` from this one on. */
+export function VideoTile({ tracks, index, className }: { tracks: Track[]; index: number; className?: string }) {
+  const playFrom = usePlayer((s) => s.playFrom);
+  const v = tracks[index]!;
+  return (
+    <li className={className}>
+      <button type="button" onClick={() => playFrom(tracks, index)} className="group flex w-full flex-col gap-2 text-left">
+        <span className="relative block overflow-hidden rounded-[14px]">
+          <Artwork
+            src={v.art}
+            fallback={v.thumb}
+            className="aspect-video w-full transition-transform duration-300 ease-out-expo group-hover:scale-[1.04]"
+          />
+          <span className="absolute inset-0 grid place-items-center bg-black/35 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            <PlayIcon size={28} weight="fill" />
+          </span>
+        </span>
+        <span className="min-w-0">
+          <span className="line-clamp-2 text-sm font-semibold">{v.title}</span>
+          {v.artist && <span className="block truncate text-xs text-fg-2">{v.artist}</span>}
+        </span>
+      </button>
+    </li>
+  );
+}
+
 /** Videos as wide tiles; a tile plays the shelf from that video on. */
 export function VideoShelf({ title, tracks, action }: { title: string; tracks: Track[]; action?: ReactNode }) {
-  const playFrom = usePlayer((s) => s.playFrom);
   return (
     <Shelf title={title} action={action}>
       {tracks.map((v, i) => (
-        <li key={v.id} className="w-56 shrink-0 snap-start md:w-64">
-          <button type="button" onClick={() => playFrom(tracks, i)} className="group flex w-full flex-col gap-2 text-left">
-            <span className="relative block overflow-hidden rounded-[14px]">
-              <Artwork
-                src={v.art}
-                fallback={v.thumb}
-                className="aspect-video w-full transition-transform duration-300 ease-out-expo group-hover:scale-[1.04]"
-              />
-              <span className="absolute inset-0 grid place-items-center bg-black/35 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                <PlayIcon size={28} weight="fill" />
-              </span>
-            </span>
-            <span className="min-w-0">
-              <span className="line-clamp-2 text-sm font-semibold">{v.title}</span>
-              {v.artist && <span className="block truncate text-xs text-fg-2">{v.artist}</span>}
-            </span>
-          </button>
-        </li>
+        <VideoTile key={v.id} tracks={tracks} index={i} className="w-56 shrink-0 snap-start md:w-64" />
       ))}
     </Shelf>
   );
