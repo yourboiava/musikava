@@ -4,6 +4,8 @@
     <string name="playback_play">Riproduci</string>
     <string name="playback_pause">Pausa</string>
     <string name="playback_next">Successivo</string>
+    <string name="playback_back10">Indietro di 10 secondi</string>
+    <string name="playback_forward10">Avanti di 10 secondi</string>
     <string name="playback_previous">Precedente</string>
     <string name="car_open_app">Apri Musikava sul telefono</string>
     <string name="car_open_app_hint">Si apre da solo se lo consenti in Impostazioni, Android Auto, o appena sblocchi il telefono</string>

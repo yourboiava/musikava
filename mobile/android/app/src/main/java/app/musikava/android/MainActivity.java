@@ -1,6 +1,8 @@
 package app.musikava.android;
 
 import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
+import android.graphics.drawable.Icon;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -14,6 +16,8 @@ import androidx.activity.SystemBarStyle;
 import androidx.annotation.RequiresApi;
 import com.getcapacitor.BridgeActivity;
 import java.util.regex.Matcher;
+import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Pattern;
 
 public class MainActivity extends BridgeActivity {
@@ -28,10 +32,34 @@ public class MainActivity extends BridgeActivity {
 
     @RequiresApi(Build.VERSION_CODES.O)
     private PictureInPictureParams pipParams() {
-        PictureInPictureParams.Builder b = new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9));
+        PictureInPictureParams.Builder b = new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).setActions(pipActions());
         // Android 12 and later go into the window on their own, smoothly, from the home gesture too.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setAutoEnterEnabled(videoPlaying);
         return b.build();
+    }
+
+    /**
+     * The window's buttons: previous, -10 s, play or pause, +10 s, next. Most phones allow only 3 there: then -10 s,
+     * play or pause, +10 s (previous and next stay in the notification and on the lock screen).
+     */
+    @RequiresApi(Build.VERSION_CODES.O)
+    private List<RemoteAction> pipActions() {
+        RemoteAction previous = pipAction(R.drawable.ic_media_previous, R.string.playback_previous, "previous");
+        RemoteAction back = pipAction(R.drawable.ic_media_back10, R.string.playback_back10, PlaybackService.SKIP_BACK);
+        RemoteAction playPause = videoPlaying
+            ? pipAction(R.drawable.ic_media_pause, R.string.playback_pause, "pause")
+            : pipAction(R.drawable.ic_media_play, R.string.playback_play, "play");
+        RemoteAction forward = pipAction(R.drawable.ic_media_forward10, R.string.playback_forward10, PlaybackService.SKIP_FORWARD);
+        RemoteAction next = pipAction(R.drawable.ic_media_next, R.string.playback_next, "next");
+        return getMaxNumPictureInPictureActions() >= 5
+            ? Arrays.asList(previous, back, playPause, forward, next)
+            : Arrays.asList(back, playPause, forward);
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private RemoteAction pipAction(int icon, int label, String name) {
+        String text = getString(label);
+        return new RemoteAction(Icon.createWithResource(this, icon), text, text, PlaybackService.command(this, name));
     }
 
     void videoChanged(boolean on) {

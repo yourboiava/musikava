@@ -512,11 +512,7 @@ public class PlaybackService extends MediaBrowserService {
 
                 @Override
                 public void onSeekTo(long positionMs) {
-                    // Show the new position right away; the app confirms it once the audio gets there.
-                    state.positionMs = positionMs;
-                    state.positionAt = SystemClock.elapsedRealtime();
-                    render();
-                    emit("seek", positionMs / 1000.0);
+                    seekTo(positionMs);
                 }
 
                 @Override
@@ -634,6 +630,8 @@ public class PlaybackService extends MediaBrowserService {
             }
             if (name.equals("dismiss")) {
                 if (!state.playing) stopSelf();
+            } else if (name.equals(SKIP_BACK) || name.equals(SKIP_FORWARD)) {
+                seekTo(state.currentPositionMs() + (name.equals(SKIP_BACK) ? -SKIP_MS : SKIP_MS));
             } else {
                 emit(name, -1);
             }
@@ -837,8 +835,27 @@ public class PlaybackService extends MediaBrowserService {
     }
 
     private PendingIntent command(String name) {
-        Intent intent = new Intent(this, PlaybackService.class).setAction(ACTION + name).putExtra(EXTRA_SECRET, SECRET);
-        return PendingIntent.getService(this, name.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return command(this, name);
+    }
+
+    /** A button's press sent to this service (the notification's, the video window's in MainActivity). */
+    static PendingIntent command(Context context, String name) {
+        Intent intent = new Intent(context, PlaybackService.class).setAction(ACTION + name).putExtra(EXTRA_SECRET, SECRET);
+        return PendingIntent.getService(context, name.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** The video window's -10 s and +10 s. */
+    static final String SKIP_BACK = "back10";
+    static final String SKIP_FORWARD = "forward10";
+    private static final long SKIP_MS = 10_000;
+
+    /** To a point of the track (within it); shown right away, the app confirms it once the audio gets there. */
+    private void seekTo(long positionMs) {
+        long to = Math.max(0, state.durationMs > 0 ? Math.min(positionMs, state.durationMs - 1000) : positionMs);
+        state.positionMs = to;
+        state.positionAt = SystemClock.elapsedRealtime();
+        render();
+        emit("seek", to / 1000.0);
     }
 
     private PendingIntent openApp() {
