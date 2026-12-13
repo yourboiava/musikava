@@ -234,6 +234,41 @@ export const useDevices = create<DevicesState>((set, get) => {
   let volumeHeld: { volume: number; until: number } | null = null;
   /** The device this one controls, and what it last said. */
   let target: Device | null = null;
+
+  /**
+   * Devices in step: when this one isn't playing, it takes what another of the account's devices played after it (its
+   * queue, track and place, paused), so opening or connecting it finds what was heard last, not its own old track.
+   * `mineAt`: when this device last played or changed track, or took another's (kept across starts).
+   */
+  const MINE_KEY = "musikava:playedAt";
+  let mineAt = Number(localStorage.getItem(MINE_KEY)) || 0;
+  const markMine = (at: number) => {
+    mineAt = at;
+    try {
+      localStorage.setItem(MINE_KEY, String(at));
+    } catch {
+      /* this session only */
+    }
+  };
+  const catchUp = (devices: Device[]) => {
+    const p = usePlayer.getState();
+    if (p.status === "playing" || p.status === "loading") return;
+    const latest = devices
+      .filter((d) => d.id !== me && d.state?.track && d.state.at > mineAt)
+      .sort((a, b) => b.state!.at - a.state!.at)[0];
+    const s = latest?.state;
+    if (!latest || !s?.track) return;
+    const known = queues.get(latest.id);
+    const queue = known?.tracks.length ? known.tracks : [s.track];
+    let index = known ? s.index - known.offset : 0;
+    if (queue[index]?.id !== s.track.id) index = Math.max(0, queue.findIndex((t) => t.id === s.track!.id));
+    markMine(s.at);
+    // Already the same here (taken from it, or it from here): nothing to do, nor to report back (no ping-pong).
+    const position = positionOf(s);
+    if (p.queue[p.index]?.id === s.track.id && Math.abs(p.position - position) < 3) return;
+    usePlayer.getState().adopt(queue, index, position, s.shuffle, s.repeat);
+  };
+  let lastDevices: Device[] = [];
   let ticker = 0;
   let staleTimer = 0;
 
@@ -631,13 +666,21 @@ export const useDevices = create<DevicesState>((set, get) => {
         }));
         const active = m.active ?? null;
         set({ status: "on", active, devices });
+        lastDevices = devices;
         for (const id of queues.keys()) if (!devices.some((d) => d.id === id)) queues.delete(id);
         // Another device is the active one: this one shows it and controls it.
         target = (active !== me && devices.find((d) => d.id === active)) || null;
         stillFresh();
+        catchUp(devices);
       } else if (m.type === "queue" && m.device && Array.isArray(m.queue)) {
         queues.set(m.device, { tracks: m.queue, offset: m.offset ?? 0 });
         if (target?.id === m.device) show();
+        // Its queue came after its state: taken again with the whole queue, not just the track.
+        const d = lastDevices.find((x) => x.id === m.device);
+        if (d?.state && d.state.at === mineAt) {
+          markMine(d.state.at - 1);
+          catchUp(lastDevices);
+        }
       } else if (m.type === "library") {
         libraryChanged(m.parts, m.history);
       } else if (m.type === "pause") {
@@ -701,6 +744,8 @@ export const useDevices = create<DevicesState>((set, get) => {
       failures = 0;
       unsubscribe = usePlayer.subscribe((s, prev) => {
         if (s.queue !== prev.queue || s.index !== prev.index) reportQueue();
+        // Played here (or another track here): this device is the latest, until another plays after it.
+        if ((s.status === "playing" && prev.status !== "playing") || (s.status === "playing" && s.index !== prev.index)) markMine(Date.now());
         if (
           s.index !== prev.index ||
           s.queue !== prev.queue ||

@@ -83,7 +83,20 @@ function useTick(on: boolean) {
   }, [on]);
 }
 
-function DeviceRow({ device, me, active, onPick }: { device: Device; me: boolean; active: boolean; onPick: () => void }) {
+/** `sameTrack`: every device has the same track (devices in step): it isn't repeated on each row. */
+function DeviceRow({
+  device,
+  me,
+  active,
+  sameTrack,
+  onPick,
+}: {
+  device: Device;
+  me: boolean;
+  active: boolean;
+  sameTrack: boolean;
+  onPick: () => void;
+}) {
   const t = useT();
   const s = device.state;
   const Icon = device.form === "phone" ? DeviceMobileIcon : DesktopIcon;
@@ -113,13 +126,15 @@ function DeviceRow({ device, me, active, onPick }: { device: Device; me: boolean
             {device.name}
             {me && <span className="font-normal text-fg-3"> ({t.devices.thisDevice})</span>}
           </span>
-          <span className="block truncate text-xs text-fg-2">
-            {s?.track
-              ? `${playing ? "" : `${t.devices.paused}: `}${s.track.title}${s.track.artist ? ` - ${s.track.artist}` : ""}`
-              : t.devices.idle}
-          </span>
+          {!sameTrack && (
+            <span className="block truncate text-xs text-fg-2">
+              {s?.track
+                ? `${playing ? "" : `${t.devices.paused}: `}${s.track.title}${s.track.artist ? ` - ${s.track.artist}` : ""}`
+                : t.devices.idle}
+            </span>
+          )}
         </span>
-        {s?.track && (
+        {s?.track && !sameTrack && (
           <span className="shrink-0 font-mono text-xs text-fg-3 tabular-nums">
             {formatTime(positionOf(s))}
             {s.duration > 0 && ` / ${formatTime(s.duration)}`}
@@ -143,6 +158,7 @@ export function DevicesDialog() {
   useTick(open && devices.some((d) => d.state?.playing));
   // This device first, then the others as they came.
   const list = [...devices].sort((a, b) => Number(b.id === me) - Number(a.id === me));
+  const sameTrack = list.length > 1 && list.every((d) => d.state?.track && d.state.track.id === list[0]!.state?.track?.id);
 
   return (
     <Modal open={open} onClose={() => setOpen(false)} title={t.devices.title}>
@@ -165,6 +181,7 @@ export function DevicesDialog() {
             device={d}
             me={d.id === me}
             active={d.id === active}
+            sameTrack={sameTrack}
             onPick={() => {
               transfer(d.id);
               setOpen(false);

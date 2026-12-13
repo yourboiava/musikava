@@ -195,6 +195,8 @@ interface PlayerState {
   setSleep: (minutes: number | "track" | null) => void;
   /** Another device hands its playback over: its queue, from where it was, playing. */
   takeOver: (queue: Track[], index: number, position: number, shuffle: boolean, repeat: Repeat) => void;
+  /** Another device's queue, track and place, here, paused (devices in step: what was heard last is here too). */
+  adopt: (queue: Track[], index: number, position: number, shuffle: boolean, repeat: Repeat) => void;
 }
 
 // Media elements live outside React so playback survives any re-render or route change.
@@ -1824,6 +1826,16 @@ export const usePlayer = create<PlayerState>((set, get) => {
       // The order comes as the other device had it (shuffled or not); turning shuffle off here keeps it.
       set({ queue: queue.slice(), original: null, shuffle, repeat });
       load(at, { startAt: position });
+    },
+    adopt: (queue, index, position, shuffle, repeat) => {
+      const s = get();
+      if (!queue.length || s.status === "playing" || s.status === "loading") return;
+      const at = Math.min(Math.max(index, 0), queue.length - 1);
+      // Nothing loaded: Play loads the track from this place (toggle), as after a restart.
+      for (const m of [audio, videoEl]) if (!m.paused) m.pause();
+      loaded = null;
+      set({ queue: queue.slice(), original: null, index: at, position, duration: queue[at]!.duration ?? 0, shuffle, repeat, status: "paused", statusText: null });
+      persist();
     },
   };
 });
