@@ -413,8 +413,18 @@ function lookupClip(track: Track): Promise<string | null> {
 let inCar = false;
 /** The track playing, played again as audio when the car connects (set by the player once it exists). */
 let carChanged: () => void = () => {};
+/**
+ * Android app out of sight (the video window closed, Home without the window, the screen off): Android stops a video
+ * in a page that isn't on screen, so the song goes on as audio from where it was; back on screen, as video again.
+ */
+let outOfSight = false;
+const SIGHT_SETTLE_MS = 800;
+/** When the video last stopped without the player asking (Android does it as the page hides, maybe just before). */
+let videoStoppedAt = 0;
+/** The track playing, played again as audio or video when the app goes out of sight or comes back. */
+let sightChanged: () => void = () => {};
 /** Video mode, and a device and moment where a video can play. */
-const videoWanted = (preferVideo: boolean) => preferVideo && capabilities.video && !inCar;
+const videoWanted = (preferVideo: boolean) => preferVideo && capabilities.video && !inCar && !outOfSight;
 
 const needsClipLookup = (track: Track, preferVideo: boolean) =>
   videoWanted(preferVideo) && track.kind === "song" && !clipFor.has(track.id) && !isFile(track.id);
@@ -1325,6 +1335,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       syncPlaybackState();
       // Not asked for by the player: another app took the sound. Wait for it to finish (see interruptedAt).
       const ours = Date.now() - (pausedByUs.get(media) ?? 0) < 2000;
+      if (!ours && wasPlaying && media === videoEl) videoStoppedAt = Date.now();
       if (!ours && wasPlaying && systemMedia?.watchOtherAudio) {
         interruptedAt = Date.now();
         systemMedia.watchOtherAudio(true);
@@ -1376,13 +1387,14 @@ export const usePlayer = create<PlayerState>((set, get) => {
     onError(media);
   }, 2000);
 
-  const reloadIfKindChanged = () => {
+  /** `resume`: it played a moment ago (stopped by Android, not by the person), so it plays on once reloaded. */
+  const reloadIfKindChanged = (resume = false) => {
     const s = get();
     const track = s.queue[s.index];
     if (!track) return;
     set({ videoNote: noteFor(track) });
     if (!loaded || loaded.id !== track.id) return;
-    const wasPlaying = s.status === "playing" || s.status === "loading";
+    const wasPlaying = resume || s.status === "playing" || s.status === "loading";
     if (needsClipLookup(track, s.preferVideo)) return load(s.index, { startAt: s.position, autoplay: wasPlaying });
     const kind = kindFor(track);
     if (loaded.kind === kind && kind === "audio") return;
@@ -1390,7 +1402,12 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (loaded.kind === kind && kind === "video" && videoEl.getAttribute("src")) return changeQuality();
     load(s.index, { startAt: s.position, autoplay: wasPlaying });
   };
-  carChanged = reloadIfKindChanged;
+  carChanged = () => reloadIfKindChanged();
+  sightChanged = () => {
+    const resume = loaded?.kind === "video" && get().status === "paused" && Date.now() - videoStoppedAt < SIGHT_SETTLE_MS + 2000;
+    if (resume) stopWaitingForOthers();
+    reloadIfKindChanged(resume);
+  };
 
   return {
     queue: saved.queue ?? [],
@@ -1949,6 +1966,27 @@ systemMedia?.onCarConnection?.((on) => {
   inCar = on;
   if (on) carChanged();
 });
+
+// Android: out of sight is the page hidden while not in the video window (in it, the video plays on). Settled first:
+// going to the window, the page may hide for a moment before the window says so.
+if (systemMedia?.setVideo) {
+  let inPip = false;
+  let settle = 0;
+  const check = () => {
+    window.clearTimeout(settle);
+    settle = window.setTimeout(() => {
+      const now = document.visibilityState === "hidden" && !inPip;
+      if (now === outOfSight) return;
+      outOfSight = now;
+      sightChanged();
+    }, SIGHT_SETTLE_MS);
+  };
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("musikavaPip", (e) => {
+    inPip = !!(e as Event & { on?: boolean }).on;
+    check();
+  });
+}
 
 if (systemMedia) {
   const p = () => usePlayer.getState();
