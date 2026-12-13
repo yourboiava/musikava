@@ -8,13 +8,13 @@ import { Artwork } from "./Artwork";
 import { IconButton } from "./IconButton";
 import { Modal } from "./Modal";
 
-/** Opens the devices list. Only where devices are in step (https); accent while controlling another device. */
+/** Opens the devices list. Only while connected to the server (https); accent while controlling another device. */
 export function DevicesButton({ size = "sm", className }: { size?: "sm" | "md"; className?: string }) {
   const status = useDevices((s) => s.status);
   const setOpen = useDevices((s) => s.setOpen);
   const controlled = useControlled();
   const t = useT();
-  if (status === "off") return null;
+  if (status !== "on") return null;
   return (
     <IconButton label={t.devices.title} size={size} active={!!controlled} onClick={() => setOpen(true)} className={className}>
       <DevicesIcon size={size === "sm" ? 18 : 22} />

@@ -410,7 +410,7 @@ function SheetViewButton({ target, view, setView }: { target: "queue" | "lyrics"
  */
 function SheetRow({ track, view, setView }: { track: Track; view: SheetView; setView: (v: SheetView) => void }) {
   const t = useT();
-  const hasDevices = useDevices((s) => s.status !== "off");
+  const hasDevices = useDevices((s) => s.status === "on");
   const hasVideo = useVideoAvailable();
   const left = [
     <IconButton key="radio" label={t.trackMenu.startRadio} onClick={() => startRadio(track)}>
