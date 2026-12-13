@@ -102,10 +102,7 @@ export function Slider({
       <div ref={track} className="relative h-1 w-full overflow-hidden rounded-full bg-surface-4 transition-[height] duration-200 group-hover:h-1.5">
         <div className="absolute inset-y-0 left-0 bg-fg-3/40" style={{ width: `${bufPct}%` }} />
         <div
-          className={cn(
-            "absolute inset-y-0 left-0 rounded-full transition-colors",
-            drag !== null ? "bg-accent" : "bg-fg group-hover:bg-accent",
-          )}
+          className="absolute inset-y-0 left-0 rounded-full bg-accent"
           style={{ width: `${pct}%` }}
         />
       </div>

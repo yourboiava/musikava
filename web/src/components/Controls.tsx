@@ -500,7 +500,7 @@ export function ModeSwitch({ className, compact = false }: { className?: string;
     cn(
       "flex items-center gap-1.5 rounded-full text-[13px] font-medium transition-colors duration-200",
       compact ? "size-8 justify-center" : "h-9 px-3.5",
-      on ? "bg-surface-4 text-fg shadow-[inset_0_1px_0_var(--highlight)]" : "text-fg-2 hover:text-fg",
+      on ? "bg-accent text-accent-ink shadow-[inset_0_1px_0_var(--highlight)]" : "text-fg-2 hover:text-fg",
     );
 
   return (
