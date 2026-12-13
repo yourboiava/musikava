@@ -418,7 +418,6 @@ let carChanged: () => void = () => {};
  * in a page that isn't on screen, so the song goes on as audio from where it was; back on screen, as video again.
  */
 let outOfSight = false;
-const SIGHT_SETTLE_MS = 800;
 /** When the video last stopped without the player asking (Android does it as the page hides, maybe just before). */
 let videoStoppedAt = 0;
 /** The track playing, played again as audio or video when the app goes out of sight or comes back. */
@@ -1404,9 +1403,10 @@ export const usePlayer = create<PlayerState>((set, get) => {
   };
   carChanged = () => reloadIfKindChanged();
   sightChanged = () => {
-    const resume = loaded?.kind === "video" && get().status === "paused" && Date.now() - videoStoppedAt < SIGHT_SETTLE_MS + 2000;
+    const resume = loaded?.kind === "video" && get().status === "paused" && Date.now() - videoStoppedAt < 3000;
     if (resume) stopWaitingForOthers();
     reloadIfKindChanged(resume);
+    console.info(`[sight] now ${outOfSight ? "out of sight" : "on screen"}: resume=${resume} kind=${loaded?.kind ?? "none"} status=${get().status}`);
   };
 
   return {
@@ -1967,24 +1967,25 @@ systemMedia?.onCarConnection?.((on) => {
   if (on) carChanged();
 });
 
-// Android: out of sight is the page hidden while not in the video window (in it, the video plays on). Settled first:
-// going to the window, the page may hide for a moment before the window says so.
+// Android: out of sight is the app stopped (MainActivity says so) while not in the video window, where the video plays
+// on. Decided at once: closing the window, the app stops while still in it, then leaves it.
 if (systemMedia?.setVideo) {
   let inPip = false;
-  let settle = 0;
-  const check = () => {
-    window.clearTimeout(settle);
-    settle = window.setTimeout(() => {
-      const now = document.visibilityState === "hidden" && !inPip;
-      if (now === outOfSight) return;
-      outOfSight = now;
-      sightChanged();
-    }, SIGHT_SETTLE_MS);
+  let visible = true;
+  const check = (why: string) => {
+    const now = !visible && !inPip;
+    console.info(`[sight] ${why} visible=${visible} pip=${inPip} outOfSight=${now} kind=${loaded?.kind ?? "none"} status=${usePlayer.getState().status}`);
+    if (now === outOfSight) return;
+    outOfSight = now;
+    sightChanged();
   };
-  document.addEventListener("visibilitychange", check);
+  window.addEventListener("musikavaSight", (e) => {
+    visible = !!(e as Event & { visible?: boolean }).visible;
+    check("sight");
+  });
   window.addEventListener("musikavaPip", (e) => {
     inPip = !!(e as Event & { on?: boolean }).on;
-    check();
+    check("pip");
   });
 }
 

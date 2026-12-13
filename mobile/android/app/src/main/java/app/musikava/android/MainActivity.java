@@ -93,6 +93,23 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
+     * On screen or not (the video window counts as on screen until it's closed): the page plays a video as audio while
+     * out of sight (player.ts), since the web view stops a video it doesn't show. Told at once, not left to the page's
+     * own visibility: once its music stopped, a phone may freeze the app in the background before a timer goes off.
+     */
+    @Override
+    public void onStart() {
+        super.onStart();
+        if (bridge != null) bridge.triggerWindowJSEvent("musikavaSight", "{\"visible\":true}");
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        if (bridge != null) bridge.triggerWindowJSEvent("musikavaSight", "{\"visible\":false}");
+    }
+
+    /**
      * Share > Musikava sends text ("https://youtu.be/..." or a title and a link): turned into the same intent as a link
      * opened with Musikava, which the App plugin hands to the page (appUrlOpen, getLaunchUrl). The page plays it.
      */
