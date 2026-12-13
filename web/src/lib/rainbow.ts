@@ -195,7 +195,7 @@ const MOVE_AFTER_INPUT_MS = 2500;
 
 /**
  * Makes this start's field and keeps the accent icons as holes onto it. The field moves only for a moment after the
- * person touches, scrolls or types, with the window in front: every moving frame restyles and repaints the page on the
+ * person touches, scrolls or types, with the window shown: every moving frame restyles and repaints the page on the
  * main thread, at the screen's rate (144 Hz: 15-20% of a core on Home, nearly all of it on Profile). Still, it costs
  * nothing, and it stops where it was.
  */
@@ -221,9 +221,11 @@ export function startRainbow() {
   };
   let lastInput = -Infinity;
   let stopTimer: ReturnType<typeof setTimeout> | undefined;
+  // Any input counts, focus or not: the wheel over a window that isn't in front (Windows) scrolls it, and the field
+  // has to move then too, or what doesn't scroll (the player bar) keeps its colours until a click.
   const follow = () => {
     const active = performance.now() - lastInput < MOVE_AFTER_INPUT_MS;
-    show(!reduced && active && document.hasFocus() && document.visibilityState === "visible");
+    show(!reduced && active && document.visibilityState === "visible");
   };
   const touched = () => {
     lastInput = performance.now();
@@ -235,8 +237,6 @@ export function startRainbow() {
   for (const type of ["pointerdown", "wheel", "keydown", "touchmove"] as const) window.addEventListener(type, touched, { passive: true });
   // Scrolling inside the app's panels doesn't reach window: caught on the way down.
   document.addEventListener("scroll", touched, { passive: true, capture: true });
-  window.addEventListener("focus", follow);
-  window.addEventListener("blur", follow);
   document.addEventListener("visibilitychange", follow);
 
   let queued = false;
