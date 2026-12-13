@@ -179,7 +179,8 @@ const useFloating = create<{ x: number; y: number; closedOn: string | null }>(()
 
 /**
  * Small floating player shown when video is playing here but no larger video surface is on screen. It can be dragged
- * anywhere on the screen and closed (the track plays on; the next one brings it back). Tapped, the cinema view.
+ * anywhere on the screen and closed (the track plays on; the next one, or Now Playing opened and closed, brings it
+ * back). Tapped, the cinema view.
  */
 export function FloatingVideo() {
   // A video playing on this device: while it controls another one, its own video is only a still frame.
@@ -190,6 +191,10 @@ export function FloatingVideo() {
   const t = useT();
   const isMd = useMediaQuery(MD);
   const show = !!track && top < SLOT.panel && closedOn !== track && !poppedOut;
+  // A larger video on screen (Now Playing opened): closing it again brings the floating one back, even if closed before.
+  useEffect(() => {
+    if (top >= SLOT.panel) useFloating.setState({ closedOn: null });
+  }, [top]);
   const x = useMotionValue(useFloating.getState().x);
   const y = useMotionValue(useFloating.getState().y);
   const bounds = useRef<HTMLDivElement>(null);
