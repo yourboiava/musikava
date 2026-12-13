@@ -15,7 +15,7 @@ export interface Bar {
 /** Vertical bars over time or categories; a few labels under them. */
 export function BarChart({ bars, height = 140, labelEvery = 1, title }: { bars: Bar[]; height?: number; labelEvery?: number; title: string }) {
   const [active, setActive] = useState<number | null>(null);
-  const max = Math.max(1, ...bars.map((b) => b.value));
+  const max = Math.max(...bars.map((b) => b.value)) || 1;
   const shown = active != null ? bars[active] : null;
   return (
     <figure className="flex flex-col gap-2" onPointerLeave={() => setActive(null)}>
@@ -65,7 +65,7 @@ function rowMask(row: number[], max: number): string {
 /** Weekdays by hours: the darker, the more you listen then. */
 export function HeatMap({ grid, rows, title, hint }: { grid: number[][]; rows: string[]; title: string; hint: (row: number, hour: number, n: number) => string }) {
   const [active, setActive] = useState<[number, number] | null>(null);
-  const max = Math.max(1, ...grid.flat());
+  const max = Math.max(...grid.flat()) || 1;
   return (
     <figure className="flex flex-col gap-2" onPointerLeave={() => setActive(null)}>
       <div className="h-5 text-xs text-fg-2 tabular-nums" aria-hidden="true">

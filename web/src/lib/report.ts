@@ -66,7 +66,7 @@ export async function reportImage(stats: Stats, text: ReportText, accentHex: str
     accentText(s, x, y);
   };
   const bars = (values: number[], x: number, y: number, w: number, h: number, labels?: (i: number) => string | null) => {
-    const max = Math.max(1, ...values);
+    const max = Math.max(...values) || 1;
     const gap = values.length > 120 ? 0 : values.length > 40 ? 1 : 4;
     const bw = (w - gap * (values.length - 1)) / values.length;
     c.fillStyle = paint(x, w, false);

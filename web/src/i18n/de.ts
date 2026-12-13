@@ -426,6 +426,7 @@ export const de: Messages = {
     currentStreak: "Aktuelle Serie",
     daysN: (n) => (n === 1 ? "1 Tag" : `${n} Tage`),
     playsN: (n) => (n === 1 ? "1 Wiedergabe" : `${n.toLocaleString()} Wiedergaben`),
+    avgPlays: (n) => `im Schnitt ${n.toLocaleString("de-DE", { maximumFractionDigits: 1 })} Wiedergaben am Tag`,
     topArtists: "Top-Künstler",
     topTracks: "Top-Titel",
     topAlbums: "Top-Alben",

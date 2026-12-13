@@ -25,7 +25,7 @@ export interface Stats {
   topAlbums: { key: string; id?: string; title: string; artist: string; count: number; art: string }[];
   bucket: Bucket;
   series: { start: number; plays: number; minutes: number }[];
-  /** Plays by hour of the day (0-23) and weekday (Monday first), and both together. */
+  /** Average plays a day by hour of the day (0-23) and weekday (Monday first), and both together, over the period. */
   hours: number[];
   weekdays: number[];
   heat: number[][];
@@ -155,6 +155,14 @@ export function computeStats(log: PlayLog, since: number, until: number, compare
   let current = 0;
   for (let d = days.has(today) ? today : dayOf(today - 12 * HOUR); days.has(d); d = dayOf(d - 12 * HOUR)) current++;
 
+  // Totals into averages a day: a weekday the period holds more often (or the week under way) doesn't weigh more.
+  const ofWeekday = Array<number>(7).fill(0);
+  for (let d = dayOf(since); d <= until; d = dayOf(d + DAY + 2 * HOUR)) ofWeekday[(new Date(d).getDay() + 6) % 7]++;
+  const allDays = ofWeekday.reduce((a, b) => a + b, 0) || 1;
+  const perHour = hours.map((n) => n / allDays);
+  const perWeekday = weekdays.map((n, wd) => n / (ofWeekday[wd] || 1));
+  const perSlot = heat.map((row, wd) => row.map((n) => n / (ofWeekday[wd] || 1)));
+
   let bestDay: Stats["bestDay"] = null;
   for (const [day, n] of days) if (!bestDay || n > bestDay.plays) bestDay = { day, plays: n };
 
@@ -178,9 +186,9 @@ export function computeStats(log: PlayLog, since: number, until: number, compare
     topAlbums: [...byAlbum.values()].sort((a, b) => b.count - a.count).slice(0, 20).map(strip),
     bucket,
     series: timeline,
-    hours,
-    weekdays,
-    heat,
+    hours: perHour,
+    weekdays: perWeekday,
+    heat: perSlot,
     bestDay,
     streak: { longest, current: Math.min(current, longest || current) },
   };

@@ -430,6 +430,7 @@ export const en = {
     currentStreak: "Current streak",
     daysN: (n: number) => (n === 1 ? "1 day" : `${n} days`),
     playsN: (n: number) => (n === 1 ? "1 play" : `${n.toLocaleString()} plays`),
+    avgPlays: (n: number) => `${n.toLocaleString(undefined, { maximumFractionDigits: 1 })} plays a day on average`,
     topArtists: "Top artists",
     topTracks: "Top tracks",
     topAlbums: "Top albums",

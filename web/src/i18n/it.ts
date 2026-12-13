@@ -423,6 +423,7 @@ export const it: Messages = {
     currentStreak: "Serie attuale",
     daysN: (n) => (n === 1 ? "1 giorno" : `${n} giorni`),
     playsN: (n) => (n === 1 ? "1 ascolto" : `${n.toLocaleString("it-IT")} ascolti`),
+    avgPlays: (n) => `in media ${n.toLocaleString("it-IT", { maximumFractionDigits: 1 })} ascolti al giorno`,
     topArtists: "Artisti più ascoltati",
     topTracks: "Brani più ascoltati",
     topAlbums: "Album più ascoltati",

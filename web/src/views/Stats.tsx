@@ -282,7 +282,7 @@ function Report({ stats, lang }: { stats: Numbers; lang: string }) {
                 title={t.stats.byHour}
                 height={110}
                 labelEvery={6}
-                bars={stats.hours.map((n, h) => ({ label: String(h), value: n, hint: t.stats.playsN(n) }))}
+                bars={stats.hours.map((n, h) => ({ label: String(h), value: n, hint: t.stats.avgPlays(n) }))}
               />
             </div>
             <div className="flex flex-col gap-1">
@@ -290,7 +290,7 @@ function Report({ stats, lang }: { stats: Numbers; lang: string }) {
               <BarChart
                 title={t.stats.byWeekday}
                 height={110}
-                bars={stats.weekdays.map((n, d) => ({ label: weekdayNames[d], value: n, hint: t.stats.playsN(n) }))}
+                bars={stats.weekdays.map((n, d) => ({ label: weekdayNames[d], value: n, hint: t.stats.avgPlays(n) }))}
               />
             </div>
           </div>
@@ -300,7 +300,7 @@ function Report({ stats, lang }: { stats: Numbers; lang: string }) {
               title={t.stats.heat}
               grid={stats.heat}
               rows={weekdayNames}
-              hint={(d, h, n) => `${weekdayNames[d]} ${h}:00: ${t.stats.playsN(n)}`}
+              hint={(d, h, n) => `${weekdayNames[d]} ${h}:00: ${t.stats.avgPlays(n)}`}
             />
           </div>
         </Section>
