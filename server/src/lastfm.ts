@@ -228,6 +228,16 @@ const NOT_GENRES = new Set([
   "american", "british", "english", "uk", "usa", "italian", "italia", "italy", "german", "french", "swedish",
   "canadian", "australian", "japanese", "korean", "brazilian", "spanish", "norwegian", "finnish", "dutch", "irish",
   "scottish", "polish", "russian", "belgian", "danish", "icelandic", "mexican", "argentina", "new york", "london",
+  // Places, not genres ("Australia" for King Gizzard): countries, the adjectives the lists above missed, big cities.
+  "australia", "america", "united states", "united kingdom", "england", "britain", "great britain", "germany",
+  "deutschland", "france", "sweden", "canada", "japan", "korea", "south korea", "brazil", "brasil", "spain", "norway",
+  "finland", "netherlands", "holland", "ireland", "scotland", "wales", "welsh", "poland", "russia", "belgium",
+  "denmark", "iceland", "mexico", "argentinian", "argentine", "new zealand", "kiwi", "austria", "austrian",
+  "switzerland", "swiss", "portugal", "portuguese", "greece", "greek", "turkey", "turkish", "china", "chinese",
+  "india", "indian", "israel", "israeli", "ukraine", "ukrainian", "czech", "hungarian", "romanian", "chile",
+  "chilean", "colombia", "colombian", "cuba", "cuban", "south africa", "south african", "nigeria", "nigerian",
+  "melbourne", "sydney", "los angeles", "california", "chicago", "seattle", "detroit", "berlin", "paris", "tokyo",
+  "manchester", "glasgow", "montreal", "toronto", "nyc", "la",
   "guitar", "guitarist", "guitar virtuoso", "piano", "pianist", "trumpet", "saxophone", "drums", "drummer", "bass",
   "singer", "singers", "vocalist", "vocalists", "composer", "composers", "producer", "dj",
 ]);
