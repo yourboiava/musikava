@@ -93,9 +93,11 @@ export function genreShares(artists: { name: string; count: number }[], tags: Re
     .sort((x, y) => y.plays - x.plays);
 }
 
+const GENRES_AGAIN_MS = 2000;
+
 /**
- * The genres of these artists, as they arrive: the server answers what it knows and looks up a few more each time
- * (Last.fm takes about 5 questions a second), so it's asked again while some are pending.
+ * The genres of these artists, as they arrive: the server answers what it knows at once and looks the others up in
+ * the background, so it's asked again every 2 seconds while some are pending (a failed lookup stops being pending).
  */
 export function useArtistGenres(names: string[], enabled: boolean) {
   const key = names.join("\n");
@@ -111,7 +113,10 @@ export function useArtistGenres(names: string[], enabled: boolean) {
     let tags: Record<string, GenreTag[]> = {};
     (async () => {
       let ask = names;
-      for (let round = 0; round < 30 && ask.length && !stop; round++) {
+      // At most about 10 minutes: 100 new artists from MusicBrainz take a few.
+      for (let round = 0; round < 300 && ask.length && !stop; round++) {
+        if (round) await new Promise((r) => setTimeout(r, GENRES_AGAIN_MS));
+        if (stop) return;
         try {
           const r = await api.genresOfArtists(ask);
           tags = { ...tags, ...r.tags };

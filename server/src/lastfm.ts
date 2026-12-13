@@ -635,15 +635,17 @@ export async function genreAlbumsOf(tag: string, find: Finder, n = 18): Promise<
 
 // ---- Genres of a list of artists (the statistics) ---------------------------------------------------------------
 
-/**
- * New lookups per question: the rest are answered on the next one (the app asks again while some are missing).
- * Last.fm takes about 5 a second, MusicBrainz 1.
- */
-const lookupsPerAsk = () => (lastfmInUse() ? 20 : 6);
+/** Lookups going at once: Last.fm takes about 5 questions a second, MusicBrainz 1. */
+const lookupsAtOnce = () => (lastfmInUse() ? 20 : 6);
+/** Artists being looked up now, and those whose lookup failed lately (no genres shown, not asked again for a while). */
+const looking = new Set<string>();
+const failedAt = new Map<string, number>();
+const RETRY_FAILED_MS = 10 * 60_000;
 
 /**
- * The genres of these artists: what's known at once, a few more looked up (lookupsPerAsk), and the names
- * still to look up (`pending`).
+ * The genres of these artists: what's known, at once, and the names still to look up (`pending`). The lookups go on
+ * in the background, a few at a time (lookupsAtOnce): the app asks again while some are pending. One that fails
+ * (MusicBrainz busy, an unknown name) counts as an artist without genres for 10 minutes, so it isn't pending forever.
  */
 export async function tagsOfArtists(names: string[]): Promise<{ tags: Record<string, Tag[]>; pending: string[] }> {
   const tags: Record<string, Tag[]> = {};
@@ -651,21 +653,23 @@ export async function tagsOfArtists(names: string[]): Promise<{ tags: Record<str
   for (const name of [...new Set(names)].slice(0, 200)) {
     const known = knownArtistTags(name);
     if (known) tags[name] = known;
+    else if (Date.now() - (failedAt.get(artistKey(name)) ?? 0) < RETRY_FAILED_MS) tags[name] = [];
     else missing.push(name);
   }
-  const now = missing.slice(0, lookupsPerAsk());
-  let refused: unknown = null;
-  await Promise.all(
-    now.map(async (name) => {
-      tags[name] = await artistTags(name).catch((e) => {
-        if (e instanceof HttpError && e.status === 402) refused = e;
-        return [];
-      });
-    }),
-  );
-  // The key refused (Last.fm Pro): said, not shown as artists without genres.
-  if (refused && !Object.values(tags).some((t) => t.length)) throw refused;
-  return { tags, pending: missing.slice(now.length) };
+  for (const name of missing) {
+    if (looking.size >= lookupsAtOnce()) break;
+    const k = artistKey(name);
+    if (looking.has(k)) continue;
+    looking.add(k);
+    // Not kept (an error, or MusicBrainz answered only in part): a failure.
+    void artistTags(name)
+      .then(
+        () => !knownArtistTags(name) && failedAt.set(k, Date.now()),
+        () => failedAt.set(k, Date.now()),
+      )
+      .finally(() => looking.delete(k));
+  }
+  return { tags, pending: missing };
 }
 
 // ---- Radio from one genre to another ----------------------------------------------------------------------------
