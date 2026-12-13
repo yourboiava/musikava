@@ -466,6 +466,8 @@ export const en = {
     setting: "Shared links open on",
     copied: "Link copied",
     failed: "Couldn't share this",
+    copyLink: "Copy link",
+    toApp: "Share to an app",
   },
 
   trackMenu: {

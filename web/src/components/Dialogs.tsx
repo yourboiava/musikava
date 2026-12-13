@@ -1,6 +1,7 @@
-import { CheckIcon, PlusIcon } from "@phosphor-icons/react";
+import { CheckIcon, LinkIcon, PlusIcon, ShareNetworkIcon } from "@phosphor-icons/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useT, type Messages } from "../i18n";
+import { hasShareSheet } from "../lib/api";
 import { cn } from "../lib/format";
 import { useRadioAsk } from "../lib/radio";
 import { useLibrary } from "../stores/library";
@@ -108,39 +109,64 @@ export function RadioReplaceDialog() {
   );
 }
 
-/** The first share: YouTube or YouTube Music links (kept; Settings changes it). */
+/**
+ * Sharing a link: copied, or sent to another app (where there is a share sheet). Above, YouTube or YouTube Music links:
+ * explained the first time; the choice is kept (Settings changes it too).
+ */
 export function ShareDialog() {
   const asking = useShare((s) => s.asking);
+  const kept = useShare((s) => s.site);
+  const [site, setSite] = useState<ShareSite>(kept ?? "youtube");
   const t = useT();
+  useEffect(() => {
+    if (asking) setSite(useShare.getState().site ?? "youtube");
+  }, [asking]);
   const close = () => useShare.setState({ asking: null });
-  const pick = (site: ShareSite) => {
+  const go = (how: "copy" | "app") => {
     const item = useShare.getState().asking;
     useShare.getState().setSite(site);
     close();
-    if (item) void send(item, site);
+    if (item) void send(item, site, how);
   };
   const sites: [ShareSite, string][] = [
     ["youtube", t.share.youtube],
     ["ytmusic", t.share.ytmusic],
   ];
+  const button = "flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition-transform active:scale-[0.98]";
   return (
-    <Modal open={!!asking} onClose={close} title={t.share.chooseTitle}>
-      <p className="text-sm text-fg-2">{t.share.chooseBody}</p>
-      <div className="flex flex-col gap-2 pt-4">
-        {sites.map(([site, label], i) => (
-          <button
-            key={site}
-            type="button"
-            autoFocus={i === 0}
-            onClick={() => pick(site)}
-            className={cn(
-              "flex h-12 items-center justify-center rounded-full text-[15px] font-semibold transition-transform active:scale-[0.98]",
-              i === 0 ? "bg-accent text-accent-ink" : "bg-surface-3 hover:bg-surface-4",
-            )}
-          >
-            {label}
+    <Modal open={!!asking} onClose={close} title={t.share.share}>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <span className="text-sm text-fg-2">{t.share.chooseTitle}</span>
+          <div role="radiogroup" aria-label={t.share.chooseTitle} className="flex rounded-full bg-surface-1 p-1 ring-1 ring-line">
+            {sites.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={site === id}
+                onClick={() => setSite(id)}
+                className={cn(
+                  "h-9 flex-1 rounded-full text-[13px] font-medium transition-colors duration-200",
+                  site === id ? "bg-accent text-accent-ink" : "text-fg-2 hover:text-fg",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {!kept && <p className="text-xs text-fg-3">{t.share.chooseBody}</p>}
+        </div>
+        <div className="flex flex-col gap-2">
+          <button type="button" autoFocus onClick={() => go("copy")} className={cn(button, "bg-accent text-accent-ink")}>
+            <LinkIcon size={18} weight="bold" /> {t.share.copyLink}
           </button>
-        ))}
+          {hasShareSheet() && (
+            <button type="button" onClick={() => go("app")} className={cn(button, "bg-surface-3 hover:bg-surface-4")}>
+              <ShareNetworkIcon size={18} /> {t.share.toApp}
+            </button>
+          )}
+        </div>
       </div>
     </Modal>
   );

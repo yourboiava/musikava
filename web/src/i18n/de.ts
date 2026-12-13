@@ -462,6 +462,8 @@ export const de: Messages = {
     setting: "Geteilte Links öffnen in",
     copied: "Link kopiert",
     failed: "Konnte nicht geteilt werden",
+    copyLink: "Link kopieren",
+    toApp: "An eine App senden",
   },
 
   trackMenu: {

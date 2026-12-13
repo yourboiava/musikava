@@ -535,6 +535,10 @@ export async function shareImage(blob: Blob, name: string, title: string): Promi
 }
 
 /** Links go out through Android's share sheet (WhatsApp, Telegram, copy...). */
+export const copyLink = web.copyLink;
+/** The phone apps have Android's and iOS's share sheet; the desktop app copies. */
+export const hasShareSheet = (): boolean => !desktop;
+
 export async function shareLink(title: string, url: string): Promise<"shared" | "copied" | "cancelled"> {
   if (desktop) return web.shareLink(title, url);
   try {

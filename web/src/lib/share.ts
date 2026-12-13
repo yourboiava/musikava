@@ -2,11 +2,12 @@ import { create } from "zustand";
 import { getT } from "../i18n";
 import { toast } from "../stores/ui";
 import { isPersonal, localSource } from "../stores/downloads";
-import { shareFile, shareLink } from "./api";
+import { copyLink, hasShareSheet, shareFile, shareLink } from "./api";
 import { paths } from "./routes";
 
 // Sharing: a link to the track, album, artist or playlist on YouTube or YouTube Music (not Musikava: whoever gets it
-// may not have it). Which of the two is asked the first time, and kept; Settings changes it.
+// may not have it), copied or sent to another app. Which of the two sites is asked the first time, and kept; Settings
+// changes it.
 
 export type ShareSite = "youtube" | "ytmusic";
 
@@ -30,7 +31,7 @@ function stored(): ShareSite | null {
 interface ShareState {
   /** Where links point; null until chosen (the first share asks). */
   site: ShareSite | null;
-  /** What waits for that choice. */
+  /** What is being shared: the dialog asks how (and, the first time, where links point). */
   asking: Shareable | null;
   setSite: (site: ShareSite) => void;
 }
@@ -94,20 +95,28 @@ async function shareLocal(item: Shareable): Promise<boolean> {
   return true;
 }
 
-/** Shares it where links point; the first time, asks where first. A track on this device goes as its file. */
+/**
+ * Asks how (copy the link, or send it to an app) and, the first time, where links point. Where there is no share
+ * sheet (the desktop apps) the link is copied at once once the site is known. A track on this device goes as its file.
+ */
 export function share(item: Shareable) {
   void shareLocal(item).then((done) => done || shareOnline(item));
 }
 
 function shareOnline(item: Shareable) {
   const { site } = useShare.getState();
-  if (site) void send(item, site);
+  if (site && !hasShareSheet()) void send(item, site, "copy");
   else useShare.setState({ asking: item });
 }
 
-export async function send(item: Shareable, site: ShareSite) {
+/** `copy`: the link to the clipboard; `app`: the share sheet (called straight from a tap: it needs one). */
+export async function send(item: Shareable, site: ShareSite, how: "copy" | "app") {
   try {
-    if ((await shareLink(titleOf(item), linkFor(item, site))) === "copied") toast(getT().share.copied);
+    const url = linkFor(item, site);
+    if (how === "copy") {
+      await copyLink(url);
+      toast(getT().share.copied);
+    } else if ((await shareLink(titleOf(item), url)) === "copied") toast(getT().share.copied);
   } catch {
     toast(getT().share.failed, "error");
   }

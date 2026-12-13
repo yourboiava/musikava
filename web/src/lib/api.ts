@@ -30,7 +30,7 @@ export const streamSource = (id: string, kind: "audio" | "video", height: number
 export const liveSource = (id: string): string | Promise<string> => http.streamPath(id, "live", 0);
 
 // Saving and sharing the way a browser (and the desktop app) does it: see webShare.ts.
-export { saveFile, shareFile, shareImage, shareLink, shareNeedsTap, type ShareResult } from "./webShare";
+export { copyLink, hasShareSheet, saveFile, shareFile, shareImage, shareLink, shareNeedsTap, type ShareResult } from "./webShare";
 
 /**
  * Downloads for offline listening: in the desktop app, into folders the person picks, fetched from the server this page

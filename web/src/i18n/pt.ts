@@ -460,6 +460,8 @@ export const pt: Messages = {
     setting: "Links compartilhados abrem no",
     copied: "Link copiado",
     failed: "Não foi possível compartilhar",
+    copyLink: "Copiar link",
+    toApp: "Compartilhar com um app",
   },
 
   trackMenu: {

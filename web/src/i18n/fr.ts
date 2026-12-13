@@ -462,6 +462,8 @@ export const fr: Messages = {
     setting: "Les liens partagés s'ouvrent sur",
     copied: "Lien copié",
     failed: "Impossible de partager ceci",
+    copyLink: "Copier le lien",
+    toApp: "Partager vers une app",
   },
 
   trackMenu: {

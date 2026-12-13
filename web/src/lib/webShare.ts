@@ -32,9 +32,18 @@ export async function shareLink(title: string, url: string): Promise<"shared" | 
       if ((e as Error).name === "AbortError") return "cancelled";
     }
   }
+  await copyLink(url);
+  return "copied";
+}
+
+/** Whether a link can go to another app (the system's share sheet): otherwise sharing copies it. */
+export const hasShareSheet = (): boolean => !desktop && typeof navigator.share === "function";
+
+/** Copies a link. */
+export async function copyLink(url: string): Promise<void> {
   if (navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(url);
-    return "copied";
+    return;
   }
   // http, where the clipboard API isn't there.
   const area = Object.assign(document.createElement("textarea"), { value: url, readOnly: true });
@@ -45,7 +54,6 @@ export async function shareLink(title: string, url: string): Promise<"shared" | 
   const ok = document.execCommand("copy");
   area.remove();
   if (!ok) throw new Error("copy");
-  return "copied";
 }
 
 /** What a share came to: the share sheet, a file saved (downloaded, or where the person said), the clipboard, nothing. */
