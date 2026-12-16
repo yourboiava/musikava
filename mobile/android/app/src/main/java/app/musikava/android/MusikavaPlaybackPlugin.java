@@ -118,7 +118,15 @@ public class MusikavaPlaybackPlugin extends Plugin {
         List<Intent> tries = new ArrayList<>();
         Intent appSettings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
         Intent miui = new Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", pkg);
-        if ("battery".equals(which)) {
+        if ("autostart".equals(which)) {
+            // Xiaomi's autostart: without it MIUI and HyperOS keep Android Auto from reaching the app while it's closed.
+            tries.add(
+                new Intent().setComponent(
+                    new android.content.ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+                )
+            );
+            tries.add(miui);
+        } else if ("battery".equals(which)) {
             if (Build.VERSION.SDK_INT >= 23 && !PlaybackService.unrestrictedBattery(context)) {
                 tries.add(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + pkg)));
             }

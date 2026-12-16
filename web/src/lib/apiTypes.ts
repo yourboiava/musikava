@@ -80,7 +80,7 @@ export interface CarSettings {
    */
   info(): Promise<{ background?: boolean; battery?: boolean; xiaomi?: boolean; log: string[] }>;
   /** The system page where Android allows one of those. */
-  openSettings?(which: "background" | "battery"): Promise<void>;
+  openSettings?(which: "background" | "battery" | "autostart"): Promise<void>;
   /** Sends the car's log through the share sheet. */
   shareLog(text: string): Promise<void>;
 }

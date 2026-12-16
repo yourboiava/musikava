@@ -49,7 +49,7 @@ interface PlaybackPlugin {
   /** A line in the car's log (Settings > Android Auto), from the page: what it did with the car's requests. */
   carLog(options: { line: string }): Promise<void>;
   /** The system page for one of the permissions in CarInfo: "background", "battery". */
-  openCarSettings(options: { which: "background" | "battery" }): Promise<void>;
+  openCarSettings(options: { which: "background" | "battery" | "autostart" }): Promise<void>;
   /** A video playing in the page: leaving the app shows it in a small window (picture-in-picture). */
   setVideo(options: { on: boolean }): Promise<void>;
   /** Waits for another app's sound to end (see SystemMedia.watchOtherAudio); the answer is an "otherAudioEnded" action. */

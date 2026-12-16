@@ -1061,6 +1061,9 @@ export const pt: Messages = {
     battery: "Bateria sem limites",
     batteryBody:
       "Com a otimização de bateria o Android pode segurar o Musikava em segundo plano: o carro espera até você abrir o app. \"Não otimizar\" (ou \"Sem restrições\") deixa ele começar e tocar com o celular no bolso.",
+    autostart: "Início automático",
+    autostartBody: "Xiaomi: sem ele, o Android Auto não vê o Musikava (sem ícone no carro) até você abrir o app no celular.",
+    unknownSources: "Sem o ícone do Musikava no Android Auto? Apps fora da Play Store precisam, nas configurações do Android Auto: toque 10 vezes em Versão, depois menu > Configurações do desenvolvedor > Fontes desconhecidas.",
     videoInCar: "No carro o Musikava toca só música, também no modo Vídeo: o som do vídeo continua de onde estava, e ao sair do carro a próxima faixa volta a ser vídeo.",
     allowed: "Permitido",
     notAllowed: "Não permitido",

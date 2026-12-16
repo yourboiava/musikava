@@ -507,6 +507,16 @@ function CarSection() {
             allowed={!!info.battery}
             open={() => car?.openSettings?.("battery")}
           />
+          {info.xiaomi && (
+            <CarPermission
+              label={t.car.autostart}
+              body={t.car.autostartBody}
+              allowed={null}
+              open={() => car?.openSettings?.("autostart")}
+              always
+            />
+          )}
+          <p className="px-1 text-xs text-fg-3">{t.car.unknownSources}</p>
         </>
       )}
       <p className="px-1 text-xs text-fg-3">{t.car.videoInCar}</p>
@@ -542,7 +552,8 @@ function CarPermission({
 }: {
   label: string;
   body: string;
-  allowed: boolean;
+  /** null: Android doesn't say (Xiaomi's autostart): no state shown, the page always reachable. */
+  allowed: boolean | null;
   open: () => Promise<void> | undefined;
   /** The page stays reachable when allowed (something there isn't readable from here). */
   always?: boolean;
@@ -552,9 +563,11 @@ function CarPermission({
     <div className="flex flex-col gap-2 rounded-[14px] bg-surface-1 p-3 ring-1 ring-line">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium">{label}</span>
-        <span className={cn("shrink-0 text-xs font-medium", allowed ? "text-accent" : "text-fg-3")}>
-          {allowed ? t.car.allowed : t.car.notAllowed}
-        </span>
+        {allowed !== null && (
+          <span className={cn("shrink-0 text-xs font-medium", allowed ? "text-accent" : "text-fg-3")}>
+            {allowed ? t.car.allowed : t.car.notAllowed}
+          </span>
+        )}
       </div>
       <p className="text-xs text-fg-2">{body.trim()}</p>
       {(!allowed || always) && (
