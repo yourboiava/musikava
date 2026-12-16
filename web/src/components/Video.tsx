@@ -81,6 +81,18 @@ usePlayer.subscribe((s) => {
 /** On the computer (the desktop apps, and a browser there), where the engine has picture-in-picture. */
 const canPopOut = !!document.pictureInPictureEnabled && (!!desktop || !matchMedia("(pointer: coarse)").matches);
 
+// The desktop app minimised (or hidden) with a video playing: the engine opened a window of its own (no seek buttons,
+// a fixed size). Asked here instead, it's the same window the button opens: resizable, with -10 s and +10 s.
+if (canPopOut && desktop && "mediaSession" in navigator) {
+  try {
+    navigator.mediaSession.setActionHandler("enterpictureinpicture" as MediaSessionAction, () => {
+      if (usePlayer.getState().mediaKind === "video" && !isPoppedOut()) void videoEl.requestPictureInPicture().catch(() => {});
+    });
+  } catch {
+    /* an engine without automatic picture-in-picture */
+  }
+}
+
 /** Out into its own window, or back. Out from the cinema view, that closes: the video is elsewhere now. */
 async function togglePopOut() {
   if (isPoppedOut()) return document.exitPictureInPicture().catch(() => {});
