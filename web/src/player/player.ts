@@ -1401,8 +1401,81 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (loaded.kind === kind && kind === "audio") return;
     // Only the quality changed: the video plays on until the new one takes over (no going back to SD meanwhile).
     if (loaded.kind === kind && kind === "video" && videoEl.getAttribute("src")) return changeQuality();
+    if (loaded.kind === "video" && kind === "audio" && swapToAudio(s.index)) return;
     load(s.index, { startAt: s.position, autoplay: wasPlaying });
   };
+
+  /**
+   * Video to Audio on the track playing: the video's sound goes on while the audio gets ready in the waiting <audio>,
+   * a little ahead of where the video is; when the video gets there the audio takes over, without a gap (as a quality
+   * change does). With one player only (the phones' native ones), or if the audio doesn't come: loaded as before.
+   */
+  function swapToAudio(index: number): boolean {
+    const track = get().queue[index];
+    const standby = standbyAudio();
+    const from = videoEl;
+    const mine = loaded;
+    if (!track || !standby || !mine || track.kind === "live" || !from.getAttribute("src")) return false;
+    dropReady();
+    cancelSwap();
+    const file = unopened.has(track.id) ? null : localSource(track.id);
+    let done = false;
+    let target = 0;
+    let tick: ReturnType<typeof setTimeout> | undefined;
+    const finish = (took: boolean) => {
+      if (done) return;
+      done = true;
+      clearTimeout(giveUp);
+      clearTimeout(tick);
+      standby.removeEventListener("loadedmetadata", aim);
+      standby.removeEventListener("seeked", onSeeked);
+      standby.removeEventListener("error", onError);
+      if (took) return;
+      standby.removeAttribute("src");
+      standby.load();
+      if (loaded === mine) load(index, { startAt: from.currentTime, autoplay: !from.paused });
+    };
+    const giveUp = setTimeout(() => finish(false), 15_000);
+    const onError = () => finish(false);
+    // Timers run once a second with the window hidden: a shorter lead there.
+    const aim = () => {
+      target = from.currentTime + (from.paused ? 0 : document.hidden ? 0.4 : SWAP_LEAD_S);
+      standby.currentTime = target;
+    };
+    const commit = () => {
+      if (loaded !== mine) return finish(false);
+      finish(true);
+      const playing = !from.paused;
+      audio = standby;
+      if (playing) play(standby);
+      // The same play from here: load() takes the <audio> as it is (as a gapless join does) and empties the <video>.
+      load(index, { startAt: standby.currentTime, autoplay: playing, preloaded: file ? track.id : null });
+      pendingSeek = 0;
+    };
+    function onSeeked() {
+      if (loaded !== mine) return finish(false);
+      clearTimeout(tick);
+      if (from.paused) return commit();
+      const wait = target - from.currentTime;
+      // The video got past it meanwhile (a slow seek): aimed again.
+      if (wait < -0.25) return aim();
+      tick = setTimeout(commit, Math.max(0, wait * 1000));
+    }
+    standby.addEventListener("loadedmetadata", aim);
+    standby.addEventListener("seeked", onSeeked);
+    standby.addEventListener("error", onError);
+    standby.muted = true;
+    const source = file || streamSource(mediaIdFor(track, "audio"), "audio", heightOf(track, "audio"));
+    Promise.resolve(source).then(
+      (src) => {
+        if (done || loaded !== mine) return finish(false);
+        standby.src = src;
+        standby.load();
+      },
+      () => finish(false),
+    );
+    return true;
+  }
   carChanged = () => reloadIfKindChanged();
   sightChanged = () => {
     const resume = loaded?.kind === "video" && get().status === "paused" && Date.now() - videoStoppedAt < 3000;
