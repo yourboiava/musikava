@@ -164,6 +164,7 @@ final class MusikavaCarPlay: NSObject, WKScriptMessageHandler {
         let browsable = item["browsable"] as? Bool ?? false
         let cell = CPListItem(text: title, detailText: item["subtitle"] as? String)
         if browsable { cell.accessoryType = .disclosureIndicator }
+        if let art = item["art"] as? String, !art.isEmpty { cover(art, into: cell) }
         cell.handler = { [weak self] _, done in
             if browsable {
                 self?.open(folder: id, title: title)
@@ -173,6 +174,23 @@ final class MusikavaCarPlay: NSObject, WKScriptMessageHandler {
             done()
         }
         return cell
+    }
+
+    /// Covers already fetched for the lists (as Android Auto's), kept while the app runs.
+    private static let covers = NSCache<NSString, UIImage>()
+
+    /// A row's cover: shown when it arrives (the list is there at once).
+    private func cover(_ link: String, into cell: CPListItem) {
+        if let image = Self.covers.object(forKey: link as NSString) {
+            cell.setImage(image)
+            return
+        }
+        guard let url = URL(string: link), url.scheme == "https" else { return }
+        URLSession.shared.dataTask(with: url) { data, _, _ in
+            guard let data, let image = UIImage(data: data) else { return }
+            Self.covers.setObject(image, forKey: link as NSString)
+            DispatchQueue.main.async { cell.setImage(image) }
+        }.resume()
     }
 
     /// An album, a playlist, an artist: its tracks, on a list of their own.

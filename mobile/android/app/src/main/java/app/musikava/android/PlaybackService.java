@@ -173,12 +173,15 @@ public class PlaybackService extends MediaBrowserService {
         final String title;
         final String subtitle;
         final boolean browsable;
+        /** The cover's address (YouTube's), shown next to it in the car; "" for none. */
+        final String art;
 
-        Entry(String id, String title, String subtitle, boolean browsable) {
+        Entry(String id, String title, String subtitle, boolean browsable, String art) {
             this.id = id;
             this.title = title;
             this.subtitle = subtitle;
             this.browsable = browsable;
+            this.art = art;
         }
     }
 
@@ -310,7 +313,7 @@ public class PlaybackService extends MediaBrowserService {
 
     private static List<MediaItem> items(List<Entry> entries) {
         List<MediaItem> items = new ArrayList<>();
-        for (Entry e : entries) items.add(item(e.id, e.title, e.subtitle, e.browsable));
+        for (Entry e : entries) items.add(item(e.id, e.title, e.subtitle, e.browsable, e.art));
         return items;
     }
 
@@ -319,7 +322,7 @@ public class PlaybackService extends MediaBrowserService {
         for (int i = 0; i < a.size(); i++) {
             Entry x = a.get(i);
             Entry y = b.get(i);
-            if (!x.id.equals(y.id) || !x.title.equals(y.title) || !x.subtitle.equals(y.subtitle) || x.browsable != y.browsable) return false;
+            if (!x.id.equals(y.id) || !x.title.equals(y.title) || !x.subtitle.equals(y.subtitle) || x.browsable != y.browsable || !x.art.equals(y.art)) return false;
         }
         return true;
     }
@@ -356,7 +359,7 @@ public class PlaybackService extends MediaBrowserService {
                 List<Entry> entries = new ArrayList<>();
                 for (int i = 0; i < array.length(); i++) {
                     JSONObject o = array.getJSONObject(i);
-                    entries.add(new Entry(o.optString("id"), o.optString("title"), o.optString("subtitle"), o.optBoolean("browsable")));
+                    entries.add(new Entry(o.optString("id"), o.optString("title"), o.optString("subtitle"), o.optBoolean("browsable"), o.optString("art")));
                 }
                 if (!lists.containsKey(parent)) lists.put(parent, entries);
             }
@@ -373,7 +376,7 @@ public class PlaybackService extends MediaBrowserService {
                 if (QUEUE.equals(list.getKey())) continue;
                 JSONArray array = new JSONArray();
                 for (Entry e : list.getValue()) {
-                    array.put(new JSONObject().put("id", e.id).put("title", e.title).put("subtitle", e.subtitle).put("browsable", e.browsable));
+                    array.put(new JSONObject().put("id", e.id).put("title", e.title).put("subtitle", e.subtitle).put("browsable", e.browsable).put("art", e.art));
                 }
                 all.put(list.getKey(), array);
             }
@@ -447,8 +450,14 @@ public class PlaybackService extends MediaBrowserService {
         return listener != null && browser != null;
     }
 
-    private static MediaItem item(String id, String title, String subtitle, boolean browsable) {
-        MediaDescription description = new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(subtitle).build();
+    private static MediaItem item(String id, String title, String subtitle, boolean browsable, String art) {
+        // The cover, from ArtProvider: the car takes a picture only from a content:// address.
+        MediaDescription description = new MediaDescription.Builder()
+            .setMediaId(id)
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setIconUri(ArtProvider.uriFor(art))
+            .build();
         return new MediaItem(description, browsable ? MediaItem.FLAG_BROWSABLE : MediaItem.FLAG_PLAYABLE);
     }
 
@@ -562,7 +571,8 @@ public class PlaybackService extends MediaBrowserService {
             if (!appOpen()) launchApp();
         }
         Bundle extras = new Bundle();
-        extras.putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 1); // lists, not grids
+        // Playlists and albums as a grid of covers, songs as a list with theirs.
+        extras.putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 2);
         extras.putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 1);
         return new BrowserRoot(ROOT, extras);
     }
@@ -587,7 +597,7 @@ public class PlaybackService extends MediaBrowserService {
                 return;
             }
             List<MediaItem> items = new ArrayList<>();
-            if (ROOT.equals(parent)) items.add(item(NOT_OPEN, getString(R.string.car_open_app), getString(R.string.car_open_app_hint), true));
+            if (ROOT.equals(parent)) items.add(item(NOT_OPEN, getString(R.string.car_open_app), getString(R.string.car_open_app_hint), true, ""));
             result.sendResult(items);
             log(parent + ": app closed, nothing kept");
             return;
@@ -911,7 +921,8 @@ public class PlaybackService extends MediaBrowserService {
         ).start();
     }
 
-    private static Bitmap download(String url) {
+    /** Also ArtProvider's, for the car's lists. */
+    static Bitmap download(String url) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();

@@ -21,7 +21,7 @@ const MAX = 200;
 
 const tracksOf = (prefix: string, tracks: Track[]): CarItem[] => {
   lists.set(prefix, tracks.slice(0, MAX));
-  return tracks.slice(0, MAX).map((t, i) => ({ id: `${prefix}:${i}`, title: t.title, subtitle: t.artist }));
+  return tracks.slice(0, MAX).map((t, i) => ({ id: `${prefix}:${i}`, title: t.title, subtitle: t.artist, art: t.thumb }));
 };
 
 /** The list behind a folder id (fetched for albums, playlists from YouTube and artists). */
@@ -74,14 +74,15 @@ async function browse(parent: string): Promise<CarItem[]> {
     // From the current track on (the queue's start is history).
     const from = Math.max(0, index);
     lists.set("q", queue);
-    return queue.slice(from, from + MAX).map((tr, i) => ({ id: `q:${from + i}`, title: tr.title, subtitle: tr.artist }));
+    return queue.slice(from, from + MAX).map((tr, i) => ({ id: `q:${from + i}`, title: tr.title, subtitle: tr.artist, art: tr.thumb }));
   }
   if (parent === "favorites") return tracksOf("f", lib.favorites);
   if (parent === "playlists") {
     return [
-      ...lib.playlists.map((p) => ({ id: `p:${p.id}`, title: p.name, subtitle: t.songs(p.tracks.length), browsable: true })),
-      ...lib.albums.map((a) => ({ id: `a:${a.id}`, title: a.title, subtitle: a.artist, browsable: true })),
-      ...lib.ytPlaylists.map((p) => ({ id: `y:${p.id}`, title: p.title, subtitle: p.author, browsable: true })),
+      // A playlist of yours: its first track's cover.
+      ...lib.playlists.map((p) => ({ id: `p:${p.id}`, title: p.name, subtitle: t.songs(p.tracks.length), browsable: true, art: p.tracks[0]?.thumb })),
+      ...lib.albums.map((a) => ({ id: `a:${a.id}`, title: a.title, subtitle: a.artist, browsable: true, art: a.thumb || a.art })),
+      ...lib.ytPlaylists.map((p) => ({ id: `y:${p.id}`, title: p.title, subtitle: p.author, browsable: true, art: p.thumb || p.art })),
     ];
   }
   if (parent === "recent") {
@@ -92,13 +93,13 @@ async function browse(parent: string): Promise<CarItem[]> {
     return items.flatMap((r): CarItem[] => {
       switch (r.kind) {
         case "track":
-          return [{ id: `rt:${n++}`, title: r.track.title, subtitle: r.track.artist }];
+          return [{ id: `rt:${n++}`, title: r.track.title, subtitle: r.track.artist, art: r.track.thumb }];
         case "album":
-          return [{ id: `a:${r.id}`, title: r.title, subtitle: r.artist, browsable: true }];
+          return [{ id: `a:${r.id}`, title: r.title, subtitle: r.artist, browsable: true, art: r.thumb }];
         case "playlist":
-          return [{ id: `y:${r.id}`, title: r.title, subtitle: r.author, browsable: true }];
+          return [{ id: `y:${r.id}`, title: r.title, subtitle: r.author, browsable: true, art: r.thumb }];
         case "artist":
-          return [{ id: `ar:${r.id}`, title: r.name, browsable: true }];
+          return [{ id: `ar:${r.id}`, title: r.name, browsable: true, art: r.thumb }];
         default:
           return [];
       }

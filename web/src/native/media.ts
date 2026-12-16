@@ -174,6 +174,8 @@ export interface CarItem {
   title: string;
   subtitle?: string;
   browsable?: boolean;
+  /** Its cover's address: next to it in the car's lists (Android Auto: YouTube's images only, see ArtProvider.java). */
+  art?: string;
 }
 
 /** The car's buttons (null favorite: the track can't be one, a file of your own) and the lyrics' line. */

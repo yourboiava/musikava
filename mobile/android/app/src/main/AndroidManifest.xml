@@ -220,6 +220,11 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Covers for Android Auto's lists (the car reads them from its own process): ArtProvider.java. -->
+        <provider
+            android:name=".ArtProvider"
+            android:authorities="${applicationId}.art"
+            android:exported="true" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

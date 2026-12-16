@@ -151,7 +151,13 @@ public class MusikavaPlaybackPlugin extends Plugin {
                 JSONObject o = items.optJSONObject(i);
                 if (o == null || o.optString("id").isEmpty()) continue;
                 entries.add(
-                    new PlaybackService.Entry(o.optString("id"), o.optString("title"), o.optString("subtitle"), o.optBoolean("browsable"))
+                    new PlaybackService.Entry(
+                        o.optString("id"),
+                        o.optString("title"),
+                        o.optString("subtitle"),
+                        o.optBoolean("browsable"),
+                        o.optString("art")
+                    )
                 );
             }
         }
