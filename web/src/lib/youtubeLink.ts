@@ -1,5 +1,5 @@
 import { getT } from "../i18n";
-import { usePlayer } from "../player/player";
+import { locally, usePlayer } from "../player/player";
 import { toast } from "../stores/ui";
 import { api } from "./api";
 import { paths } from "./routes";
@@ -48,14 +48,20 @@ export async function trackFromLink(id: string, signal?: AbortSignal): Promise<T
   };
 }
 
-/** A YouTube link opened with the app or shared to it: a video or song plays now, a playlist opens. */
+/**
+ * A YouTube link opened with the app or shared to it: a video or song plays now, here, a playlist opens. Here even while
+ * this device controls another one (the app reopened from the background): what played stops at once, and the other
+ * device is paused by the server as this one starts.
+ */
 export async function playLink(url: string, go: (path: string) => void): Promise<void> {
   const id = videoIdFromUrl(url);
   const list = playlistIdFromUrl(url);
   if (!id && list) return go(paths.ytPlaylist(list));
   if (!id) return toast(getT().search.notVideoLink, "error");
+  usePlayer.getState().pause();
   try {
-    usePlayer.getState().playTrack(await trackFromLink(id));
+    const track = await trackFromLink(id);
+    locally(() => usePlayer.getState().playTrack(track));
   } catch {
     toast(getT().search.linkError, "error");
   }
