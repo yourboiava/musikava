@@ -33,12 +33,29 @@ const BROWSER_ARGS: &str =
     "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
 /// BROWSER_ARGS, plus Chromium's remote debugging (DevTools, on 127.0.0.1 only) when MUSIKAVA_DEBUG_PORT names a port:
-/// for measuring the page in the light app itself. Read once, so every window keeps the same arguments.
-pub(crate) fn browser_args() -> &'static str {
+/// for measuring the page in the light app itself. Plus the proxy the host found for the windows (session.setProxy in
+/// host/electron.ts: WinHTTP's, or HTTPS_PROXY, which WebView2 doesn't read by itself), from the first window's message.
+/// Read once, so every window keeps the same arguments.
+pub(crate) fn browser_args(proxy: Option<&Value>) -> &'static str {
     static ARGS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    ARGS.get_or_init(|| match std::env::var("MUSIKAVA_DEBUG_PORT").ok().and_then(|p| p.trim().parse::<u16>().ok()) {
-        Some(port) if port >= 1024 => format!("{BROWSER_ARGS} --remote-debugging-port={port}"),
-        _ => BROWSER_ARGS.to_string(),
+    ARGS.get_or_init(|| {
+        let mut args = BROWSER_ARGS.to_string();
+        if let Some(port) = std::env::var("MUSIKAVA_DEBUG_PORT").ok().and_then(|p| p.trim().parse::<u16>().ok()) {
+            if port >= 1024 {
+                args.push_str(&format!(" --remote-debugging-port={port}"));
+            }
+        }
+        // One argument each: no spaces or quotes that would start another.
+        let clean = |v: &str| v.chars().filter(|c| !c.is_whitespace() && *c != '"').collect::<String>();
+        if let Some(p) = proxy {
+            if let Some(rules) = p.get("proxyRules").and_then(Value::as_str).map(clean).filter(|r| !r.is_empty()) {
+                args.push_str(&format!(" --proxy-server={rules}"));
+                if let Some(bypass) = p.get("proxyBypassRules").and_then(Value::as_str).map(clean).filter(|b| !b.is_empty()) {
+                    args.push_str(&format!(" --proxy-bypass-list={}", bypass.replace(',', ";")));
+                }
+            }
+        }
+        args
     })
 }
 
@@ -434,7 +451,7 @@ fn create_window(app: &AppHandle, m: &Value) -> Result<(), String> {
             let _ = w.set_title(&title);
         })
         .initialization_script(&script)
-        .additional_browser_args(browser_args())
+        .additional_browser_args(browser_args(m.get("proxy")))
         .on_navigation(move |url| {
             let ok = stays(url, &nav_home);
             if !ok && (url.scheme() == "https" || url.scheme() == "http") {

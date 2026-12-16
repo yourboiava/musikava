@@ -350,6 +350,7 @@ Server environment variables, all optional:
 | `PORT` / `HOST` | `4180` / `0.0.0.0` | Where it listens |
 | `MUSIKAVA_AUTH` | | `on`: [accounts](#accounts) |
 | `MUSIKAVA_TRUST_PROXY` | | Behind a reverse proxy: `true` or its addresses (`172.16.0.0/12`) |
+| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | | To reach the internet through a proxy (also for yt-dlp). Without them the Windows and Linux apps use the system's proxy: Windows' settings, a PAC script, or `netsh winhttp set proxy`. HTTP proxies only, not SOCKS |
 | `MUSIKAVA_ALLOWED_ORIGINS` | | Other public addresses, for proxies that rewrite `Host` |
 | `MUSIKAVA_LANG` | `en` | Default language: `en`, `it`, `de`, `fr`, `es`, `pt-BR`, `vi` |
 | `MUSIKAVA_LOCATION` | `BR` | Country for YouTube Music results (`IT`, `US`) |

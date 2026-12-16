@@ -5,6 +5,7 @@ import { startServer } from "./app.js";
 import { accounts as accountsOf } from "./auth.js";
 import { config } from "./config.js";
 import { dbFile, openDb } from "./db.js";
+import { useSystemProxy } from "./netProxy.js";
 
 // Command line, next to the running server (e.g. docker compose exec musikava node server.mjs reset-password ava):
 // a forgotten password, the owner's included, which no admin can reset from the app.
@@ -28,6 +29,8 @@ if (process.argv[2] === "reset-password") {
   process.exit();
 }
 
+// HTTPS_PROXY and the like; on Windows, the system's proxy too.
+await useSystemProxy();
 const { port, tools, library, accounts, setupCode } = await startServer();
 
 const lan = Object.values(networkInterfaces())

@@ -55,6 +55,9 @@ RUN set -eux; \
   mkdir -p /data /cache; \
   chown -R node:node /opt/musikava /data /cache
 
+# HTTP_PROXY, HTTPS_PROXY and NO_PROXY, when set, also for Node's fetch (Node 22.21 and later; yt-dlp reads them anyway).
+ENV NODE_USE_ENV_PROXY=1
+
 WORKDIR /app
 COPY --from=build --chown=node:node /src/server/dist/server.mjs ./server.mjs
 COPY --from=build --chown=node:node /src/web/dist ./web

@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, net, safeStorage, screen, session, shell } from "electron";
 import type { RunningServer } from "../../server/src/app.js";
+import { useSystemProxy } from "../../server/src/netProxy.js";
 import { backupLibraryOnUpdate } from "./backup.js";
 import { clientDir, registerClientBridge, startClient, type Client } from "./client.js";
 import { registerFiles, registerMediaScheme } from "./files.js";
@@ -344,7 +345,25 @@ let mainWindow: BrowserWindow | null = null;
 let server: RunningServer | null = null;
 let client: Client | null = null;
 
+/**
+ * The system's proxy, found once before the first window: Node's requests (the server, the downloads of yt-dlp and
+ * Deno, yt-dlp itself) go through it, and the windows too when Chromium doesn't find it by itself (`netsh winhttp set
+ * proxy`, HTTPS_PROXY on Windows). In the light app WebView2 takes it with the first window (host/electron.ts).
+ */
+let proxied: Promise<void> | null = null;
+function useProxy(): Promise<void> {
+  proxied ??= (async () => {
+    const ses = session.defaultSession as Partial<Electron.Session>;
+    const chromium = ses.resolveProxy ? (url: string) => ses.resolveProxy!(url) : undefined;
+    const found = await useSystemProxy(chromium);
+    const seen = chromium ? await chromium("https://www.youtube.com").catch(() => "DIRECT") : "DIRECT";
+    if (found && /^\s*DIRECT/i.test(seen)) await ses.setProxy?.({ proxyRules: found.url, proxyBypassRules: found.bypass });
+  })().catch((err) => console.warn("Proxy not set:", (err as Error).message));
+  return proxied;
+}
+
 async function launch() {
+  await useProxy();
   const splash = createSplash();
   const remote = readSettings().server;
   if (remote) {

@@ -168,6 +168,7 @@ export class BrowserWindow extends EventEmitter {
       ...target,
       sync: encode(sync),
       mediaBase,
+      proxy,
       opts: {
         ...this.bounds,
         minWidth: o.minWidth,
@@ -386,7 +387,16 @@ export const safeStorage = {
   },
 };
 export const screen = { getAllDisplays: () => [] as { workArea: { x: number; y: number; width: number; height: number } }[] };
-export const session = { defaultSession: { setPermissionRequestHandler: (_fn: unknown) => {} } };
+/** The windows' proxy (desktop/src/main.mts), given to WebView2 with the first window: its arguments can't change after. */
+let proxy: { proxyRules: string; proxyBypassRules?: string } | null = null;
+export const session = {
+  defaultSession: {
+    setPermissionRequestHandler: (_fn: unknown) => {},
+    setProxy: async (config: { proxyRules: string; proxyBypassRules?: string }) => {
+      proxy = config;
+    },
+  },
+};
 export const Menu = { setApplicationMenu: (_m: unknown) => {}, buildFromTemplate: (_t: unknown) => null };
 export const net = { fetch: (url: string, init?: RequestInit) => fetch(url, init) };
 
