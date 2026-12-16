@@ -233,6 +233,13 @@ public class PlaybackService extends MediaBrowserService {
     };
     private final Runnable saveLists = this::writeLists;
 
+    /**
+     * The app follows other devices of the account (sync.ts): paused, the service stays in the foreground, so Android
+     * doesn't freeze the app and the lock screen keeps up with the device that plays. No wake lock: what the server
+     * sends wakes the phone.
+     */
+    static boolean inStep;
+
     /** Shows what the app reported, starting the service when music starts. */
     static void refresh(Context context) {
         if (instance != null) {
@@ -710,7 +717,7 @@ public class PlaybackService extends MediaBrowserService {
         } else {
             releaseWakeLock();
             setNoisyReceiver(false);
-            if (foreground) {
+            if (foreground && !inStep) {
                 // Paused: the notification stays (and can be swiped away), but Android may reclaim the service.
                 stopForeground(STOP_FOREGROUND_DETACH);
                 foreground = false;

@@ -4,6 +4,7 @@ import { capabilities, syncAddress } from "../lib/api";
 import { deviceId } from "../lib/device";
 import type { Track } from "../lib/types";
 import { locally, selectCurrent, setRemoteControl, usePlayer, type Quality, type RemoteControl, type Repeat } from "../player/player";
+import { stayInStep } from "../native/media";
 import { useAuth } from "./auth";
 import { useLibrary } from "./library";
 import { useRecent } from "./recent";
@@ -126,6 +127,15 @@ const STALE_MS = 10 * 60_000;
 const SETTLE_MS = 150;
 /** Back in view after this long out of it: connected again, should the connection have died unnoticed meanwhile. */
 const RECHECK_HIDDEN_MS = 60_000;
+/**
+ * The connection checked this often, and given up with no answer for this long: a locked phone's can die unnoticed (its
+ * network asleep, the server letting go), and nothing came any more, the lock screen stuck on an old track. Wide enough
+ * for a page hidden for long, whose timers run once a minute.
+ */
+const PING_MS = 25_000;
+const DEAD_MS = 150_000;
+/** The server answers pings (1.1.3 and later): only then is silence a dead connection. */
+let serverPongs = false;
 
 /** At most this many tracks of a queue travel to another device (around the current one). */
 const MAX_QUEUE = 500;
@@ -290,6 +300,7 @@ export const useDevices = create<DevicesState>((set, get) => {
     const active = get().active;
     // Another device is the active one: this one shows it and controls it.
     target = (active !== me && devices.find((d) => d.id === active)) || null;
+    stayInStep(devices.some((d) => d.id !== me));
     stillFresh();
     catchUp(devices);
     if (heldParts.size) {
@@ -657,6 +668,24 @@ export const useDevices = create<DevicesState>((set, get) => {
     if (!wanted || socket) return;
     const ws = new WebSocket(address);
     socket = ws;
+    let heard = Date.now();
+    const pinger = window.setInterval(() => {
+      if (socket !== ws) return window.clearInterval(pinger);
+      if (ws.readyState !== WebSocket.OPEN) return;
+      const silent = Date.now() - heard;
+      if (serverPongs && silent > DEAD_MS) {
+        console.info(`[sync] nothing from the server for ${Math.round(silent / 1000)} s: connecting again`);
+        window.clearInterval(pinger);
+        socket = null;
+        ws.close(1000);
+        failures = 0;
+        void connect();
+        return;
+      }
+      ws.send(JSON.stringify({ type: "ping" }));
+    }, PING_MS);
+    ws.addEventListener("close", () => window.clearInterval(pinger));
+    ws.addEventListener("message", () => (heard = Date.now()));
     ws.onopen = () => {
       failures = 0;
       // Connected again: changes made meanwhile on other devices weren't heard.
@@ -707,6 +736,8 @@ export const useDevices = create<DevicesState>((set, get) => {
         const d = lastDevices.find((x) => x.id === m.device);
         if (d?.state && d.state.at === mineAt) markMine(d.state.at - 1);
         settle();
+      } else if (m.type === "pong") {
+        serverPongs = true;
       } else if (m.type === "library") {
         if (Array.isArray(m.parts)) for (const part of m.parts) heldParts.add(String(part));
         if (Array.isArray(m.history)) heldHistory = m.history;
@@ -744,6 +775,7 @@ export const useDevices = create<DevicesState>((set, get) => {
     socket = null;
     ws?.close(1000);
     set({ status: "off", devices: [], active: null });
+    stayInStep(false);
     forget();
     roomHandler?.({ type: "rooms.off" });
   }

@@ -173,6 +173,18 @@ public class MusikavaPlaybackPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Other devices of the account to keep up with (see PlaybackService.inStep). */
+    @PluginMethod
+    public void stayInStep(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        main.post(() -> {
+            if (PlaybackService.inStep == on) return;
+            PlaybackService.inStep = on;
+            PlaybackService.refresh(getContext());
+        });
+        call.resolve();
+    }
+
     /** A video playing in the page or not: with one, leaving the app shows it in a small window (MainActivity). */
     @PluginMethod
     public void setVideo(PluginCall call) {

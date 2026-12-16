@@ -52,6 +52,8 @@ interface PlaybackPlugin {
   openCarSettings(options: { which: "background" | "battery" | "autostart" }): Promise<void>;
   /** A video playing in the page: leaving the app shows it in a small window (picture-in-picture). */
   setVideo(options: { on: boolean }): Promise<void>;
+  /** Other devices of the account to follow: paused, the app isn't let freeze (Android). */
+  stayInStep(options: { on: boolean }): Promise<void>;
   /** Waits for another app's sound to end (see SystemMedia.watchOtherAudio); the answer is an "otherAudioEnded" action. */
   watchOtherAudio(options: { on: boolean }): Promise<void>;
   browseResult(options: {
@@ -73,6 +75,7 @@ export const Playback = registerPlugin<PlaybackPlugin>("MusikavaPlayback", {
     openCarSettings: noop,
     watchOtherAudio: noop,
     setVideo: noop,
+    stayInStep: noop,
   }),
 });
 
@@ -136,6 +139,14 @@ const androidMedia: SystemMedia = {
     );
   },
 };
+
+let inStep = false;
+/** Other devices of the account to follow, or not (Android: see PlaybackPlugin.stayInStep). */
+export function stayInStep(on: boolean) {
+  if (on === inStep || iosBridge || !Capacitor.isNativePlatform()) return;
+  inStep = on;
+  void Playback.stayInStep({ on }).catch(() => {});
+}
 
 /** A line in the car's log from the page (Android; CarPlay keeps its own). */
 export function carLog(line: string) {

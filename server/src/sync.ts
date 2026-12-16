@@ -114,6 +114,7 @@ export type ServerMessage =
   | { type: "devices"; you: string; active: string | null; devices: DeviceInfo[] }
   | { type: "library"; parts: LibraryPart[]; history?: Track[] }
   | { type: "pause" }
+  | { type: "pong" }
   | { type: "command"; from: string; command: Command }
   | { type: "queue"; device: string; queue: Track[]; offset: number };
 
@@ -400,6 +401,10 @@ export function syncHub(opts: SyncOptions = {}) {
           if (other !== me) send(other, { type: "queue", device: me.id, queue: me.queue.tracks, offset: me.queue.offset });
         }
         rooms.changed(me.peer);
+      } else if (m.type === "ping") {
+        // The device checking the connection is alive (a locked phone can't tell a dead one otherwise).
+        me.alive = true;
+        send(me, { type: "pong" });
       } else if (m.type === "command") {
         // Only to another device of the same account.
         const to = a.devices.get(text(m.to, 64));
