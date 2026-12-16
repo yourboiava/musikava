@@ -119,6 +119,13 @@ const RETRY_MS = [1000, 2000, 5000, 10_000, 30_000];
  * plays there (a computer left paused at home shouldn't take over the phone's player at the gym).
  */
 const STALE_MS = 10 * 60_000;
+/**
+ * What the other devices say is applied at most this often, the last of it: a phone woken after a while (or a computer
+ * after sleep) gets at once every message held meanwhile, and showing each would run through every track played since.
+ */
+const SETTLE_MS = 150;
+/** Back in view after this long out of it: connected again, should the connection have died unnoticed meanwhile. */
+const RECHECK_HIDDEN_MS = 60_000;
 
 /** At most this many tracks of a queue travel to another device (around the current one). */
 const MAX_QUEUE = 500;
@@ -269,6 +276,30 @@ export const useDevices = create<DevicesState>((set, get) => {
     usePlayer.getState().adopt(queue, index, position, s.shuffle, s.repeat);
   };
   let lastDevices: Device[] = [];
+  /** Library messages held for `settle`: the parts changed, and the newest plays. */
+  const heldParts = new Set<string>();
+  let heldHistory: unknown = undefined;
+  let settleTimer = 0;
+  /** The last of what came in, applied once (see SETTLE_MS). */
+  const settle = () => {
+    if (!settleTimer) settleTimer = window.setTimeout(applySettled, SETTLE_MS);
+  };
+  function applySettled() {
+    settleTimer = 0;
+    const devices = lastDevices;
+    const active = get().active;
+    // Another device is the active one: this one shows it and controls it.
+    target = (active !== me && devices.find((d) => d.id === active)) || null;
+    stillFresh();
+    catchUp(devices);
+    if (heldParts.size) {
+      const parts = [...heldParts];
+      heldParts.clear();
+      const history = heldHistory;
+      heldHistory = undefined;
+      libraryChanged(parts, history);
+    }
+  }
   let ticker = 0;
   let staleTimer = 0;
 
@@ -588,6 +619,8 @@ export const useDevices = create<DevicesState>((set, get) => {
   };
 
   const forget = () => {
+    window.clearTimeout(settleTimer);
+    settleTimer = 0;
     target = null;
     queues.clear();
     sentQueue = null;
@@ -664,25 +697,20 @@ export const useDevices = create<DevicesState>((set, get) => {
           form: d.form,
           state: d.state && (({ age, ...rest }) => ({ ...rest, at: now - age }))(d.state),
         }));
-        const active = m.active ?? null;
-        set({ status: "on", active, devices });
+        set({ status: "on", active: m.active ?? null, devices });
         lastDevices = devices;
         for (const id of queues.keys()) if (!devices.some((d) => d.id === id)) queues.delete(id);
-        // Another device is the active one: this one shows it and controls it.
-        target = (active !== me && devices.find((d) => d.id === active)) || null;
-        stillFresh();
-        catchUp(devices);
+        settle();
       } else if (m.type === "queue" && m.device && Array.isArray(m.queue)) {
         queues.set(m.device, { tracks: m.queue, offset: m.offset ?? 0 });
-        if (target?.id === m.device) show();
         // Its queue came after its state: taken again with the whole queue, not just the track.
         const d = lastDevices.find((x) => x.id === m.device);
-        if (d?.state && d.state.at === mineAt) {
-          markMine(d.state.at - 1);
-          catchUp(lastDevices);
-        }
+        if (d?.state && d.state.at === mineAt) markMine(d.state.at - 1);
+        settle();
       } else if (m.type === "library") {
-        libraryChanged(m.parts, m.history);
+        if (Array.isArray(m.parts)) for (const part of m.parts) heldParts.add(String(part));
+        if (Array.isArray(m.history)) heldHistory = m.history;
+        settle();
       } else if (m.type === "pause") {
         usePlayer.getState().pause();
       } else if (m.type === "command" && m.command) {
@@ -720,15 +748,32 @@ export const useDevices = create<DevicesState>((set, get) => {
     roomHandler?.({ type: "rooms.off" });
   }
 
-  // Back online, or back to the app (a phone may have dropped the connection while asleep): reconnect now.
-  const wake = () => {
-    if (wanted && !socket && document.visibilityState === "visible") {
+  // Back online, or back to the app (a phone may have dropped the connection while asleep): reconnect now, in view or
+  // not. Back in view after a while with the connection seemingly open: Android or iOS may have frozen the app, and the
+  // server let go of it meanwhile without this end knowing; connected again, to hear the others as they are now.
+  // `sight`: in view (true) or not (false), or null for "online". The Android app says so itself too (MainActivity).
+  let hiddenSince = 0;
+  const wake = (sight: boolean | null) => {
+    if (sight === false) {
+      hiddenSince ||= Date.now();
+      return;
+    }
+    const away = sight && hiddenSince ? Date.now() - hiddenSince : 0;
+    if (sight) hiddenSince = 0;
+    if (!wanted) return;
+    if (socket && away > RECHECK_HIDDEN_MS && usePlayer.getState().status !== "playing") {
+      const old = socket;
+      socket = null;
+      old.close(1000);
+    }
+    if (!socket) {
       failures = 0;
       void connect();
     }
   };
-  addEventListener("online", wake);
-  document.addEventListener("visibilitychange", wake);
+  addEventListener("online", () => wake(null));
+  document.addEventListener("visibilitychange", () => wake(document.visibilityState === "visible"));
+  addEventListener("musikavaSight", (e) => wake(!!(e as Event & { visible?: boolean }).visible));
 
   return {
     status: "off",
