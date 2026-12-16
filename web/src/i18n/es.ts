@@ -829,12 +829,16 @@ export const es: Messages = {
     connecting: "Conectando",
     connectedTo: (url) => `Conectado a ${url}`,
     onThisPhone: "La biblioteca y la música están en este teléfono.",
+    onThisPhoneAs: (name: string) =>
+      name
+        ? `La biblioteca de ${name}, en este teléfono: los cambios van al servidor cuando vuelvas a conectarte con esta cuenta.`
+        : "La biblioteca del servidor, en este teléfono: los cambios van al servidor cuando vuelvas a conectarte.",
     insecure: "Sin cifrar (http): tu contraseña y lo que escuchas viajan en claro. Fuera de la red de tu casa, usa https://.",
     unreachable: "Ningún servidor de Musikava responde en esta dirección.",
     invalidAddress: "Escribe una dirección como http://192.168.1.10:4180.",
     useThisPhone: "Usar este teléfono",
     switchBack: "Volver a este teléfono",
-    phoneKept: "La biblioteca propia del teléfono se queda como está, lista para cuando vuelvas.",
+    phoneKept: "La biblioteca de la cuenta se queda en el teléfono: lo que cambies va al servidor cuando vuelvas a conectarte con esa cuenta.",
     copyLibrary: "Copiar la biblioteca de este teléfono al servidor",
     copying: "Copiando",
     nothingToCopy: "Aún no hay ninguna biblioteca en este ordenador.",

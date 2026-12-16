@@ -834,12 +834,16 @@ export const en = {
     connecting: "Connecting",
     connectedTo: (url: string) => `Connected to ${url}`,
     onThisPhone: "The library and the music are on this phone.",
+    onThisPhoneAs: (name: string) =>
+      name
+        ? `${name}'s library, on this phone: changes go to the server when you connect again with this account.`
+        : "The server's library, on this phone: changes go to the server when you connect to it again.",
     insecure: "Not encrypted (http): your password and what you play travel in the clear. Outside your home network, use https://.",
     unreachable: "No Musikava server answers at this address.",
     invalidAddress: "Write an address like http://192.168.1.10:4180.",
     useThisPhone: "Use this phone instead",
     switchBack: "Back to this phone",
-    phoneKept: "The phone's own library stays as it is, ready for when you switch back.",
+    phoneKept: "This account's library stays on the phone: what you change goes to the server when you connect again with it.",
     copyLibrary: "Copy this phone's library to the server",
     copying: "Copying",
     nothingToCopy: "There is no library on this computer yet.",

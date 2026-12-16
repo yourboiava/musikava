@@ -46,6 +46,8 @@ const SNAPSHOT_MS = 10 * 60_000;
 const MAX_QUEUED = 2000;
 
 const AUTH_KEY = "musikava:offline-auth";
+/** The account's library as the server last gave it, with the changes made since (see offlineCapable). */
+const COPY_FILE = "server-copy.json";
 const QUEUE_KEY = "musikava:offline-queue";
 const OWNER_KEY = "musikava:offline-owner";
 /** The artists' genres the server gave (Last.fm, with its key): the statistics have them while it's out of reach. */
@@ -233,9 +235,61 @@ interface Options {
   phone: (lib: LibraryStore) => MusikavaApi;
 }
 
+/** The changes waiting for the server, oldest first. */
+const readQueue = (): Change[] => readJson<Change[]>(QUEUE_KEY, []);
+
+function writeQueue(changes: Change[]) {
+  const text = JSON.stringify(changes.slice(-MAX_QUEUED));
+  try {
+    localStorage.setItem(QUEUE_KEY, text);
+  } catch {
+    // Storage full: the device's saved log (lib/logs.ts, the same key) goes rather than a change made offline.
+    try {
+      localStorage.removeItem("musikava:logs");
+      localStorage.setItem(QUEUE_KEY, text);
+    } catch {
+      console.error("Offline changes not kept: storage full");
+    }
+  }
+}
+
+/**
+ * The phone's engine over the account's copy, with every change also queued for the server: what connected-but-
+ * offline does, and "this phone" after a server account (keptAccount), so connecting again with the same account
+ * sends what changed meanwhile, in order (plays with their time, playlists made here included).
+ */
+export function journaled(local: MusikavaApi): MusikavaApi {
+  const api: MusikavaApi = { ...local };
+  for (const k of WRITES) {
+    const write = (local[k] as (...a: unknown[]) => Promise<unknown>).bind(local);
+    (api as unknown as Record<string, unknown>)[k] = async (...asked: unknown[]) => {
+      // A play keeps the time it was made: the server logs it then, not when it's sent.
+      const args = k === "pushHistory" && asked[1] === undefined ? [asked[0], Date.now()] : asked;
+      const result = await write(...args);
+      writeQueue([...readQueue(), { method: k, args, localId: MAKES_PLAYLIST.has(k) ? (result as { id: string }).id : undefined }]);
+      return result;
+    };
+  }
+  return api;
+}
+
+/** The account's copy, as a library (the server's last answer and the changes made since). */
+export const copyLibrary = () => library.jsonLibrary(fileStorage(COPY_FILE));
+
+/**
+ * The account this phone keeps a copy of, left for "this phone" with it (Connection.useDevice): its name ("" on a
+ * server without accounts), or null when there's none (never connected, or signed out, which lets it go).
+ */
+export function keptAccount(): string | null {
+  if (!localStorage.getItem(OWNER_KEY)) return null;
+  const status = readJson<AuthStatus | null>(AUTH_KEY, null);
+  if (!status) return null;
+  return status.enabled ? (status.user?.username ?? null) : "";
+}
+
 export function offlineCapable({ url, server, phone }: Options) {
   const t = () => getT().offline;
-  const copyStorage = fileStorage("server-copy.json");
+  const copyStorage = fileStorage(COPY_FILE);
   // The copy, swapped for a fresh one whenever it is rewritten from the server.
   let copy = library.jsonLibrary(copyStorage);
   const store = new Proxy({} as LibraryStore, { get: (_, key) => copy[key as keyof LibraryStore] });
@@ -256,23 +310,11 @@ export function offlineCapable({ url, server, phone }: Options) {
 
   // ---- The queue -----------------------------------------------------------------------------------------------
 
-  const queued = (): Change[] => readJson<Change[]>(QUEUE_KEY, []);
+  const queued = readQueue;
   const keep = (changes: Change[]) => {
-    const text = JSON.stringify(changes.slice(-MAX_QUEUED));
-    try {
-      localStorage.setItem(QUEUE_KEY, text);
-    } catch {
-      // Storage full: the device's saved log (lib/logs.ts, the same key) goes rather than a change made offline.
-      try {
-        localStorage.removeItem("musikava:logs");
-        localStorage.setItem(QUEUE_KEY, text);
-      } catch {
-        console.error("Offline changes not kept: storage full");
-      }
-    }
+    writeQueue(changes);
     changed();
   };
-  const enqueue = (c: Change) => keep([...queued(), c]);
 
   /** Sends the queue in order; stops (keeping the rest) if the server goes away again. Returns how many went. */
   /** `stuck`: the server is there but failed on a change (an error of its own): sent again a little later. */
@@ -354,9 +396,14 @@ export function offlineCapable({ url, server, phone }: Options) {
   }
 
   function owner(status: AuthStatus) {
-    const who = status.enabled ? String(status.user?.id ?? "") : "open";
-    if (!who) return;
-    if (localStorage.getItem(OWNER_KEY) !== who) {
+    const id = status.enabled ? String(status.user?.id ?? "") : "open";
+    if (!id) return;
+    // This server's account: the same id on another server is someone else.
+    const who = `${url}#${id}`;
+    const kept = localStorage.getItem(OWNER_KEY);
+    // Up to 1.1.2 only the id was kept: taken as this server's.
+    if (kept === id) localStorage.setItem(OWNER_KEY, who);
+    else if (kept !== who) {
       localStorage.setItem(OWNER_KEY, who);
       localStorage.removeItem(QUEUE_KEY);
       forgetAccount();
@@ -662,6 +709,7 @@ export function offlineCapable({ url, server, phone }: Options) {
   api.recent = either(server.recent.bind(server), local.recent.bind(local));
 
   // Changes: to the server; offline, to the copy, and queued.
+  const recorded = journaled(local);
   for (const k of WRITES) {
     const viaServer =
       k === "setProfileSettings"
@@ -671,12 +719,10 @@ export function offlineCapable({ url, server, phone }: Options) {
             return v;
           }
         : bind(k);
-    const viaCopy = (local[k] as (...a: unknown[]) => Promise<unknown>).bind(local);
+    const viaCopy = (recorded[k] as (...a: unknown[]) => Promise<unknown>).bind(recorded);
     const offline = async (...asked: unknown[]) => {
-      // A play keeps the time it was made: the server logs it then, not when it's sent.
-      const args = k === "pushHistory" && asked[1] === undefined ? [asked[0], Date.now()] : asked;
-      const result = await viaCopy(...args);
-      enqueue({ method: k, args, localId: MAKES_PLAYLIST.has(k) ? (result as { id: string }).id : undefined });
+      const result = await viaCopy(...asked);
+      changed();
       return result;
     };
     // A change the server is slow with is waited for, not queued as well: it would be made twice.
@@ -792,6 +838,14 @@ export function offlineCapable({ url, server, phone }: Options) {
     },
     online: () => online,
     check,
+    /**
+     * Off to "this phone" with the account's library: what's queued is sent and the copy brought up to date (with the
+     * server there), then the session ends on the server; the copy, the queue and whose they are stay (keptAccount).
+     */
+    async leave() {
+      if (online && (await flush()).done) await snapshot();
+      await server.logout();
+    },
     link: {
       get online() {
         return online;

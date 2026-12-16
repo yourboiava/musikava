@@ -99,7 +99,7 @@ export function ServerSection() {
       <div className="flex flex-col gap-3 rounded-[16px] bg-surface-1 p-4 ring-1 ring-line">
         {choice === "device" ? (
           c.mode === "device" ? (
-            <p className="text-sm text-fg-2">{words.onThisPhone}</p>
+            <p className="text-sm text-fg-2">{c.account != null ? t.server.onThisPhoneAs(c.account) : words.onThisPhone}</p>
           ) : (
             <>
               <p className="text-sm text-fg-2">{words.phoneKept}</p>

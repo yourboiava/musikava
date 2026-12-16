@@ -285,8 +285,13 @@ export interface Connection {
   url: string;
   /** Checks that a Musikava server answers at the address, then switches to it (the app restarts). */
   connect(url: string): Promise<void>;
-  /** Back to the phone's own library (signs out of the server; the app restarts). */
+  /**
+   * On its own (signs out of the server; the app restarts): with the account's library, its changes sent when the app
+   * connects again with the same account (the phone; the desktop app goes back to the computer's own library).
+   */
   useDevice(): Promise<void>;
+  /** On its own with a server account's library (see useDevice): its name ("" without accounts), else null. */
+  account?: string | null;
   /** The phone's own library, merged into the account on the server (like importing a backup). */
   uploadLocalLibrary(): Promise<ImportResult>;
 }

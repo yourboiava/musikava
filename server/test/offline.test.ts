@@ -36,7 +36,7 @@ Object.assign(globalThis, {
   location: { href: "https://localhost/", origin: "https://localhost", reload() {} },
 });
 
-const { offlineCapable } = await import("../../web/src/native/offline.js");
+const { journaled, keptAccount, offlineCapable } = await import("../../web/src/native/offline.js");
 const { ApiError } = await import("../../web/src/lib/apiTypes.js");
 
 // The link keeps retry and refresh timers of its own (the app runs as long as it's open): the file ends here.
@@ -112,4 +112,77 @@ test("storage full: a change made offline is kept, the saved log goes instead", 
   assert.equal(link.link.pending, 1, "the change is in the queue");
   assert.equal(store.has("musikava:logs"), false);
   quota = Infinity;
+});
+
+test("this phone with the account's library: its changes go to the server when the same account connects again, not to another server's", async () => {
+  store.clear();
+  const ava = { id: 1, username: "ava", role: "admin", owner: true, mustChangePassword: false };
+  /** A server that answers, and what it was sent (method and arguments). */
+  const serverAt = () => {
+    const sent: [string, unknown[]][] = [];
+    const api = new Proxy({} as Record<string, unknown>, {
+      get: (_, key: string) => async (...args: unknown[]) => {
+        sent.push([key, args]);
+        if (key === "authStatus") return { enabled: true, setup: false, user: ava };
+        return key === "createPlaylist" ? { id: "server-list" } : null;
+      },
+    });
+    return { api, sent };
+  };
+  const phone = () => new Proxy({} as Record<string, unknown>, { get: (_, key: string) => async () => (key === "createPlaylist" ? { id: "phone-list" } : null) });
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 20));
+    assert.ok(ok());
+  };
+
+  // Connected, then off to "this phone": the account's copy and whose it is stay.
+  const first = serverAt();
+  const before = offlineCapable({ url: "https://home", server: first.api as never, phone: phone as never });
+  await before.api.authStatus();
+  await before.leave();
+  assert.ok(first.sent.some(([k]) => k === "logout"), "signed out of the server");
+  assert.equal(keptAccount(), "ava");
+
+  // On its own: plays and a playlist made here, queued.
+  const alone = journaled(phone() as never);
+  await alone.pushHistory(track);
+  const list = await alone.createPlaylist("Car");
+  await alone.addToPlaylist(list.id, track);
+
+  // Another server, an account with the same id: not theirs, dropped.
+  const other = serverAt();
+  await offlineCapable({ url: "https://elsewhere", server: other.api as never, phone: phone as never }).api.authStatus();
+  await until(() => other.sent.some(([k]) => k === "authStatus"));
+  assert.equal(JSON.parse(store.get("musikava:offline-queue") ?? "[]").length, 0, "another server's account doesn't get them");
+
+  // Again, and back to the same server with the same account: sent in order, the playlist by the server's id.
+  store.set("musikava:offline-owner", "https://home#1");
+  await alone.pushHistory(track);
+  const again = await alone.createPlaylist("Car");
+  await alone.addToPlaylist(again.id, track);
+  const back = serverAt();
+  await offlineCapable({ url: "https://home", server: back.api as never, phone: phone as never }).api.authStatus();
+  await until(() => back.sent.some(([k]) => k === "addToPlaylist"));
+  const writes = back.sent.filter(([k]) => k !== "authStatus");
+  assert.deepEqual(writes.map(([k]) => k), ["pushHistory", "createPlaylist", "addToPlaylist"]);
+  assert.equal(typeof writes[0]![1][1], "number", "the play keeps its time");
+  assert.equal(writes[2]![1][0], "server-list");
+});
+
+test("an owner kept by 1.1.2 (the id alone) is this server's: its queue stays", async () => {
+  store.clear();
+  store.set("musikava:offline-owner", "1");
+  store.set("musikava:offline-queue", JSON.stringify([{ method: "addFavorite", args: [track] }]));
+  const sent: string[] = [];
+  const server = new Proxy({} as Record<string, unknown>, {
+    get: (_, key: string) => async () => {
+      sent.push(key);
+      return key === "authStatus" ? { enabled: true, setup: false, user: { id: 1, username: "ava", role: "admin", owner: true, mustChangePassword: false } } : null;
+    },
+  });
+  const phone = () => new Proxy({} as Record<string, unknown>, { get: () => async () => null });
+  await offlineCapable({ url: "https://home", server: server as never, phone: phone as never }).api.authStatus();
+  for (let i = 0; i < 100 && !sent.includes("addFavorite"); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(sent.includes("addFavorite"));
+  assert.equal(store.get("musikava:offline-owner"), "https://home#1");
 });

@@ -67,7 +67,7 @@ import { androidDownloads } from "./downloads";
 import { iosDownloads } from "./iosDownloads";
 import { makeConnection, savedConnection, serverBackend } from "./connection";
 import { carBridge, carPlayInfo, media, Playback } from "./media";
-import { COPY_KEYS, offlineCapable, type EngineKeys } from "./offline";
+import { COPY_KEYS, copyLibrary, journaled, keptAccount, offlineCapable, type EngineKeys } from "./offline";
 import { nativeStorage } from "./storage";
 import { forgetUrl, resolveAudio } from "./streams";
 
@@ -429,7 +429,12 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
   };
 }
 
-const onThePhone = phoneApi(lib);
+/**
+ * On its own after a server account (Settings > Server > this phone): that account's library goes on here, its
+ * changes queued for the server, sent when the app connects again with the same account. Otherwise the phone's own.
+ */
+const keptFor = server || desktop?.client ? null : keptAccount();
+const onThePhone = keptFor === null ? phoneApi(lib) : journaled(phoneApi(copyLibrary(), COPY_KEYS));
 
 /** Connected to a server: the server, or the phone with the account's copy while the server is out of reach. */
 const offline = server ? offlineCapable({ url: saved.url, server: server.api, phone: (copy) => phoneApi(copy, COPY_KEYS) }) : null;
@@ -492,7 +497,7 @@ export async function explainStreamError(url: string, error?: MediaError | null)
 // In the desktop app's client: Settings > Server is the app's (this computer's library, or a server).
 export const connection: Connection = desktop?.connect
   ? desktopConnection(desktop.connect, desktop.localLibrary, api)
-  : makeConnection(saved, api, () => library.exportLibrary(lib));
+  : makeConnection(saved, api, () => library.exportLibrary(lib), offline?.leave, keptFor);
 
 export type { ShareResult } from "../lib/webShare";
 

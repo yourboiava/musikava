@@ -136,10 +136,21 @@ export function serverBackend(url: string) {
   };
 }
 
-export function makeConnection(saved: Saved, current: MusikavaApi, phoneLibrary: () => Promise<unknown>): Connection {
+/**
+ * `leave`: off to the phone keeping the account's library and its queued changes (offline.ts), instead of signing out
+ * and letting them go. `account`: whose library the phone goes on with, on its own (keptAccount).
+ */
+export function makeConnection(
+  saved: Saved,
+  current: MusikavaApi,
+  phoneLibrary: () => Promise<unknown>,
+  leave?: () => Promise<void>,
+  account: string | null = null,
+): Connection {
   return {
     mode: saved.mode,
     url: saved.url,
+    account,
 
     async connect(input) {
       const t = getT();
@@ -155,7 +166,8 @@ export function makeConnection(saved: Saved, current: MusikavaApi, phoneLibrary:
 
     async useDevice() {
       // Sign out of the server first, so the session doesn't linger there (if the server can't be reached, it expires).
-      if (saved.mode === "server") await within(current.logout(), 5000).catch(() => {});
+      // The account's library goes on here, what changes queued for when the app connects again.
+      if (saved.mode === "server") await within(leave ? leave() : current.logout(), 20_000).catch(() => {});
       token.set(null);
       save({ mode: "device", url: saved.url });
       location.replace("/");
