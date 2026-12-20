@@ -1,7 +1,7 @@
 {
   "name": "musikava-desktop-lite",
   "productName": "Musikava Lite",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Musikava, light: a Tauri shell over the system's web view (WebView2, WebKitGTK, WKWebView).",
   "private": true,
   "type": "module",
