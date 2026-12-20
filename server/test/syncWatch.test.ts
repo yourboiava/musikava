@@ -96,3 +96,29 @@ test("without a session there is nothing to follow", async () => {
   assert.equal((await fetch(`${base}/api/sync/watch`)).status, 401);
   assert.equal((await fetch(`${base}/api/sync/command`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status, 401);
 });
+
+test("a device connecting again with an old paused state isn't news: its last play is what it says", async () => {
+  const join = async (id: string, playedAgo?: number) => {
+    const { ticket } = (await (await fetch(`${base}/api/sync/ticket`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: "{}" })).json()) as { ticket: string };
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}/api/sync?ticket=${ticket}`);
+    sockets.push(ws);
+    await new Promise((ok) => ws.once("open", ok));
+    const lists: { id: string; state: { age: number; playedAge?: number } | null }[][] = [];
+    ws.on("message", (raw) => {
+      const m = JSON.parse(String(raw)) as { type: string; devices?: (typeof lists)[number] };
+      if (m.type === "devices" && m.devices) lists.push(m.devices);
+    });
+    ws.send(JSON.stringify({ type: "hello", id, name: id, state: { track, playing: false, position: 30, duration: 212 }, ...(playedAgo === undefined ? {} : { playedAgo }) }));
+    await new Promise((ok) => setTimeout(ok, 150));
+    return lists;
+  };
+  const phone = await join("phone-old", 3_600_000);
+  const old = await join("app-before-1-1-3");
+  const seen = old.at(-1)!;
+  const phoneState = seen.find((d) => d.id === "phone-old")!.state!;
+  assert.ok(phoneState.age < 5_000, "reported just now");
+  assert.ok(phoneState.playedAge! >= 3_600_000, "played an hour ago");
+  const oldState = seen.find((d) => d.id === "app-before-1-1-3")!.state!;
+  assert.ok(oldState.playedAge! < 5_000, "an app that doesn't say: when it reported, as before");
+  assert.ok(phone.length > 0);
+});

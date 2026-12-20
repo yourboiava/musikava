@@ -103,7 +103,8 @@ export interface DeviceInfo {
   name: string;
   kind: DeviceKind;
   form: DeviceForm;
-  state: (PlayState & { age: number }) | null;
+  /** `playedAge`: how long ago the device last played or changed track (missing from apps before 1.1.3). */
+  state: (PlayState & { age: number; playedAge?: number }) | null;
 }
 
 /**
@@ -139,6 +140,11 @@ interface Device {
   queue: QueueWindow | null;
   /** When the state was reported (server clock). */
   at: number;
+  /**
+   * When the device last played or changed track (server clock), as it says (`playedAgo`); else when it reported. A
+   * device connecting again reports its old paused state: that isn't news for the others (see devices.ts catchUp).
+   */
+  playedAt: number;
   /** Answered the last ping. */
   alive: boolean;
   /** The device as rooms see it (rooms.ts). */
@@ -193,6 +199,11 @@ const qualityOf = (v: unknown): Quality => {
 };
 const TRACK_ID = /^[\w-]{1,64}$/;
 const level = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(Math.max(v, 0), 1) : 1);
+
+/** `playedAgo` (ms) from a device as a time on the server's clock; missing (older apps), now. */
+function playedAt(ago: unknown, now = Date.now()): number {
+  return typeof ago === "number" && Number.isFinite(ago) && ago >= 0 ? now - ago : now;
+}
 
 function playState(v: unknown): PlayState | null {
   if (!v || typeof v !== "object") return null;
@@ -335,7 +346,7 @@ export function syncHub(opts: SyncOptions = {}) {
       name: d.name,
       kind: d.kind,
       form: d.form,
-      state: d.state && { ...d.state, age: now - d.at },
+      state: d.state && { ...d.state, age: now - d.at, playedAge: now - d.playedAt },
     }));
     for (const d of a.devices.values()) send(d, { type: "devices", you: d.id, active: a.active, devices });
     tellWatchers(a.user);
@@ -391,6 +402,7 @@ export function syncHub(opts: SyncOptions = {}) {
           state: playState(m.state),
           queue: null,
           at: Date.now(),
+          playedAt: playedAt(m.playedAgo),
           alive: true,
           peer: {
             key: `${ticket.user}:${id}`,
@@ -419,6 +431,7 @@ export function syncHub(opts: SyncOptions = {}) {
         if (!state) return;
         me.state = state;
         me.at = Date.now();
+        me.playedAt = playedAt(m.playedAgo);
         if (state.playing) startedOn(a, me);
         announce(a);
         rooms.changed(me.peer);

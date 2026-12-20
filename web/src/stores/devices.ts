@@ -85,8 +85,11 @@ export interface Device {
   name: string;
   kind: "web" | "app";
   form: DeviceForm;
-  /** With `at`: the local time it arrived, to tell where a playing track is now. */
-  state: (PlayState & { at: number }) | null;
+  /**
+   * With `at`: the local time it arrived, to tell where a playing track is now. `playedAt`: when the device last played
+   * or changed track (local time); connecting again with an old paused state doesn't change it.
+   */
+  state: (PlayState & { at: number; playedAt: number }) | null;
 }
 
 /** What one device asks another to do (the server checks the same list). */
@@ -271,15 +274,15 @@ export const useDevices = create<DevicesState>((set, get) => {
     const p = usePlayer.getState();
     if (p.status === "playing" || p.status === "loading") return;
     const latest = devices
-      .filter((d) => d.id !== me && d.state?.track && d.state.at > mineAt)
-      .sort((a, b) => b.state!.at - a.state!.at)[0];
+      .filter((d) => d.id !== me && d.state?.track && d.state.playedAt > mineAt)
+      .sort((a, b) => b.state!.playedAt - a.state!.playedAt)[0];
     const s = latest?.state;
     if (!latest || !s?.track) return;
     const known = queues.get(latest.id);
     const queue = known?.tracks.length ? known.tracks : [s.track];
     let index = known ? s.index - known.offset : 0;
     if (queue[index]?.id !== s.track.id) index = Math.max(0, queue.findIndex((t) => t.id === s.track!.id));
-    markMine(s.at);
+    markMine(s.playedAt);
     // Already the same here (taken from it, or it from here): nothing to do, nor to report back (no ping-pong).
     const position = positionOf(s);
     if (p.queue[p.index]?.id === s.track.id && Math.abs(p.position - position) < 3) return;
@@ -337,7 +340,7 @@ export const useDevices = create<DevicesState>((set, get) => {
       if (sent.key === key && Math.abs(state.position - expected) < 2) return;
     }
     sent = { key, playing: state.playing, position: state.position, at: now };
-    post({ type: "state", state });
+    post({ type: "state", state, playedAgo: now - mineAt });
   };
 
   const reportQueue = (force = false) => {
@@ -711,14 +714,14 @@ export const useDevices = create<DevicesState>((set, get) => {
       wasOn = true;
       const state = current();
       sent = { key: keyOf(state), playing: state.playing, position: state.position, at: Date.now() };
-      ws.send(JSON.stringify({ type: "hello", id: me, name, kind: isApp() ? "app" : "web", form, state }));
+      ws.send(JSON.stringify({ type: "hello", id: me, name, kind: isApp() ? "app" : "web", form, state, playedAgo: Date.now() - mineAt }));
       reportQueue(true);
     };
     ws.onmessage = (e) => {
       let m: {
         type?: string;
         active?: string | null;
-        devices?: (Omit<Device, "state"> & { state: (PlayState & { age: number }) | null })[];
+        devices?: (Omit<Device, "state"> & { state: (PlayState & { age: number; playedAge?: number }) | null })[];
         command?: Command;
         device?: string;
         queue?: Track[];
@@ -738,7 +741,7 @@ export const useDevices = create<DevicesState>((set, get) => {
           name: d.name,
           kind: d.kind,
           form: d.form,
-          state: d.state && (({ age, ...rest }) => ({ ...rest, at: now - age }))(d.state),
+          state: d.state && (({ age, playedAge, ...rest }) => ({ ...rest, at: now - age, playedAt: now - (playedAge ?? age) }))(d.state),
         }));
         set({ status: "on", active: m.active ?? null, devices });
         lastDevices = devices;
@@ -748,7 +751,7 @@ export const useDevices = create<DevicesState>((set, get) => {
         queues.set(m.device, { tracks: m.queue, offset: m.offset ?? 0 });
         // Its queue came after its state: taken again with the whole queue, not just the track.
         const d = lastDevices.find((x) => x.id === m.device);
-        if (d?.state && d.state.at === mineAt) markMine(d.state.at - 1);
+        if (d?.state && d.state.playedAt === mineAt) markMine(d.state.playedAt - 1);
         settle();
       } else if (m.type === "pong") {
         serverPongs = true;
