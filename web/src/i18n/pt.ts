@@ -845,6 +845,8 @@ export const pt: Messages = {
     copyLibrary: "Copiar a biblioteca deste celular para o servidor",
     copying: "Copiando",
     nothingToCopy: "Ainda não há biblioteca neste computador.",
+    trustCertificate: (fp: string) => `Ninguém garante o certificado deste servidor: um computador Musikava que serve a tua rede tem o seu. A impressão digital, em Definições > Servidor desse computador:\n\n${fp}\n\nÉ a mesma? Só então liga-te.`,
+    certificateRefused: "Não ligado: o certificado não foi aceite.",
     hosting: {
       title: "Servidor para os teus outros dispositivos",
       body: "Telemóveis e computadores na mesma rede usam a biblioteca deste computador com as suas contas, sincronizados. Tu ficas proprietário: a app reinicia e pede nome de utilizador e palavra-passe.",

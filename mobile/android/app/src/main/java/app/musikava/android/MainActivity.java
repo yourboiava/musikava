@@ -138,6 +138,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Pins.install(this);
         shareAsLink(getIntent());
         forgetPlayedLink(getIntent(), savedInstanceState != null);
         registerPlugin(MusikavaPlaybackPlugin.class);

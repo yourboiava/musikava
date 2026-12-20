@@ -32,6 +32,40 @@ public class MusikavaDevicePlugin extends Plugin {
     private static final String PREFS = "musikava_icon";
     private static final String WANTED = "wanted";
 
+    /**
+     * The certificate an https:// server shows ("fingerprint", SHA-256) and whether the app accepts it already
+     * ("trusted"): a Musikava desktop app's own certificate is accepted once the person confirms it (trust).
+     */
+    @PluginMethod
+    public void certificate(PluginCall call) {
+        String url = call.getString("url", "");
+        new Thread(
+            () -> {
+                try {
+                    String[] seen = Pins.inspect(url);
+                    JSObject r = new JSObject();
+                    r.put("fingerprint", seen[0]);
+                    r.put("trusted", Boolean.parseBoolean(seen[1]));
+                    call.resolve(r);
+                } catch (Exception e) {
+                    call.reject("No certificate from " + url + " (" + e.getClass().getSimpleName() + ")");
+                }
+            },
+            "musikava-certificate"
+        ).start();
+    }
+
+    /** Accepts the certificate with this fingerprint from now on (see Pins). */
+    @PluginMethod
+    public void trust(PluginCall call) {
+        try {
+            Pins.add(getContext(), call.getString("fingerprint", ""));
+            call.resolve();
+        } catch (IllegalArgumentException e) {
+            call.reject(e.getMessage());
+        }
+    }
+
     /** The icon to show: switched when the app goes to the background, as the launcher redraws (and may close menus). */
     @PluginMethod
     public void setIcon(PluginCall call) {

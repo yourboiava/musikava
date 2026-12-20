@@ -5,6 +5,8 @@ import android.content.UriPermission;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.util.Base64;
+import android.net.http.SslError;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -33,6 +35,13 @@ public class MediaWebViewClient extends BridgeWebViewClient {
     public MediaWebViewClient(Bridge bridge) {
         super(bridge);
         this.bridge = bridge;
+    }
+
+    /** A Musikava desktop app's own certificate, its fingerprint confirmed when connecting (Pins): accepted. */
+    @Override
+    public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+        if (Pins.isPinned(Pins.derOf(error.getCertificate()))) handler.proceed();
+        else super.onReceivedSslError(view, handler, error);
     }
 
     @Override

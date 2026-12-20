@@ -7,9 +7,25 @@ const Device = registerPlugin<{
   info(): Promise<{ tv: boolean }>;
   fullscreen(options: { on: boolean; landscape: boolean }): Promise<void>;
   setIcon(options: { id: string }): Promise<void>;
+  certificate(options: { url: string }): Promise<{ fingerprint: string; trusted: boolean }>;
+  trust(options: { fingerprint: string }): Promise<void>;
 }>("MusikavaDevice", {
   web: () => ({ info: async () => ({ tv: false }), fullscreen: async () => {}, setIcon: async () => {} }),
 });
+
+/**
+ * An https:// server's certificate nobody vouches for (a Musikava desktop app serving the home network): its
+ * fingerprint is shown and, confirmed, accepted from then on (Pins.java). False when the person says no. Elsewhere than
+ * Android, or a certificate the system trusts: true without asking.
+ */
+export async function acceptCertificate(url: string, ask: (fingerprint: string) => Promise<boolean>): Promise<boolean> {
+  if (!url.startsWith("https://") || Capacitor.getPlatform() !== "android") return true;
+  const seen = await Device.certificate({ url }).catch(() => null);
+  if (!seen || seen.trusted) return true;
+  if (!(await ask(seen.fingerprint))) return false;
+  await Device.trust({ fingerprint: seen.fingerprint });
+  return true;
+}
 
 /** The launcher icon in a ready-made colour (its id): Android switches it when the app goes to the background. */
 export const androidIcon = (id: string) => void Device.setIcon({ id }).catch(() => {});

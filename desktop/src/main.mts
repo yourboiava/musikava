@@ -11,6 +11,7 @@ import { backupLibraryOnUpdate } from "./backup.js";
 import { clientDir, registerClientBridge, startClient, type Client } from "./client.js";
 import { registerFiles, registerMediaScheme } from "./files.js";
 import { registerLan } from "./lan.js";
+import { certificateOf, fromElectron } from "./pins.js";
 
 // No top-level await in this file: Electron only fires "ready" after the entry module finishes
 // evaluating, so awaiting it at the top level would hang forever.
@@ -112,6 +113,8 @@ interface Settings {
    * server over HTTPS on HOSTING_PORT, with a certificate of its own that Musikava's apps accept by its fingerprint.
    */
   hosting?: boolean;
+  /** Certificates accepted by their SHA-256 fingerprint: Musikava computers serving their network (pins.ts). */
+  pins?: string[];
 }
 
 function readSettings(): Settings {
@@ -124,6 +127,7 @@ function readSettings(): Settings {
       lastfmKey: typeof s.lastfmKey === "string" ? s.lastfmKey : null,
       serverPage: s.serverPage === true,
       hosting: s.hosting === true,
+      pins: Array.isArray(s.pins) ? s.pins.filter((p): p is string => typeof p === "string") : [],
     };
   } catch {
     return {}; // first launch
@@ -193,6 +197,17 @@ const SERVER_DOWN: Record<Lang, (url: string) => string> = {
 };
 
 // Asked before a server's own page connects the app to a server.
+/** A certificate nobody vouches for: a Musikava computer serving its network has one of its own. */
+const TRUST: Record<Lang, (fp: string) => string> = {
+  en: (fp) => `This server's certificate isn't vouched for by anyone. A Musikava computer serving your network has one of its own: its fingerprint is in that computer's Settings > Server.\n\n${fp}\n\nConnect only if it is the same.`,
+  "pt-BR": (fp) => `Ninguém garante o certificado deste servidor. Um computador Musikava que serve a sua rede tem um próprio: a impressão digital está em Configurações > Servidor nesse computador.\n\n${fp}\n\nConecte só se for a mesma.`,
+  it: (fp) => `Il certificato di questo server non è garantito da nessuno. Un computer Musikava che fa da server in rete ne ha uno suo: l'impronta è nelle Impostazioni > Server di quel computer.\n\n${fp}\n\nCollegati solo se è la stessa.`,
+  vi: (fp) => `Chứng chỉ của máy chủ này không được ai bảo đảm. Máy tính Musikava phục vụ mạng của bạn có chứng chỉ riêng: dấu vân tay nằm trong Cài đặt > Máy chủ của máy đó.\n\n${fp}\n\nChỉ kết nối nếu giống nhau.`,
+  de: (fp) => `Für das Zertifikat dieses Servers bürgt niemand. Ein Musikava-Computer, der dein Netz bedient, hat ein eigenes: Der Fingerabdruck steht in Einstellungen > Server auf diesem Computer.\n\n${fp}\n\nNur verbinden, wenn er derselbe ist.`,
+  fr: (fp) => `Personne ne garantit le certificat de ce serveur. Un ordinateur Musikava qui sert ton réseau a le sien : son empreinte est dans Réglages > Serveur sur cet ordinateur.\n\n${fp}\n\nConnecte-toi seulement si c'est la même.`,
+  es: (fp) => `Nadie avala el certificado de este servidor. Un ordenador Musikava que sirve tu red tiene uno propio: su huella está en Ajustes > Servidor de ese ordenador.\n\n${fp}\n\nConéctate solo si es la misma.`,
+};
+
 const CONNECT: Record<Lang, { buttons: string[]; message: (url: string) => string }> = {
   en: { buttons: ["Connect", "Cancel"], message: (url) => `Connect Musikava to ${url}?` },
   "pt-BR": { buttons: ["Conectar", "Cancelar"], message: (url) => `Conectar o Musikava a ${url}?` },
@@ -599,6 +614,16 @@ ipcMain.handle("musikava:connect", async (event, input: unknown): Promise<Connec
     });
     if (response !== 0) return { error: "cancelled" };
   }
+  // A certificate nobody vouches for (a Musikava computer serving its network): its fingerprint confirmed, then kept.
+  // Only Electron checks pinned certificates (setCertificateVerifyProc); the light app's WebView2 can't yet.
+  const pins = readSettings().pins ?? [];
+  const seen = url.startsWith("https://") && (session.defaultSession as Partial<Electron.Session>).setCertificateVerifyProc ? await certificateOf(url) : null;
+  if (seen && !seen.trusted && !pins.includes(seen.fingerprint)) {
+    const box = { type: "warning" as const, buttons: CONNECT[lang].buttons, defaultId: 1, cancelId: 1, message: TRUST[lang](seen.fingerprint) };
+    const { response } = await (win ? dialog.showMessageBox(win, box) : dialog.showMessageBox(box));
+    if (response !== 0) return { error: "cancelled" };
+    writeSettings({ pins: [...pins, seen.fingerprint] });
+  }
   if (!(await reachable(url))) return { error: "unreachable" };
   writeSettings({ server: url, lastServer: url });
   relaunch(win);
@@ -731,6 +756,12 @@ void app.whenReady().then(() => {
   // A server's pages get no more than the app's own: full screen for videos, copying links. Nothing else.
   const allowed = new Set(["fullscreen", "clipboard-sanitized-write"]);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(allowed.has(permission)));
+  // Certificates confirmed by their fingerprint (musikava:connect): accepted for the page, its streams and net.fetch.
+  // -3: Chromium's own verdict for every other certificate.
+  (session.defaultSession as Partial<Electron.Session>).setCertificateVerifyProc?.((req, done) => {
+    if (req.errorCode === 0) return done(-3);
+    done((readSettings().pins ?? []).includes(fromElectron(req.certificate.fingerprint)) ? 0 : -3);
+  });
   // macOS needs an app menu: without the Edit menu, Cmd+C/V/A don't reach text fields, and Cmd+Q has no home.
   Menu.setApplicationMenu(
     isMac ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]) : null,

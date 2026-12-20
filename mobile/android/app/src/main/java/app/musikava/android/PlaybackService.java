@@ -523,6 +523,7 @@ public class PlaybackService extends MediaBrowserService {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(onUnlock, unlock, RECEIVER_NOT_EXPORTED);
         else registerReceiver(onUnlock, unlock);
 
+        Pins.install(this);
         log("native: service started");
         main.post(beat);
 

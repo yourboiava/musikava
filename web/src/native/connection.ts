@@ -163,6 +163,10 @@ export function makeConnection(
       const t = getT();
       const url = serverAddress(input);
       if (!url) throw new ApiError(400, t.server.invalidAddress);
+      const { acceptCertificate } = await import("./android");
+      if (!(await acceptCertificate(url, (fingerprint) => Promise.resolve(window.confirm(t.server.trustCertificate(fingerprint)))))) {
+        throw new ApiError(400, t.server.certificateRefused);
+      }
       const res = await within(nativeFetch(`${url}/api/health`, { headers: HEADERS }), 8000).catch(() => null);
       const body = res?.ok ? ((await res.json().catch(() => null)) as { ok?: unknown } | null) : null;
       if (body?.ok !== true) throw new ApiError(502, t.server.unreachable);

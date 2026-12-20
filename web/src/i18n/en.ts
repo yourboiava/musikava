@@ -861,6 +861,8 @@ export const en = {
       switchBack: "Back to this computer",
       copyLibrary: "Copy this computer's library to the server",
     },
+    trustCertificate: (fp: string) => `This server's certificate isn't vouched for by anyone: a Musikava computer serving your network has one of its own. Its fingerprint, shown in that computer's Settings > Server:\n\n${fp}\n\nIs it the same? Only then connect.`,
+    certificateRefused: "Not connected: the certificate wasn't accepted.",
     hosting: {
       title: "Server for your other devices",
       body: "Phones and computers on the same network use this computer's library with their own accounts, in step. You become the owner: the app starts again and asks for your username and password.",

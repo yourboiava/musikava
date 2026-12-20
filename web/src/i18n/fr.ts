@@ -847,6 +847,8 @@ export const fr: Messages = {
     copyLibrary: "Copier la bibliothèque de ce téléphone sur le serveur",
     copying: "Copie",
     nothingToCopy: "Il n'y a pas encore de bibliothèque sur cet ordinateur.",
+    trustCertificate: (fp: string) => `Personne ne garantit le certificat de ce serveur : un ordinateur Musikava qui sert ton réseau a le sien. Son empreinte, dans Réglages > Serveur sur cet ordinateur :\n\n${fp}\n\nEst-ce la même ? Seulement alors, connecte-toi.`,
+    certificateRefused: "Non connecté : le certificat n'a pas été accepté.",
     hosting: {
       title: "Serveur pour tes autres appareils",
       body: "Les téléphones et ordinateurs du même réseau utilisent la bibliothèque de cet ordinateur avec leurs comptes, synchronisés. Tu deviens le propriétaire : l'app redémarre et demande nom d'utilisateur et mot de passe.",

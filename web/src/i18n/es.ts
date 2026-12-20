@@ -847,6 +847,8 @@ export const es: Messages = {
     copyLibrary: "Copiar la biblioteca de este teléfono al servidor",
     copying: "Copiando",
     nothingToCopy: "Aún no hay ninguna biblioteca en este ordenador.",
+    trustCertificate: (fp: string) => `Nadie avala el certificado de este servidor: un ordenador Musikava que sirve tu red tiene uno propio. Su huella, en Ajustes > Servidor de ese ordenador:\n\n${fp}\n\n¿Es la misma? Solo entonces conéctate.`,
+    certificateRefused: "No conectado: el certificado no se aceptó.",
     hosting: {
       title: "Servidor para tus otros dispositivos",
       body: "Móviles y ordenadores en la misma red usan la biblioteca de este ordenador con sus cuentas, sincronizados. Tú serás el propietario: la app se reinicia y pide usuario y contraseña.",
