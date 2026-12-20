@@ -545,6 +545,7 @@ export const useDevices = create<DevicesState>((set, get) => {
   const run = (c: Command) =>
     locally(() => {
       const p = usePlayer.getState();
+      console.info(`[sync] command ${c.action} hidden=${document.hidden} status=${p.status} at=${p.position.toFixed(1)}`);
       switch (c.action) {
         case "play":
           if (p.status !== "playing" && p.status !== "loading") p.toggle();

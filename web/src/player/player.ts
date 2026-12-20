@@ -1757,8 +1757,12 @@ export const usePlayer = create<PlayerState>((set, get) => {
       // Not the quality: SD plays while the chosen one downloads, and a video may only go up to a lower one. A quality
       // change takes over by itself (changeQuality); Play and Pause just play and pause.
       const stale = !loaded || loaded.id !== track.id || loaded.kind !== kind || needsClipLookup(track, s.preferVideo);
-      if (stale || s.status === "error") return load(s.index, { startAt: s.position });
+      if (stale || s.status === "error") {
+        console.info(`[player] play loads again at=${s.position.toFixed(1)} stale=${stale} status=${s.status} loaded=${loaded?.kind ?? "none"} kind=${kind}`);
+        return load(s.index, { startAt: s.position });
+      }
       const media = mediaFor(kind);
+      console.info(`[player] ${media.paused ? "play" : "pause"} at=${s.position.toFixed(1)} element=${media.currentTime.toFixed(1)} src=${!!media.getAttribute("src")}`);
       if (media.paused) play(media);
       else media.pause();
     },
@@ -1776,6 +1780,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (get().blocked) set({ blocked: false });
       const s = get();
       if (s.status !== "playing" && s.status !== "loading") return;
+      console.info(`[player] pause status=${s.status} at=${s.position.toFixed(1)} element=${audio.currentTime.toFixed(1)} loaded=${loaded?.kind ?? "none"}`);
       if (s.status === "loading") {
         // Whatever is on its way (a stream, a music video lookup, more radio) must not start playing when it arrives.
         const started = recordedToken === token;
