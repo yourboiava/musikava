@@ -245,12 +245,15 @@ const serverUp = () => (link ? link.online : true);
 const useReach = create<{ youtube: boolean | undefined }>(() => ({ youtube: undefined }));
 const REACH_EVERY_MS = 60_000;
 
-/** Asked once a minute while the app is in view, and whenever the network or the link to the server comes back. */
+/**
+ * Asked once a minute while the app is in view, and whenever the network or the link to the server comes back. Out of
+ * view only after a no: kept, it would hold every YouTube track back until the app was opened again.
+ */
 function watchReach() {
   const ask = api.reachesYoutube?.bind(api);
   if (!ask) return;
   const check = () => {
-    if (document.hidden || !isOnline() || !serverUp()) return;
+    if ((document.hidden && useReach.getState().youtube !== false) || !isOnline() || !serverUp()) return;
     // No answer: the server is out of reach, which the link already says; what it said last stays.
     ask().then((youtube) => useReach.setState({ youtube }), () => {});
   };

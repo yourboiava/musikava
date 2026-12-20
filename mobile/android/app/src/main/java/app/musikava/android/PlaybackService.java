@@ -20,6 +20,7 @@ import android.media.MediaMetadata;
 import android.media.browse.MediaBrowser.MediaItem;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -205,6 +206,8 @@ public class PlaybackService extends MediaBrowserService {
     private MediaSession session;
     private NotificationManager notifications;
     private PowerManager.WakeLock wakeLock;
+    /** Wi-Fi kept awake while playing, the screen off: napping, it left the next track (and the plays) unsent. */
+    private WifiManager.WifiLock wifiLock;
     private boolean foreground;
     /** Started (not only bound by Android Auto): it can then stay in the foreground on its own. */
     private boolean started;
@@ -476,6 +479,11 @@ public class PlaybackService extends MediaBrowserService {
         notifications = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         wakeLock = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Musikava:playback");
         wakeLock.setReferenceCounted(false);
+        WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+        if (wifi != null) {
+            wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Musikava:playback");
+            wifiLock.setReferenceCounted(false);
+        }
 
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = new NotificationChannel(CHANNEL, getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW);
@@ -712,6 +720,7 @@ public class PlaybackService extends MediaBrowserService {
             if (!started) startSelf();
             // Renewed by every progress report from the app; lapses if the app stops reporting.
             wakeLock.acquire(30 * 60 * 1000L);
+            if (wifiLock != null) wifiLock.acquire();
             setNoisyReceiver(true);
             goForeground(notification);
         } else {
@@ -882,6 +891,7 @@ public class PlaybackService extends MediaBrowserService {
 
     private void releaseWakeLock() {
         if (wakeLock.isHeld()) wakeLock.release();
+        if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
     }
 
     // Audio focus (calls, other players) is left to the WebView: it takes focus when the music starts and pauses

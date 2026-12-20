@@ -312,6 +312,9 @@ let recordedToken = -1;
  */
 let interruptedAt = 0;
 const INTERRUPTION_MAX_MS = 30 * 60_000;
+/** Screen off, a track out of reach waits this long for the network or the server (see waitForNetwork). */
+const NETWORK_WAIT_MS = 10 * 60_000;
+const NETWORK_CHECK_MS = 5_000;
 /** When the player itself last paused each element: a pause it didn't ask for came from outside. */
 const pausedByUs = new WeakMap<object, number>();
 
@@ -708,6 +711,28 @@ export const usePlayer = create<PlayerState>((set, get) => {
     load(i);
   }
 
+  /**
+   * Screen off, the next track out of reach (the phone's network napping, the server or its link to YouTube gone for a
+   * moment): it waits for them, shown on the lock screen and "loading", which keeps the app awake in the background.
+   * Stopping there left the lock screen on the last track, and nothing played again until the app was opened.
+   */
+  function waitForNetwork(index: number, opts: Parameters<typeof load>[1]) {
+    const track = get().queue[index]!;
+    const mine = ++token;
+    const until = Date.now() + NETWORK_WAIT_MS;
+    set({ index, status: "loading", statusText: null, position: 0, duration: track.duration, buffered: 0 });
+    setMetadata(track);
+    syncPlaybackState();
+    const check = () => {
+      if (mine !== token || get().queue[index]?.id !== track.id) return;
+      if (playsNow(track)) return load(index, opts);
+      if (Date.now() < until) return void setTimeout(check, NETWORK_CHECK_MS);
+      set({ status: "error", statusText: { error: getT().downloads.notDownloaded } });
+      syncPlaybackState();
+    };
+    setTimeout(check, NETWORK_CHECK_MS);
+  }
+
   /** `preloaded`: the track is already in `audio`, loaded by gapless (the value is fromFile for it). */
   function load(index: number, opts: { autoplay?: boolean; startAt?: number; preloaded?: string | null } = {}) {
     dropReady();
@@ -732,6 +757,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       const next = nextDownloaded(index);
       if (next === null) {
         activeMedia()?.pause();
+        if (document.hidden) return waitForNetwork(index, opts);
         set({ index, status: "error", statusText: { error: getT().downloads.notDownloaded }, position: 0 });
         return;
       }
