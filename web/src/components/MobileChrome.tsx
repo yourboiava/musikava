@@ -249,11 +249,17 @@ function trackBeside(s: PlayerState, side: -1 | 1): Track | null {
   const r = s.remote;
   const queue = r ? r.queue : s.queue;
   const index = r ? r.index : s.index;
-  const position = r ? r.position : s.position;
   const repeat = r ? r.repeat : s.repeat;
   if (side < 0) return queue[index + 1] ?? (repeat === "all" ? queue[0] : null) ?? null;
-  // Previous a few seconds in starts this one again.
-  return position > 3 || index === 0 ? (queue[index] ?? null) : (queue[index - 1] ?? null);
+  // The track before, always (not this one again a few seconds in, as the Previous button does): none on the first.
+  return queue[index - 1] ?? null;
+}
+
+/** The swipe's Previous: the track before, wherever this one is (see trackBeside), on this device or the one it controls. */
+function swipeBack() {
+  const s = usePlayer.getState();
+  const index = s.remote ? s.remote.index : s.index;
+  if (index > 0) s.jumpTo(index - 1);
 }
 
 /**
@@ -327,18 +333,19 @@ function useTrackSwipe(onNext: () => void, onPrev: () => void, shownId: string |
         const mx = e.clientX - g.x;
         if (g.moving) {
           ended.current = Date.now();
-          if (Math.abs(mx) >= g.width * SWIPE_COMMIT) {
+          const side = mx < 0 ? -1 : 1;
+          const coming = trackBeside(usePlayer.getState(), side);
+          // Nothing before the first track: it goes back to its place.
+          if (Math.abs(mx) >= g.width * SWIPE_COMMIT && (coming || side < 0)) {
             navigator.vibrate?.(8);
             gesture.current = null;
-            const side = mx < 0 ? -1 : 1;
-            const coming = trackBeside(usePlayer.getState(), side);
             const t = { from: shownId, side, coming } as const;
             setTurn(t);
             setSettling(true);
             setDx(side * g.width);
             window.setTimeout(() => {
               (side < 0 ? onNext : onPrev)();
-              // The same track again (Previous a few seconds in): nothing will change, it is in place already.
+              // The same track again (a queue of one on repeat): nothing will change, it is in place already.
               if (coming && coming.id === shownId) return arrive(t);
               waitTimer.current = window.setTimeout(() => arrive({ ...t, coming: null }), SWIPE_WAIT_MS);
             }, SWIPE_TURN_MS);
@@ -367,7 +374,7 @@ export function MiniPlayer() {
   const status = usePlayer(selectShownStatus);
   const statusText = useStatusText();
   const toggle = usePlayer((s) => s.toggle);
-  const swipe = useTrackSwipe(usePlayer((s) => s.next), usePlayer((s) => s.prev), track?.id);
+  const swipe = useTrackSwipe(usePlayer((s) => s.next), swipeBack, track?.id);
   // The track coming in, beside the one shown: once let go, the one that was coming, kept until the track changes.
   const live = usePlayer((s) => (swipe.dx === 0 ? null : trackBeside(s, swipe.dx < 0 ? -1 : 1)));
   const coming = swipe.turn ? swipe.turn.coming : live;

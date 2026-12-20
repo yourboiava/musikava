@@ -64,8 +64,11 @@ const SHEET_HASH = `#${NOW_PLAYING_HASH}`;
 
 /** The app's pages; `location`: another address than the one shown (the tab drawn beside the page during a swipe). */
 function AppRoutes({ location }: { location?: string }) {
+  const shown = useLocation();
+  // Always a location given: with one, Routes wraps the page in a provider of its own, without it not, and the page
+  // that came in by a swipe (given its address) mounted again, every element, once it became the page (no address).
   return (
-    <Routes location={location}>
+    <Routes location={location ?? shown}>
       <Route path={paths.home} element={<Home />} />
       <Route path={paths.search} element={<Search />} />
       <Route path={paths.searchList} element={<BatchSearch />} />
