@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { create } from "zustand";
 import { APP_NAME } from "../lib/brand";
 import { capabilities, syncAddress } from "../lib/api";
@@ -150,13 +151,20 @@ function windowed(queue: Track[], index: number): { queue: Track[]; index: numbe
 }
 
 
-/** The Android app (Capacitor), rather than a browser. */
-const isApp = () => "Capacitor" in window;
+/**
+ * The phone apps (Capacitor), rather than a browser: "android" or "ios". Not `"Capacitor" in window`: the library puts
+ * that there in a browser too, and every browser was named "Android".
+ */
+const appPlatform = (): string | null => {
+  const p = Capacitor.getPlatform();
+  return p === "web" ? null : p;
+};
 
 /** A name people recognize: "Chrome (Windows)", or the phone's model in the app. */
-export function deviceName(ua = navigator.userAgent, app = isApp()): { name: string; form: DeviceForm } {
+export function deviceName(ua = navigator.userAgent, app = appPlatform()): { name: string; form: DeviceForm } {
   const phone = /Android|iPhone|iPad|Mobile/i.test(ua);
   const form: DeviceForm = phone ? "phone" : "computer";
+  if (app === "ios") return { name: /iPad/.test(ua) ? "iPad" : "iPhone", form };
   if (app) {
     const model = /Android [\d.]+; ([^;)]+?)(?: Build\/|\))/.exec(ua)?.[1]?.trim();
     return { name: model && model !== "K" ? model : "Android", form };
@@ -714,7 +722,7 @@ export const useDevices = create<DevicesState>((set, get) => {
       wasOn = true;
       const state = current();
       sent = { key: keyOf(state), playing: state.playing, position: state.position, at: Date.now() };
-      ws.send(JSON.stringify({ type: "hello", id: me, name, kind: isApp() ? "app" : "web", form, state, playedAgo: Date.now() - mineAt }));
+      ws.send(JSON.stringify({ type: "hello", id: me, name, kind: appPlatform() ? "app" : "web", form, state, playedAgo: Date.now() - mineAt }));
       reportQueue(true);
     };
     ws.onmessage = (e) => {
