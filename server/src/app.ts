@@ -77,7 +77,7 @@ import { searchLive } from "./live.js";
 import { serveLive } from "./liveStream.js";
 import { podcast, searchPodcasts } from "./podcasts.js";
 import { lyricsFor } from "./lyrics.js";
-import { keepChannel, presentJob, startJob, systemInfo, type Channel } from "./system.js";
+import { inContainer, keepChannel, presentJob, startJob, systemInfo, type Channel } from "./system.js";
 import { refreshTools, type Tools } from "./tools.js";
 import { HttpError, MIX_ID, VIDEO_ID } from "./types.js";
 import { cacheAudio, cachedAudio, headOf, warmAudio } from "./audioCache.js";
@@ -605,6 +605,22 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   app.get("/api/logs", (req) => {
     if (users) admin(req);
     return { lines: recentLogs() };
+  });
+
+  /** Settings > Advanced, admins only: the server ends and its container's restart policy starts it again. */
+  app.post("/api/system/restart", async (req) => {
+    if (users) admin(req);
+    if (!inContainer) throw new HttpError(404, msg("routeNotFound"));
+    app.log.warn({ event: "restart", user: req.user?.username ?? null, ip: req.ip }, "restart asked from Settings");
+    // After the answer has left: closed as on a stop (devices told, database closed), then out.
+    setTimeout(() => {
+      sync.close();
+      void app.close().finally(() => {
+        store.close();
+        process.exit(0);
+      });
+    }, 500);
+    return { restarting: true };
   });
 
   app.post("/api/system/ytdlp", async (req) => {

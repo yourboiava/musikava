@@ -288,6 +288,7 @@ export function httpBackend(opts: HttpBackendOptions) {
 
     system: () => request<SystemInfo>("/api/system"),
     updateYtdlp: (channel: Channel) => request<SystemJob>("/api/system/ytdlp", { method: "POST", json: { channel } }),
+    restartServer: () => request<unknown>("/api/system/restart", { method: "POST" }).then(() => {}),
 
     // An older server has no accounts: its 404 means "off".
     authStatus: () =>

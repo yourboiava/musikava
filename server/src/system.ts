@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { downloads, ensureEssentials } from "./bootstrap.js";
 import { config } from "./config.js";
 import { refreshTools, tools } from "./tools.js";
@@ -7,6 +8,12 @@ import { HttpError } from "./types.js";
 import { clearResolved, holdDuring } from "./ytdlp.js";
 
 export type Channel = "stable" | "nightly";
+
+/**
+ * In a Docker (or Podman) container: the server may end itself to be started again, by the container's restart
+ * policy (restart: unless-stopped, as in the repo's docker-compose.yml). Elsewhere nothing would start it again.
+ */
+export const inContainer = existsSync("/.dockerenv") || existsSync("/run/.containerenv");
 
 export interface Job {
   kind: "update" | "install";
@@ -114,6 +121,7 @@ export async function systemInfo(lang: Lang) {
     deno: t.deno,
     ffmpeg: t.ffmpeg,
     canInstall: !!t.winget || !!config.binDir,
+    restartable: inContainer,
     downloads: downloads(lang),
     job: job && presentJob(job, lang),
   };

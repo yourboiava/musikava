@@ -104,3 +104,10 @@ test("after a temporary password only the new one is asked, and it can't be the 
   // From now on the current password is asked again.
   assert.equal((await post("/api/auth/password", { password: "yet another password" }, theirs)).status, 400);
 });
+
+test("restarting the server: signed in only, and only in a container", async () => {
+  assert.equal((await fetch(`${base}/api/system/restart`, { method: "POST" })).status, 401);
+  const res = await fetch(`${base}/api/system/restart`, { method: "POST", headers: { cookie } });
+  assert.equal(res.status, 404);
+  assert.equal(((await (await fetch(`${base}/api/system`, { headers: { cookie } })).json()) as { restartable: boolean }).restartable, false);
+});

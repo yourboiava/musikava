@@ -412,6 +412,9 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
   updateYtdlp: async () => {
     throw new ApiError(400, "yt-dlp isn't used on this device.");
   },
+  restartServer: async () => {
+    throw new ApiError(400, "There is no server on this device.");
+  },
 
   // Accounts are a server thing: the phone's own library has none.
   authStatus: async () => ({ enabled: false, setup: false, user: null }),

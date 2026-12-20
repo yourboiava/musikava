@@ -225,6 +225,8 @@ export interface SystemInfo {
   deno: string | null;
   ffmpeg: string | null;
   canInstall: boolean;
+  /** The server runs in a container that starts it again (Settings > Advanced > Restart the server). */
+  restartable?: boolean;
   job: SystemJob | null;
 }
 
@@ -462,6 +464,8 @@ export interface MusikavaApi {
 
   system(): Promise<SystemInfo>;
   updateYtdlp(channel: Channel): Promise<SystemJob>;
+  /** Ends the server for its container to start it again (admins; see SystemInfo.restartable). */
+  restartServer(): Promise<void>;
 
   authStatus(): Promise<AuthStatus>;
   /** `code`: the setup code the server printed in its log when it started. */

@@ -14,7 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LANGUAGES, useI18n, useT, type Lang } from "../i18n";
-import { capabilities, type Channel } from "../lib/api";
+import { api, capabilities, type Channel } from "../lib/api";
 import { desktop } from "../lib/desktop";
 import { cn } from "../lib/format";
 import { useShare } from "../lib/share";
@@ -246,6 +246,7 @@ export function SettingsDialog() {
         )}
 
         {tab === "advanced" && <LogsSection />}
+        {tab === "advanced" && canManage && info?.restartable && <RestartSection />}
         {tab === "advanced" && capabilities.engineSettings && (
         <section className="flex flex-col gap-3">
           <h3 className="text-xs font-medium text-fg-3">{t.settings.engine}</h3>
@@ -337,6 +338,41 @@ export function SettingsDialog() {
         )}
       </div>
     </Modal>
+  );
+}
+
+/** The server in a container: ended on request, for Docker to start it again (admins only). */
+function RestartSection() {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const restart = async () => {
+    if (!(await window.confirm(t.settings.restartConfirm))) return;
+    setBusy(true);
+    try {
+      await api.restartServer();
+      toast(t.settings.restarting);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-xs font-medium text-fg-3">{t.settings.restartTitle}</h3>
+      <div className="flex flex-col gap-3 rounded-[16px] bg-surface-1 p-4 ring-1 ring-line">
+        <p className="text-sm text-fg-2">{t.settings.restartBody}</p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void restart()}
+          className="flex h-11 items-center justify-center gap-2 rounded-full bg-surface-3 px-5 text-sm font-semibold text-fg transition-transform active:scale-[0.98] disabled:opacity-60"
+        >
+          <ArrowsClockwiseIcon size={18} weight="bold" className={busy ? "animate-spin" : undefined} />
+          {t.settings.restartButton}
+        </button>
+      </div>
+    </section>
   );
 }
 

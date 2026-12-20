@@ -790,7 +790,7 @@ export function offlineCapable({ url, server, phone }: Options) {
   };
 
   // Everything else (accounts, imports, yt-dlp) needs the server: offline it says so.
-  const needsServer = ["setup", "login", "changePassword", "users", "createUser", "setUserRole", "resetUserPassword", "deleteUser", "importLibrary", "updateYtdlp", "setProfileImage"] as const;
+  const needsServer = ["setup", "login", "changePassword", "users", "createUser", "setUserRole", "resetUserPassword", "deleteUser", "importLibrary", "updateYtdlp", "restartServer", "setProfileImage"] as const;
   for (const k of needsServer) {
     const ask = bind(k);
     (api as unknown as Record<string, unknown>)[k] = async (...a: unknown[]) => {
