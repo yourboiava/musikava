@@ -2105,6 +2105,7 @@ if (systemMedia) {
   // The notification, the lock screen and headphone or car buttons show and drive the device that plays: this one,
   // or the one it controls (Spotify Connect's way). Without that, they showed this phone's stopped player, unusable.
   systemMedia.onAction((action, position) => {
+    console.info(`[media] ${action} hidden=${document.hidden} remote=${!!p().remote} status=${p().status}`);
     if (action === "otherAudioEnded") {
       // The app that took the sound is quiet again: the music goes on, unless the person did something since.
       const at = interruptedAt;

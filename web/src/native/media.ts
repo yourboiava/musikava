@@ -107,18 +107,23 @@ function worthSending(playing: boolean, position: number, duration: number): boo
 
 let videoSent = false;
 
+const updateFailed = (e: unknown) => console.warn(`[media] lock screen not updated: ${(e as Error)?.message ?? e}`);
+
 const lengthOf = (duration: number | undefined) => (duration && Number.isFinite(duration) && duration > 0 ? duration : 0);
 
 const androidMedia: SystemMedia = {
   setTrack(track) {
     last = { playing: last.playing, position: 0, duration: lengthOf(track.duration), at: Date.now() };
-    void Playback.update({ ...track, duration: lengthOf(track.duration) || undefined, position: 0 });
+    if (document.hidden) console.info(`[media] lock screen: ${track.title}`);
+    Playback.update({ ...track, duration: lengthOf(track.duration) || undefined, position: 0 }).catch(updateFailed);
   },
   setState({ playing, position, duration }) {
     // The media element's length once it knows; until then the track's own, already sent with it.
     const length = lengthOf(duration) || last.duration;
+    const playingBefore = last.playing;
     if (!worthSending(playing, position, length)) return;
-    void Playback.update({ playing, position, duration: length });
+    if (document.hidden && playing !== playingBefore) console.info(`[media] lock screen: playing=${playing}`);
+    Playback.update({ playing, position, duration: length }).catch(updateFailed);
   },
   onAction(handler) {
     void Playback.addListener("action", (e) => handler(e.action as Parameters<typeof handler>[0], e.position));

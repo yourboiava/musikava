@@ -286,6 +286,8 @@ export const useDevices = create<DevicesState>((set, get) => {
     usePlayer.getState().adopt(queue, index, position, s.shuffle, s.repeat);
   };
   let lastDevices: Device[] = [];
+  /** What the log last said this device follows (only changes go in it). */
+  let lastSeen = "";
   /** Library messages held for `settle`: the parts changed, and the newest plays. */
   const heldParts = new Set<string>();
   let heldHistory: unknown = undefined;
@@ -300,6 +302,9 @@ export const useDevices = create<DevicesState>((set, get) => {
     const active = get().active;
     // Another device is the active one: this one shows it and controls it.
     target = (active !== me && devices.find((d) => d.id === active)) || null;
+    const seen = target ? `${target.name}: ${target.state?.track?.title ?? "-"} playing=${!!target.state?.playing}` : "none";
+    if (seen !== lastSeen) console.info(`[sync] following ${seen} hidden=${document.hidden}`);
+    lastSeen = seen;
     stayInStep(devices.some((d) => d.id !== me));
     stillFresh();
     catchUp(devices);
@@ -669,6 +674,7 @@ export const useDevices = create<DevicesState>((set, get) => {
     const ws = new WebSocket(address);
     socket = ws;
     let heard = Date.now();
+    let loggedAt = Date.now();
     const pinger = window.setInterval(() => {
       if (socket !== ws) return window.clearInterval(pinger);
       if (ws.readyState !== WebSocket.OPEN) return;
@@ -682,11 +688,17 @@ export const useDevices = create<DevicesState>((set, get) => {
         void connect();
         return;
       }
+      // Proof of life out of view: a gap in these means Android froze the app.
+      if (document.hidden && Date.now() - loggedAt > 120_000) {
+        loggedAt = Date.now();
+        console.info(`[sync] alive hidden, last from the server ${Math.round(silent / 1000)} s ago`);
+      }
       ws.send(JSON.stringify({ type: "ping" }));
     }, PING_MS);
     ws.addEventListener("close", () => window.clearInterval(pinger));
     ws.addEventListener("message", () => (heard = Date.now()));
     ws.onopen = () => {
+      console.info(`[sync] connected hidden=${document.hidden}`);
       failures = 0;
       // Connected again: changes made meanwhile on other devices weren't heard.
       if (wasOn) {
@@ -752,6 +764,7 @@ export const useDevices = create<DevicesState>((set, get) => {
     };
     ws.onclose = (e) => {
       if (socket !== ws) return;
+      console.info(`[sync] closed code=${e.code} hidden=${document.hidden}`);
       socket = null;
       set({ status: wanted ? "connecting" : "off", devices: [], active: null });
       forget();
