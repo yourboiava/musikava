@@ -850,9 +850,14 @@ export const usePlayer = create<PlayerState>((set, get) => {
       // the server's proxy URL is known right away; on Android the stream is first resolved on the phone.
       const file = kind === "audio" && !unopened.has(track.id) ? localSource(track.id) : null;
       fromFile = file ? track.id : null;
+      const fromVideo = kind === "audio" && audioFromVideo === track.id;
       const source =
         file ||
-        (track.kind === "live" ? liveSource(track.id) : streamSource(mediaIdFor(track, kind), kind, h));
+        (track.kind === "live"
+          ? liveSource(track.id)
+          : fromVideo
+            ? streamSource(clipFor.get(track.id) || track.id, "video", SD)
+            : streamSource(mediaIdFor(track, kind), kind, h));
       if (typeof source === "string") start(source);
       else
         source.then(
@@ -1291,6 +1296,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
   // A stream URL that expired mid-song gets one fresh try from the same spot before giving up.
   let retriedToken = -1;
+  /** The last song whose audio failed here: played from a video stream instead (see onError). */
+  let audioFromVideo: string | null = null;
   /** The track playing from its file on this device (a download, a file of your own), else null. */
   let fromFile: string | null = null;
   /** Downloads whose file wouldn't open here: streamed instead, until the app starts again. */
@@ -1306,6 +1313,17 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (id && !isPersonal(id) && !unopened.has(id) && link?.online !== false && navigator.onLine) {
       unopened.add(id);
       load(get().index, { startAt: media.currentTime || get().position, autoplay: true });
+      return;
+    }
+    // A song whose audio YouTube holds back (seen behind the VPN) often still comes as a video: once, its sound is
+    // played from what Video mode would play, the music video or else the song's own SD video, from the same spot.
+    const track = get().queue[get().index];
+    if (loaded?.kind === "audio" && track?.kind === "song" && !isFile(track.id) && audioFromVideo !== track.id) {
+      audioFromVideo = track.id;
+      const at = media.currentTime || get().position;
+      console.info(`[player] audio of ${track.id} failed, its video's sound instead`);
+      set({ status: "loading" });
+      void lookupClip(track).then(() => mine === token && load(get().index, { startAt: at, autoplay: true }));
       return;
     }
     if (capabilities.retryOnError && retriedToken !== mine) {
