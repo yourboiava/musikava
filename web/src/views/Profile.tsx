@@ -175,16 +175,17 @@ export default function Profile() {
 
       <Link
         to={paths.rewind(latestRewind())}
-        className="mx-4 mt-2 flex items-center gap-3 rounded-[16px] bg-surface-1 p-4 ring-1 ring-line transition-colors hover:bg-surface-2 md:mx-6"
+        // In the theme's colour, as on Home (ReplayCards).
+        className="mx-4 mt-2 flex items-center gap-3 rounded-[16px] bg-gradient-to-br from-accent to-accent/60 p-4 text-accent-ink shadow-sm transition-transform active:scale-[0.99] md:mx-6"
       >
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-black/15">
           <SparkleIcon size={22} weight="fill" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-semibold">{t.rewind.open(latestRewind())}</span>
-          <span className="truncate text-sm text-fg-2">{t.rewind.openBody}</span>
+          <span className="truncate text-sm opacity-85">{t.rewind.openBody}</span>
         </span>
-        <CaretRightIcon size={18} className="text-fg-3" />
+        <CaretRightIcon size={18} />
       </Link>
 
       <h2 className="px-4 pt-6 pb-1 text-xl font-semibold tracking-tight md:px-6">{t.profile.top}</h2>
