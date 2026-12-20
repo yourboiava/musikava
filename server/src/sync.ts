@@ -106,6 +106,16 @@ export interface DeviceInfo {
   state: (PlayState & { age: number }) | null;
 }
 
+/**
+ * What a follower without a page is told (the Android app's lock screen, its page frozen while the phone is locked):
+ * the device the account plays on, or none. `age`: milliseconds since that device's report.
+ */
+export interface Watched {
+  device: string | null;
+  name: string;
+  state: (PlayState & { age: number }) | null;
+}
+
 /** What changed in an account's library: the lists (favorites, saved, playlists), the Recent list, the history. */
 /** "files": the music files on the server (serverFiles.ts), the same for every account. */
 export type LibraryPart = "library" | "recent" | "history" | "settings" | "files";
@@ -142,6 +152,7 @@ interface Ticket {
 }
 
 interface Account {
+  user: number;
   devices: Map<string, Device>;
   /** The device playing, or the last one that played. */
   active: string | null;
@@ -290,12 +301,25 @@ export function syncHub(opts: SyncOptions = {}) {
   const rooms = roomsHub();
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES, perMessageDeflate: false });
 
+  /** Followers without a page (GET /api/sync/watch), by account. */
+  const watchers = new Map<number, Set<(w: Watched) => void>>();
+  const watchedOf = (a: Account | undefined): Watched => {
+    const d = a?.active ? a.devices.get(a.active) : undefined;
+    return d ? { device: d.id, name: d.name, state: d.state && { ...d.state, age: Date.now() - d.at } } : { device: null, name: "", state: null };
+  };
+  const tellWatchers = (user: number) => {
+    const set = watchers.get(user);
+    if (!set?.size) return;
+    const w = watchedOf(accounts.get(user));
+    for (const f of set) f(w);
+  };
+
   /** Library changes on their way to an account's devices, gathered for LIBRARY_MS. */
   const changes = new Map<number, { parts: Set<LibraryPart>; from: Set<string>; history?: Track[] }>();
 
   const accountOf = (user: number): Account => {
     let a = accounts.get(user);
-    if (!a) accounts.set(user, (a = { devices: new Map(), active: null }));
+    if (!a) accounts.set(user, (a = { user, devices: new Map(), active: null }));
     return a;
   };
 
@@ -314,6 +338,7 @@ export function syncHub(opts: SyncOptions = {}) {
       state: d.state && { ...d.state, age: now - d.at },
     }));
     for (const d of a.devices.values()) send(d, { type: "devices", you: d.id, active: a.active, devices });
+    tellWatchers(a.user);
   };
 
   const leave = (user: number, d: Device) => {
@@ -323,7 +348,10 @@ export function syncHub(opts: SyncOptions = {}) {
     rooms.left(d.peer);
     if (a.active === d.id) a.active = null;
     if (a.devices.size) announce(a);
-    else accounts.delete(user);
+    else {
+      accounts.delete(user);
+      tellWatchers(user);
+    }
   };
 
   function connected(socket: WebSocket, ticket: Ticket) {
@@ -460,6 +488,28 @@ export function syncHub(opts: SyncOptions = {}) {
       const ticket = randomBytes(24).toString("base64url");
       tickets.set(ticket, { user, session, expires: now + TICKET_MS });
       return { ticket, expiresAt: now + TICKET_MS };
+    },
+
+    /** Follows the account's playing device: told now and at every change, until the returned function is called. */
+    watch(user: number, listener: (w: Watched) => void): () => void {
+      let set = watchers.get(user);
+      if (!set) watchers.set(user, (set = new Set()));
+      set.add(listener);
+      listener(watchedOf(accounts.get(user)));
+      return () => {
+        set.delete(listener);
+        if (!set.size && watchers.get(user) === set) watchers.delete(user);
+      };
+    },
+
+    /** A command for the account's playing device from a follower without a page; false if none or not a command. */
+    command(user: number, raw: unknown): boolean {
+      const a = accounts.get(user);
+      const to = a?.active ? a.devices.get(a.active) : undefined;
+      const command = commandOf(raw);
+      if (!to || !command) return false;
+      send(to, { type: "command", from: "lockscreen", command });
+      return true;
     },
 
     /** For the HTTP server's "upgrade" event. Returns false for addresses that aren't ours. */

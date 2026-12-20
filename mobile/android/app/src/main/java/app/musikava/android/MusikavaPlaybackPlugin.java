@@ -185,6 +185,23 @@ public class MusikavaPlaybackPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * Following another device out of view (server, token and this device's id: on), or back in view (none: off).
+     * On, the playback service follows it from the server itself, the page being frozen on a locked phone (SyncWatch).
+     */
+    @PluginMethod
+    public void follow(PluginCall call) {
+        String server = call.getString("server");
+        String token = call.getString("token");
+        String device = call.getString("device");
+        if (server == null || server.isEmpty() || token == null || token.isEmpty() || device == null) {
+            SyncWatch.stop();
+        } else {
+            SyncWatch.start(server, token, (w) -> main.post(() -> PlaybackService.followed(getContext(), w, server, device)));
+        }
+        call.resolve();
+    }
+
     /** A video playing in the page or not: with one, leaving the app shows it in a small window (MainActivity). */
     @PluginMethod
     public void setVideo(PluginCall call) {

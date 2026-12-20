@@ -54,6 +54,8 @@ interface PlaybackPlugin {
   setVideo(options: { on: boolean }): Promise<void>;
   /** Other devices of the account to follow: paused, the app isn't let freeze (Android). */
   stayInStep(options: { on: boolean }): Promise<void>;
+  /** Following another device out of view: the app follows it from the server itself (none: back to the page). */
+  follow(options: { server?: string; token?: string; device?: string }): Promise<void>;
   /** Waits for another app's sound to end (see SystemMedia.watchOtherAudio); the answer is an "otherAudioEnded" action. */
   watchOtherAudio(options: { on: boolean }): Promise<void>;
   browseResult(options: {
@@ -76,6 +78,7 @@ export const Playback = registerPlugin<PlaybackPlugin>("MusikavaPlayback", {
     watchOtherAudio: noop,
     setVideo: noop,
     stayInStep: noop,
+    follow: noop,
   }),
 });
 
@@ -151,6 +154,24 @@ export function stayInStep(on: boolean) {
   if (on === inStep || iosBridge || !Capacitor.isNativePlatform()) return;
   inStep = on;
   void Playback.stayInStep({ on }).catch(() => {});
+}
+
+let following = false;
+/**
+ * Out of view with other devices of the account (Android): the lock screen follows the one playing from the app's
+ * service, which asks the server itself (SyncWatch.java), since Android freezes the page of a locked phone; its
+ * buttons go to that device from there too. This phone playing: the page as before. Back in view, the page again.
+ */
+export function followNatively(on: boolean, device: string) {
+  if (on === following || iosBridge || !Capacitor.isNativePlatform()) return;
+  following = on;
+  if (!on) return void Playback.follow({}).catch(() => {});
+  void import("./connection").then(({ followCredentials }) => {
+    const c = followCredentials();
+    if (!c || !following) return;
+    console.info("[media] lock screen handed to the app's service");
+    return Playback.follow({ ...c, device });
+  }).catch(() => {});
 }
 
 // Diagnostics (see PlaybackService's beat): back in view, the native side's lines since last time go into the log.

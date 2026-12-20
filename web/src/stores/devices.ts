@@ -4,7 +4,7 @@ import { capabilities, syncAddress } from "../lib/api";
 import { deviceId } from "../lib/device";
 import type { Track } from "../lib/types";
 import { locally, selectCurrent, setRemoteControl, usePlayer, type Quality, type RemoteControl, type Repeat } from "../player/player";
-import { stayInStep } from "../native/media";
+import { followNatively, stayInStep } from "../native/media";
 import { useAuth } from "./auth";
 import { useLibrary } from "./library";
 import { useRecent } from "./recent";
@@ -306,6 +306,7 @@ export const useDevices = create<DevicesState>((set, get) => {
     if (seen !== lastSeen) console.info(`[sync] following ${seen} hidden=${document.hidden}`);
     lastSeen = seen;
     stayInStep(devices.some((d) => d.id !== me));
+    followNatively(document.hidden && devices.some((d) => d.id !== me), me);
     stillFresh();
     catchUp(devices);
     if (heldParts.size) {
@@ -789,6 +790,7 @@ export const useDevices = create<DevicesState>((set, get) => {
     ws?.close(1000);
     set({ status: "off", devices: [], active: null });
     stayInStep(false);
+    followNatively(false, me);
     forget();
     roomHandler?.({ type: "rooms.off" });
   }
@@ -818,6 +820,7 @@ export const useDevices = create<DevicesState>((set, get) => {
   };
   addEventListener("online", () => wake(null));
   document.addEventListener("visibilitychange", () => wake(document.visibilityState === "visible"));
+  document.addEventListener("visibilitychange", () => followNatively(document.hidden && lastDevices.some((d) => d.id !== me), me));
   addEventListener("musikavaSight", (e) => wake(!!(e as Event & { visible?: boolean }).visible));
 
   return {

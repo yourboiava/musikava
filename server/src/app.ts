@@ -506,6 +506,30 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   /** A single-use ticket to open the device connection with (WebSocket on /api/sync, see sync.ts). */
   app.post("/api/sync/ticket", async (req) => sync.ticket(req.user?.id ?? DEFAULT_USER, req.sessionId));
+
+  /**
+   * The account's playing device as it changes, as server-sent events, for a follower without a page: the Android app
+   * keeps its lock screen up to date with it while the phone is locked (Android freezes the page, not the app).
+   * A comment every 25 s keeps proxies from closing it and tells the app it's alive; a session that ended closes it.
+   */
+  app.get("/api/sync/watch", (req, reply) => {
+    const session = req.sessionId;
+    reply.hijack();
+    const raw = reply.raw;
+    raw.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", "x-accel-buffering": "no" });
+    const stop = sync.watch(req.user?.id ?? DEFAULT_USER, (w) => raw.write(`data: ${JSON.stringify(w)}\n\n`));
+    const keep = setInterval(() => {
+      if (session && users && !users.sessionAlive(session)) raw.end();
+      else raw.write(": ping\n\n");
+    }, 25_000);
+    raw.on("close", () => {
+      clearInterval(keep);
+      stop();
+    });
+  });
+
+  /** A lock screen button for the account's playing device (see /api/sync/watch). */
+  app.post("/api/sync/command", async (req) => ({ sent: sync.command(req.user?.id ?? DEFAULT_USER, (req.body as { command?: unknown } | undefined)?.command) }));
   // WebSocket connections skip Fastify's routes and hooks: the ticket is the check. Anything else is hung up on.
   app.server.on("upgrade", (req, socket, head) => {
     if (!sync.upgrade(req, socket, head)) socket.destroy();

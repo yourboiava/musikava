@@ -43,6 +43,13 @@ const token = {
   set: (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY)),
 };
 
+/** The server and the app's session there, for the Android side to follow the account's devices (SyncWatch.java). */
+export function followCredentials(): { server: string; token: string } | null {
+  const s = savedConnection();
+  const t = token.get();
+  return s.mode === "server" && t ? { server: s.url, token: t } : null;
+}
+
 /** "192.168.1.10:4180" becomes "http://192.168.1.10:4180". Only http and https, and only the address (no path). */
 export function serverAddress(input: string): string | null {
   const raw = input.trim();

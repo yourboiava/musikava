@@ -740,7 +740,42 @@ public class PlaybackService extends MediaBrowserService {
     }
 
     private void emit(String action, double position, String value) {
-        if (listener != null) listener.onAction(action, position, value);
+        // Following another device with the page frozen: the button goes to that device from here (SyncWatch).
+        if (SyncWatch.sends(action)) SyncWatch.command(action, position);
+        else if (listener != null) listener.onAction(action, position, value);
+    }
+
+    /**
+     * The account's playing device, from SyncWatch while the page is frozen: shown as the page shows it (its track,
+     * playing or not, where). This phone itself, or nothing playing anywhere: left as it is.
+     */
+    static void followed(Context context, JSONObject watched, String server, String me) {
+        JSONObject s = watched.optJSONObject("state");
+        JSONObject t = s == null ? null : s.optJSONObject("track");
+        SyncWatch.elsewhere = !watched.isNull("device") && !me.equals(watched.optString("device")) && t != null;
+        if (!SyncWatch.elsewhere) return;
+        String title = text(t, "title");
+        boolean playing = s.optBoolean("playing");
+        if (!title.equals(state.title) || playing != state.playing) log("native: lock screen " + title + ", playing " + playing);
+        String art = text(t, "art");
+        if (art.isEmpty()) art = text(t, "thumb");
+        // A file on the server: its cover is the server's.
+        if (art.startsWith("/")) art = server + art;
+        double position = s.optDouble("position", 0) + (playing ? s.optLong("age", 0) / 1000.0 : 0);
+        state.title = title;
+        state.artist = text(t, "artist");
+        state.album = text(t, "album");
+        state.artwork = art;
+        state.playing = playing;
+        state.durationMs = Math.max(0, Math.round(s.optDouble("duration", 0) * 1000));
+        state.positionMs = Math.max(0, Math.round(position * 1000));
+        state.positionAt = SystemClock.elapsedRealtime();
+        refresh(context);
+    }
+
+    /** A string of the JSON, "" when missing or null (optString gives "null" for a null). */
+    private static String text(JSONObject o, String key) {
+        return o.isNull(key) ? "" : o.optString(key, "");
     }
 
     private void render() {
@@ -934,7 +969,8 @@ public class PlaybackService extends MediaBrowserService {
     private final BroadcastReceiver onNoisy = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction()) && state.playing) emit("pause", -1);
+            // Following another device, the music isn't here: the headphones going don't pause it.
+            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction()) && state.playing && !SyncWatch.elsewhere) emit("pause", -1);
         }
     };
 
