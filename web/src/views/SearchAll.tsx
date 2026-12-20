@@ -112,7 +112,7 @@ export function AllResults({
               </button>
             </div>
             <div className="-mx-2 md:-mx-3">
-              <TrackList tracks={songs.slice(0, SONGS)} showAlbum={false} />
+              <TrackList tracks={songs.slice(0, SONGS)} showAlbum={false} radio />
             </div>
           </section>
         )}
