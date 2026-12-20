@@ -33,7 +33,8 @@ await build({
   format: "iife",
   target: "es2022",
   alias: { electron: path.join(root, "host", "renderer.ts") },
-  define: { "process.platform": '"win32"', "process.arch": '"x64"' },
+  // The system it is built on: each platform's app is built on its own (windows-lite.yml, lite-unix.yml).
+  define: { "process.platform": JSON.stringify(process.platform), "process.arch": JSON.stringify(process.arch) },
   logLevel: "warning",
 });
 

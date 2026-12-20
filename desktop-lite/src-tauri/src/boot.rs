@@ -1,5 +1,6 @@
-// The first start: the Node runtime the app runs on, fetched once from nodejs.org into %LOCALAPPDATA%\Musikava\runtime,
-// checked against the SHA-256 written here before anything of it runs.
+// The first start: the Node runtime the app runs on, fetched once from nodejs.org into the app's local folder
+// (%LOCALAPPDATA%\Musikava, ~/.local/share/Musikava, ~/Library/Application Support/Musikava) under runtime, checked
+// against the SHA-256 written here before anything of it runs.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -9,9 +10,48 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 const NODE_VERSION: &str = "26.15.0";
-/// node-v26.15.0-win-x64.zip, from https://nodejs.org/dist/v26.15.0/SHASUMS256.txt.
-const NODE_SHA256: &str = "879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53";
-const NODE_ZIP_SIZE: u64 = 41_178_511;
+
+/// This system's Node build: its name on nodejs.org, the archive's SHA-256 (from
+/// https://nodejs.org/dist/v26.15.0/SHASUMS256.txt) and size. A macOS universal app picks per processor.
+#[cfg(windows)]
+const NODE_BUILD: (&str, &str, u64) = (
+    "win-x64",
+    "879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53",
+    41_178_511,
+);
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+const NODE_BUILD: (&str, &str, u64) = (
+    "linux-x64",
+    "a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc0c0",
+    63_894_106,
+);
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+const NODE_BUILD: (&str, &str, u64) = (
+    "linux-arm64",
+    "7fee839b2ac4e5f1ed4cf56c2e484b317e9ca8e06b7829fa10ba465a98251e67",
+    63_135_532,
+);
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+const NODE_BUILD: (&str, &str, u64) = (
+    "darwin-x64",
+    "4cb7bb2d4757f21159359588d340a77df31c6055af4948e0891de910474f7f06",
+    59_860_348,
+);
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const NODE_BUILD: (&str, &str, u64) = (
+    "darwin-arm64",
+    "6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406",
+    58_355_930,
+);
+/// The archive (a .zip on Windows, else a .tar.gz) and the program in it.
+#[cfg(windows)]
+const NODE_ARCHIVE: &str = "zip";
+#[cfg(not(windows))]
+const NODE_ARCHIVE: &str = "tar.gz";
+#[cfg(windows)]
+const NODE_EXE: &str = "node.exe";
+#[cfg(not(windows))]
+const NODE_EXE: &str = "node";
 
 fn node_dir(app: &AppHandle) -> PathBuf {
     crate::local_dir(app)
@@ -21,7 +61,7 @@ fn node_dir(app: &AppHandle) -> PathBuf {
 
 /// Starts the app: Node first if it isn't here yet (with a page that shows how far along it is).
 pub async fn start(app: AppHandle) {
-    let node = node_dir(&app).join("node.exe");
+    let node = node_dir(&app).join(NODE_EXE);
     if !node.exists() {
         let page = boot_window(&app);
         if let Err(e) = fetch_node(&app, &node).await {
@@ -65,8 +105,9 @@ fn boot_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
 async fn fetch_node(app: &AppHandle, node: &Path) -> Result<(), String> {
     let dir = node.parent().ok_or("no folder")?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let zip_path = dir.join("node.zip.part");
-    let url = format!("https://nodejs.org/dist/v{NODE_VERSION}/node-v{NODE_VERSION}-win-x64.zip");
+    let (build, sha256, size) = NODE_BUILD;
+    let zip_path = dir.join("node.archive.part");
+    let url = format!("https://nodejs.org/dist/v{NODE_VERSION}/node-v{NODE_VERSION}-{build}.{NODE_ARCHIVE}");
     let res = reqwest::get(&url).await.map_err(|e| e.to_string())?;
     if !res.status().is_success() {
         return Err(format!("nodejs.org: HTTP {}", res.status()));
@@ -84,13 +125,13 @@ async fn fetch_node(app: &AppHandle, node: &Path) -> Result<(), String> {
         if done - shown > 512 * 1024 {
             shown = done;
             if let Some(w) = app.get_webview_window("boot") {
-                let _ = w.eval(format!("window.progress({done},{NODE_ZIP_SIZE})"));
+                let _ = w.eval(format!("window.progress({done},{size})"));
             }
         }
     }
     drop(file);
     let digest: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    if done != NODE_ZIP_SIZE || digest != NODE_SHA256 {
+    if done != size || digest != sha256 {
         let _ = std::fs::remove_file(&zip_path);
         return Err("The download doesn't match the expected file (checksum).".into());
     }
@@ -100,13 +141,37 @@ async fn fetch_node(app: &AppHandle, node: &Path) -> Result<(), String> {
 }
 
 /// Only node.exe is needed from the archive: written beside, renamed when whole.
+#[cfg(windows)]
 fn extract_node(zip_path: &Path, node: &Path) -> Result<(), String> {
     let mut archive =
         zip::ZipArchive::new(std::fs::File::open(zip_path).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
-    let name = format!("node-v{NODE_VERSION}-win-x64/node.exe");
+    let name = format!("node-v{NODE_VERSION}-{}/node.exe", NODE_BUILD.0);
     let mut entry = archive.by_name(&name).map_err(|e| e.to_string())?;
-    let part = node.with_extension("exe.part");
+    copy_whole(&mut entry, node)
+}
+
+/// Only bin/node is needed from the archive: written beside, made runnable, renamed when whole.
+#[cfg(not(windows))]
+fn extract_node(archive_path: &Path, node: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let file = std::fs::File::open(archive_path).map_err(|e| e.to_string())?;
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(file));
+    let name = format!("node-v{NODE_VERSION}-{}/bin/node", NODE_BUILD.0);
+    for entry in archive.entries().map_err(|e| e.to_string())? {
+        let mut entry = entry.map_err(|e| e.to_string())?;
+        if entry.path().map_err(|e| e.to_string())?.to_string_lossy() != name {
+            continue;
+        }
+        copy_whole(&mut entry, node)?;
+        return std::fs::set_permissions(node, std::fs::Permissions::from_mode(0o755))
+            .map_err(|e| e.to_string());
+    }
+    Err(format!("{name} isn't in the archive"))
+}
+
+fn copy_whole(entry: &mut impl Read, node: &Path) -> Result<(), String> {
+    let part = node.with_extension("part");
     let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
     let mut buf = vec![0u8; 1 << 16];
     loop {

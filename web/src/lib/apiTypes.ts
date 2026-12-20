@@ -502,7 +502,7 @@ export interface ProfileSettings {
   fileHidden?: Record<string, number> | null;
 }
 
-export type AppPlatform = "android" | "windows" | "windowsLite" | "linux" | "macArm64" | "macX64" | "ios";
+export type AppPlatform = "android" | "windows" | "windowsLite" | "linux" | "linuxLite" | "macArm64" | "macX64" | "macLite" | "ios";
 export interface AppFile {
   name: string;
   size: number;

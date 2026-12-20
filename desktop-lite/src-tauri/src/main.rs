@@ -28,7 +28,14 @@ use tauri_plugin_opener::OpenerExt;
 const PRELOAD: &str = include_str!("../../dist/preload.js");
 /// The marker on the host's lines meant for the shell (its other output is the server's log).
 const MARK: &str = "\u{1}MK";
-/// The same for every window: WebView2 shares one browser process per set of arguments.
+/// Where the shell's own pages (splash, first start) are served: Tauri's custom protocol, which WebView2 reaches as
+/// http://tauri.localhost and WebKit (Linux, macOS) as tauri://localhost.
+#[cfg(windows)]
+const SHELL_ORIGIN: &str = "http://tauri.localhost";
+#[cfg(not(windows))]
+const SHELL_ORIGIN: &str = "tauri://localhost";
+
+/// The same for every window: WebView2 shares one browser process per set of arguments (WebKit ignores them).
 const BROWSER_ARGS: &str =
     "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
@@ -405,7 +412,7 @@ fn hex(s: &str) -> Option<(u8, u8, u8)> {
 fn stays(url: &url::Url, home: &Option<url::Url>) -> bool {
     let host = url.host_str().unwrap_or("");
     host == "127.0.0.1"
-        || host == "tauri.localhost"
+        || url.as_str().starts_with(SHELL_ORIGIN)
         || home.as_ref().is_some_and(|h| h.origin() == url.origin())
 }
 
@@ -421,7 +428,7 @@ fn create_window(app: &AppHandle, m: &Value) -> Result<(), String> {
         // A page of the shell's own (splash.html?lang=it), with its query.
         None => (
             WebviewUrl::External(
-                format!("http://tauri.localhost/{}", str_of(m, "page"))
+                format!("{SHELL_ORIGIN}/{}", str_of(m, "page"))
                     .parse()
                     .map_err(|e: url::ParseError| e.to_string())?,
             ),

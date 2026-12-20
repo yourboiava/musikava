@@ -700,7 +700,7 @@ export const fr: Messages = {
     fromGithub: "depuis GitHub",
     phones: "Téléphones",
     computers: "Ordinateurs",
-    lite: "Windows (légère, test)",
+    lite: (os: string) => `${os} (légère, test)`,
     allFiles: "Tous les fichiers (.deb, arm64) sur GitHub",
     prompt: (v) => `Nouvelle version ${v}`,
     promptBody: (v) => `Vous avez la ${v}. Téléchargez la nouvelle et installez-la par-dessus : votre bibliothèque reste.`,

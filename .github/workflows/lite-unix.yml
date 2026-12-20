@@ -1,0 +1,151 @@
+# The light app for Linux and macOS (desktop-lite: a Tauri shell over the system's web view, WebKitGTK or WKWebView,
+# the app's Node fetched at first start), built next to the Electron ones while both are tested.
+#
+# - Linux: .deb and .rpm, x64 and arm64 (WebKitGTK 4.1 comes from the distribution: Ubuntu 22.04, Debian 12, Fedora 36
+#   and later). No AppImage: carrying WebKit inside it would make it as big as the Electron one.
+# - macOS: one universal .dmg (Apple silicon and Intel), ad-hoc signed, no Apple Developer ID: Gatekeeper asks once
+#   (right click > Open, or System Settings > Privacy & Security > Open Anyway).
+#
+# - push to "community" touching the app: built, and put in the community-build prerelease (never "latest");
+# - a musikava-* release published (musikava-ship release): that tag is built and the files added to the release;
+# - by hand, with `release` set to a musikava-* tag, the same; empty, this branch, artifacts only.
+# Not tried on a Linux PC or a Mac by this fork.
+name: Linux and macOS apps (light)
+
+on:
+  push:
+    branches: [community]
+    paths: ["web/**", "server/src/**", "desktop/**", "desktop-lite/**", "pnpm-lock.yaml", ".github/workflows/lite-unix.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "A release's tag (musikava-<version>): build that tag and add the files to it. Empty: this branch, artifacts only"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lite-unix-${{ github.event.release.tag_name || inputs.release || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  build:
+    # Only the fork's own releases: never upstream's v* tags, never the community-build prerelease.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'musikava-')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: Linux-x64, max_mb: 15 }
+          - { os: ubuntu-22.04-arm, name: Linux-arm64, max_mb: 15 }
+          # GitHub's Apple-silicon Macs often don't take the job (see ios.yml): the Intel one builds both halves.
+          - { os: macos-15-intel, name: macOS-universal, max_mb: 25, target: universal-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - id: tag
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.release }}
+        run: |
+          set -eu
+          case "${TAG:-}" in ""|musikava-*) ;; *) echo "::error::Not a fork release tag: $TAG"; exit 1 ;; esac
+          echo "tag=${TAG:-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev rpm
+      - name: Both macOS processors
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-lite/src-tauri
+          key: ${{ matrix.name }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @musikava/web build && pnpm --filter @musikava/web build:desktop
+      - working-directory: desktop-lite
+        run: node scripts/bundle.mjs && pnpm exec tauri build ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
+      - name: Name and size
+        shell: bash
+        env:
+          NAME: ${{ matrix.name }}
+          MAX_MB: ${{ matrix.max_mb }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -eu
+          v=$(node -p "require('./desktop-lite/package.json').version")
+          out="desktop-lite/src-tauri/target/${TARGET:+$TARGET/}release/bundle"
+          mkdir -p release
+          shopt -s nullglob
+          for f in "$out"/deb/*.deb "$out"/rpm/*.rpm "$out"/dmg/*.dmg; do
+            ext="${f##*.}"
+            cp "$f" "release/Musikava-Lite-Setup-$v-$NAME.$ext"
+          done
+          ls release/* > /dev/null
+          echo "### Light app, $NAME" >> "$GITHUB_STEP_SUMMARY"
+          for f in release/*; do
+            size=$(stat -c %s "$f" 2>/dev/null || stat -f %z "$f")
+            echo "- $(basename "$f"), $((size / 1048576)) MB" >> "$GITHUB_STEP_SUMMARY"
+            # The point of this app: past this something heavy got in.
+            if [ "$size" -gt $((MAX_MB * 1048576)) ]; then echo "::error::$f is $size bytes, over $MAX_MB MB"; exit 1; fi
+          done
+          echo "- commit: ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: musikava-lite-${{ matrix.name }}-${{ github.run_number }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # The files added to their release, or on "community" to the community-build prerelease (the old ones out first).
+  attach:
+    needs: build
+    # A platform that failed doesn't hold back the others.
+    if: ${{ !cancelled() && (needs.build.outputs.tag != '' || github.ref == 'refs/heads/community') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: musikava-lite-*-${{ github.run_number }}
+          merge-multiple: true
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -eu
+          if [ -z "$TAG" ]; then
+            TAG=community-build
+            if ! gh release view "$TAG" -R "$R" > /dev/null 2>&1; then
+              # Two builds may get here at once: the second one's create fails, the release is there all the same.
+              gh release create "$TAG" -R "$R" --prerelease --latest=false --target "$GITHUB_SHA" \
+                --title "Community build" --notes "The community branch's latest builds, for testing. Not a release." \
+                || gh release view "$TAG" -R "$R" > /dev/null
+            fi
+            # The ones before: their names may differ (another version), and the server takes the first match.
+            for old in $(gh release view "$TAG" -R "$R" --json assets -q '.assets[].name | select(test("-Lite-.*-(Linux|macOS)-"))'); do
+              gh release delete-asset "$TAG" "$old" -R "$R" -y
+            done
+          fi
+          gh release upload "$TAG" out/* --clobber -R "$R"
+          echo "- light Linux and macOS files added to the release $TAG" >> "$GITHUB_STEP_SUMMARY"

@@ -384,7 +384,7 @@ export const vi: Translation = {
     fromGithub: "từ GitHub",
     phones: "Điện thoại",
     computers: "Máy tính",
-    lite: "Windows (nhẹ, thử nghiệm)",
+    lite: (os: string) => `${os} (nhẹ, thử nghiệm)`,
     allFiles: "Tất cả tệp (.deb, arm64) trên GitHub",
   },
 

@@ -13,19 +13,24 @@ const NAMES: Record<AppPlatform, string> = {
   windows: "Windows",
   windowsLite: "Windows",
   linux: "Linux",
+  linuxLite: "Linux",
   macArm64: "macOS (Apple silicon)",
   macX64: "macOS (Intel)",
+  macLite: "macOS",
   ios: "iPhone",
 };
 const PHONES: AppPlatform[] = ["android", "ios"];
-const COMPUTERS: AppPlatform[] = ["windows", "windowsLite", "linux", "macArm64", "macX64"];
+const COMPUTERS: AppPlatform[] = ["windows", "windowsLite", "linux", "linuxLite", "macArm64", "macX64", "macLite"];
+/** The light apps (desktop-lite, Tauri), next to the Electron ones while both are built: shown only when there is one. */
+const LITE: ReadonlySet<AppPlatform> = new Set(["windowsLite", "linuxLite", "macLite"]);
 
 /** The app this is, if it's one: its update comes first. */
 function thisApp(): AppPlatform | null {
   if (desktop) {
     if (desktop.platform === "win32") return desktop.lite ? "windowsLite" : "windows";
-    if (desktop.platform === "darwin") return desktop.arch === "x64" ? "macX64" : "macArm64";
-    return desktop.platform === "linux" ? "linux" : null;
+    if (desktop.platform === "darwin") return desktop.lite ? "macLite" : desktop.arch === "x64" ? "macX64" : "macArm64";
+    if (desktop.platform === "linux") return desktop.lite ? "linuxLite" : "linux";
+    return null;
   }
   const p = Capacitor.getPlatform();
   return p === "android" || p === "ios" ? p : null;
@@ -179,7 +184,7 @@ export function AppUpdateSection() {
     return (
       <div key={p} className="flex items-center justify-between gap-3 px-3 py-2.5">
         <span className="min-w-0">
-          <span className="block text-sm font-medium">{p === "windowsLite" ? t.appUpdate.lite : NAMES[p]}</span>
+          <span className="block text-sm font-medium">{LITE.has(p) ? t.appUpdate.lite(NAMES[p]) : NAMES[p]}</span>
           <span className="block truncate text-xs text-fg-2">{fileLine(f)}</span>
           {p === "ios" && f && <span className="block text-xs text-fg-3">{t.appUpdate.ios}</span>}
         </span>
@@ -200,8 +205,8 @@ export function AppUpdateSection() {
     );
   };
 
-  // The light Windows app only while its builds exist (the test before 1.1), and never twice.
-  const others = (list: AppPlatform[]) => list.filter((p) => p !== mine && (p !== "windowsLite" || files.windowsLite));
+  // The light apps only while their builds exist (a test next to the Electron ones), and never twice.
+  const others = (list: AppPlatform[]) => list.filter((p) => p !== mine && (!LITE.has(p) || files[p]));
   const group = (title: string, list: AppPlatform[]) =>
     list.length > 0 && (
       <div className="flex flex-col gap-1">

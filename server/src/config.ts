@@ -45,8 +45,8 @@ export const config = {
    */
   updateChannel: process.env.MUSIKAVA_UPDATE_CHANNEL === "community" ? ("community" as const) : ("release" as const),
   /**
-   * Which builds the server keeps (MUSIKAVA_UPDATE_PLATFORMS, comma separated: android, windows, windowsLite, linux,
-   * macArm64, macX64, ios). Unset: all.
+   * Which builds the server keeps (MUSIKAVA_UPDATE_PLATFORMS, comma separated: android, windows, windowsLite, linux, linuxLite,
+   * macArm64, macX64, macLite, ios). Unset: all.
    */
   updatePlatforms: platformsOf(process.env.MUSIKAVA_UPDATE_PLATFORMS),
   /** MUSIKAVA_AUTH=on: accounts. Everyone signs in and has their own library; an admin manages the accounts. */

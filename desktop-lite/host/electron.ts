@@ -62,11 +62,18 @@ function ask(m: Msg): Promise<Msg> {
 // ---- app -------------------------------------------------------------------------------------------------------------
 
 const appEvents = new EventEmitter();
+/** Where Electron keeps apps' data on this system: the light app shares the Electron app's folder. */
+const appData =
+  process.platform === "win32"
+    ? (process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming"))
+    : process.platform === "darwin"
+      ? path.join(os.homedir(), "Library", "Application Support")
+      : (process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config"));
 const paths: Record<string, string> = {
-  appData: process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming"),
+  appData,
   home: os.homedir(),
   pictures: path.join(os.homedir(), "Pictures"),
-  videos: path.join(os.homedir(), "Videos"),
+  videos: path.join(os.homedir(), process.platform === "darwin" ? "Movies" : "Videos"),
   documents: path.join(os.homedir(), "Documents"),
 };
 let quitting = false;
@@ -98,9 +105,12 @@ let nextWindow = 1;
 /** Values the page reads synchronously (ipcRenderer.sendSync): worked out when its window opens. */
 const SYNC_CHANNELS = ["musikava:server", "musikava:files-settings"];
 
-/** A page of the app's own (bundled in the shell, served as tauri.localhost) is seen as Electron's file://. */
+/**
+ * A page of the app's own (bundled in the shell, served as http://tauri.localhost by WebView2, tauri://localhost by
+ * WebKit) is seen as Electron's file://.
+ */
 function asElectronUrl(url: string): string {
-  const m = /^https?:\/\/tauri\.localhost\/(.*)$/.exec(url);
+  const m = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)\/(.*)$/.exec(url);
   return m ? `file:///${m[1]}` : url;
 }
 

@@ -1,7 +1,7 @@
 [package]
 name = "musikava-lite"
 version = "1.1.2"
-description = "Musikava for Windows, light"
+description = "Musikava, light: a Tauri shell over the system's web view"
 edition = "2021"
 publish = false
 
@@ -17,15 +17,20 @@ tauri-plugin-single-instance = "2"
 serde_json = "1"
 base64 = "0.22"
 sha2 = "0.10"
-zip = { version = "2", default-features = false, features = ["deflate"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
 futures-util = "0.3"
 url = "2"
 tokio = { version = "1", features = ["sync"] }
 
 [target.'cfg(windows)'.dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }
 windows-sys = { version = "0.59", features = ["Win32_System_Power"] }
 windows = { version = "0.62", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_Foundation"] }
+
+# Linux and macOS: Node comes as a .tar.gz.
+[target.'cfg(not(windows))'.dependencies]
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
 
 [profile.release]
 codegen-units = 1

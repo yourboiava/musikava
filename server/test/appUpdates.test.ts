@@ -88,3 +88,22 @@ test("versions compare by number, not as text", () => {
   assert.equal(isNewer("1.0.9", "1.1.0"), false);
   assert.equal(versionOf("fork-20261205-1400"), null);
 });
+
+test("the light Linux and macOS apps are their own platforms, never taken for the Electron ones", () => {
+  const out = assetsOf({
+    tag_name: "musikava-1.1.3",
+    assets: [
+      asset("Musikava-Lite-Setup-1.1.3-Linux-arm64.deb"),
+      asset("Musikava-Lite-Setup-1.1.3-Linux-x64.rpm"),
+      asset("Musikava-Lite-Setup-1.1.3-Linux-x64.deb"),
+      asset("Musikava-Lite-Setup-1.1.3-macOS-universal.dmg"),
+      asset("Musikava-Setup-1.1.3-Linux-x64.AppImage"),
+      asset("Musikava-Setup-1.1.3-macOS-arm64.dmg"),
+    ],
+  });
+  assert.equal(out.linuxLite?.name, "Musikava-Lite-Setup-1.1.3-Linux-x64.deb");
+  assert.equal(out.macLite?.name, "Musikava-Lite-Setup-1.1.3-macOS-universal.dmg");
+  assert.equal(out.linux?.name, "Musikava-Setup-1.1.3-Linux-x64.AppImage");
+  assert.equal(out.macArm64?.name, "Musikava-Setup-1.1.3-macOS-arm64.dmg");
+  assert.equal(out.macX64, undefined);
+});

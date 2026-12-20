@@ -705,7 +705,7 @@ export const en = {
     fromGithub: "from GitHub",
     phones: "Phones",
     computers: "Computers",
-    lite: "Windows (light, test)",
+    lite: (os: string) => `${os} (light, test)`,
     allFiles: "All files (.deb, arm64) on GitHub",
     prompt: (v: string) => `New version ${v}`,
     promptBody: (v: string) => `You have ${v}. Download the new one and install it over this app: your library stays.`,

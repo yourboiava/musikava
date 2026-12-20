@@ -96,7 +96,7 @@ jobs:
                 --title "Community build" --notes "The community branch's latest builds, for testing. Not a release." \
                 || gh release view "$TAG" -R "$R" > /dev/null
             fi
-            for old in $(gh release view "$TAG" -R "$R" --json assets -q '.assets[].name | select(test("-macOS-"))'); do
+            for old in $(gh release view "$TAG" -R "$R" --json assets -q '.assets[].name | select(test("-macOS-")) | select(test("-Lite-"; "i") | not)'); do
               gh release delete-asset "$TAG" "$old" -R "$R" -y
             done
           fi
