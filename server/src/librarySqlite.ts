@@ -1,5 +1,6 @@
 import { type Db, type Param, type Row, transaction } from "./db.js";
 import { msg } from "./i18n.js";
+import { findSame, sameSong } from "./sameSong.js";
 import {
   cleanLibrary,
   HISTORY_LIMIT,
@@ -348,14 +349,18 @@ export function sqliteLibraries(db: Db): { forUser(userId: number): LibraryStore
 
         addFavorite: (track) =>
           tx(() => {
+            // Another release of the same song gives its place to this one.
+            for (const t of favorites.list(uid)) if (t.id !== track.id && sameSong(t, track)) favorites.remove(uid, t.id);
             favorites.putOnTop(uid, [track]);
             return favorites.list(uid);
           }),
 
         addFavorites: (tracks) =>
           tx(() => {
-            const seen = favorites.ids(uid);
-            favorites.putOnTop(uid, tracks.filter((t) => !seen.has(t.id) && !!seen.add(t.id)));
+            const have = favorites.list(uid);
+            const added: Track[] = [];
+            for (const t of tracks) if (!findSame(have, t) && !findSame(added, t)) added.push(t);
+            favorites.putOnTop(uid, added);
             return favorites.list(uid);
           }),
 

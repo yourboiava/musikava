@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { getT } from "../i18n";
 import { api } from "../lib/api";
+import { findSame } from "../../../server/src/sameSong";
 import { towards } from "../lib/genreKey";
 import type { Library, Playlist, RadioMode, SavedAlbum, SavedArtist, SavedYtPlaylist, Track } from "../lib/types";
 import { toast } from "./ui";
@@ -13,7 +14,8 @@ interface LibraryState extends Library {
   load: () => Promise<void>;
   /** Fetches it again without showing it as loading (another device changed it). */
   refresh: () => Promise<void>;
-  isFavorite: (id: string) => boolean;
+  /** The track's song in Favorites, under this release or another (see sameSong). */
+  isFavorite: (track: Track) => boolean;
   toggleFavorite: (t: Track) => Promise<void>;
   addFavorites: (tracks: Track[]) => Promise<void>;
   recordPlay: (t: Track) => void;
@@ -103,15 +105,17 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     }
   },
 
-  isFavorite: (id) => get().favorites.some((t) => t.id === id),
+  isFavorite: (track) => !!findSame(get().favorites, track),
 
   toggleFavorite: async (track) => {
     const prev = get().favorites;
-    const on = !prev.some((t) => t.id === track.id);
+    // The same song under another release (the single, the album) counts: its heart is this one's.
+    const saved = findSame(prev, track);
+    const on = !saved;
     // Optimistic: the heart responds instantly, then reconciles with the server.
-    set({ favorites: on ? [track, ...prev] : prev.filter((t) => t.id !== track.id) });
+    set({ favorites: on ? [track, ...prev] : prev.filter((t) => t !== saved) });
     try {
-      const { favorites } = on ? await api.addFavorite(track) : await api.removeFavorite(track.id);
+      const { favorites } = on ? await api.addFavorite(track) : await api.removeFavorite(saved.id);
       set({ favorites });
       toast(on ? getT().toasts.addedFavorite : getT().toasts.removedFavorite);
     } catch (e) {
@@ -122,7 +126,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
 
   addFavorites: async (tracks) => {
     const prev = get().favorites;
-    const fresh = tracks.filter((t) => !prev.some((f) => f.id === t.id));
+    const fresh = tracks.filter((t) => !findSame(prev, t));
     if (!fresh.length) return toast(getT().toasts.allAlreadyFavorites);
     set({ favorites: [...fresh, ...prev] });
     try {

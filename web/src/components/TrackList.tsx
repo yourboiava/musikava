@@ -58,7 +58,7 @@ const TrackRow = memo(function TrackRow({
   // Also a track playing on the device this one controls.
   const isCurrent = usePlayer((s) => isShownTrack(s, track));
   const isPlaying = usePlayer((s) => s.remote?.playing ?? (s.status === "playing" || s.status === "loading"));
-  const isFavorite = useLibrary((s) => s.favorites.some((t) => t.id === track.id));
+  const isFavorite = useLibrary((s) => s.isFavorite(track));
   const hasCopy = useServerFiles((s) => isPersonal(track.id) && !!serverCopyOf(track, s));
   const toggleFavorite = useLibrary((s) => s.toggleFavorite);
   // A file not on this device, or nothing to stream it with: grey, and a tap does nothing.

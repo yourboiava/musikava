@@ -237,7 +237,7 @@ export function FavoriteButton({
   size?: "sm" | "md" | "lg";
   className?: string;
 }) {
-  const isFavorite = useLibrary((s) => !!track && s.favorites.some((t) => t.id === track.id));
+  const isFavorite = useLibrary((s) => !!track && s.isFavorite(track));
   const toggle = useLibrary((s) => s.toggleFavorite);
   const t = useT();
   return (

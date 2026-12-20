@@ -2281,7 +2281,7 @@ if (desktop?.platform === "win32" && desktop.updateMediaControls) {
     // What plays: this computer's, or the device it controls (Devices).
     const track = selectShown(player);
     const status = selectShownStatus(player);
-    const favorite = !!track && useLibrary.getState().isFavorite(track.id);
+    const favorite = !!track && useLibrary.getState().isFavorite(track);
     const playing = status === "playing" || status === "loading";
     const t = getT();
     const state = {

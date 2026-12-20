@@ -16,6 +16,7 @@ import { usePlayer } from "../player/player";
 import { useAuth } from "../stores/auth";
 import { isPersonal, PERSONAL, useDownloads } from "../stores/downloads";
 import { setHidden, useFileMeta } from "../stores/fileMeta";
+import { findSame } from "../../../server/src/sameSong";
 import { useLibrary } from "../stores/library";
 import { isServerFile, serverCopyOf, serverFileOf, useServerFiles } from "../stores/serverFiles";
 import { toast, useUi } from "../stores/ui";
@@ -55,7 +56,7 @@ export function SelectionMenu({ chosen, noFavorite, onRemove }: { chosen: Track[
     void fn();
   };
   const own = (id: string) => d.personal.find((f) => PERSONAL + f.uri === id);
-  const isFav = (x: Track) => favorites.some((f) => f.id === x.id);
+  const isFav = (x: Track) => !!findSame(favorites, x);
   const isDownloaded = (x: Track) => !!d.entries[x.id] && !d.missing.has(x.id);
 
   const notFav = chosen.filter((x) => !isFav(x));
@@ -105,7 +106,7 @@ export function SelectionMenu({ chosen, noFavorite, onRemove }: { chosen: Track[
             </Item>
           )}
           {!noFavorite && fav.length > 0 && (
-            <Item icon={<HeartIcon size={18} weight="fill" />} onClick={run(() => void useLibrary.getState().removeFavorites(fav.map((x) => x.id)))}>
+            <Item icon={<HeartIcon size={18} weight="fill" />} onClick={run(() => void useLibrary.getState().removeFavorites(fav.map((x) => findSame(favorites, x)!.id)))}>
               {counted(t.common.removeFromFavorites, fav.length)}
             </Item>
           )}

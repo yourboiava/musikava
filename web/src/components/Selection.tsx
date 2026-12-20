@@ -191,7 +191,7 @@ export function SelectableRow({
   // Also a track playing on the device this one controls.
   const isCurrent = usePlayer((s) => isShownTrack(s, track));
   const isPlaying = usePlayer((s) => s.remote?.playing ?? (s.status === "playing" || s.status === "loading"));
-  const isFavorite = useLibrary((s) => s.favorites.some((f) => f.id === track.id));
+  const isFavorite = useLibrary((s) => s.isFavorite(track));
   const toggleFavorite = useLibrary((s) => s.toggleFavorite);
   // Can't play here and now (a download deleted with nothing to stream it with): grey, not played nor picked.
   const off = useAvailability(track.id) !== "ok";

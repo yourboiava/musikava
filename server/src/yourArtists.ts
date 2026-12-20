@@ -4,6 +4,7 @@
 // (web/src/native/api.ts).
 
 import { dayOf, sample, type DailyShelf } from "./dailymix.js";
+import { songKey } from "./sameSong.js";
 import type { Track } from "./types.js";
 
 const MIX_LENGTH = 60;
@@ -22,14 +23,6 @@ export interface YourArtistsSource {
   plays: { track: Track; count: number }[];
   artists: { id: string }[];
 }
-
-/** The same song under another video (single, album, video): one title, without what's in brackets. */
-const songKey = (t: Track) =>
-  `${t.artist}|${t.title}`
-    .toLowerCase()
-    .replace(/\s*[([].*?[)\]]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
 
 /** One song from each list in turn, each round in an order of its own (no artist always first). */
 export function balanced<T>(lists: T[][], seed: string): T[] {

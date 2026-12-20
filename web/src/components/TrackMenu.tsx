@@ -140,7 +140,7 @@ export function TrackMenu() {
   const close = useUi((s) => s.closeMenu);
   const openAddToPlaylist = useUi((s) => s.openAddToPlaylist);
   const inRoom = useRooms((s) => s.room?.role === "guest");
-  const isFavorite = useLibrary((s) => (menu ? s.favorites.some((t) => t.id === menu.track.id) : false));
+  const isFavorite = useLibrary((s) => (menu ? s.isFavorite(menu.track) : false));
   const t = useT();
   const lastfm = useLastfm();
   const navigate = useNavigate();

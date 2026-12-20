@@ -1,4 +1,5 @@
 import { msg } from "./i18n.js";
+import { findSame, sameSong } from "./sameSong.js";
 import {
   ALBUM_ID,
   ARTIST_ID,
@@ -678,15 +679,16 @@ export function jsonLibrary(storage: LibraryStorage): LibraryStore {
 
     async addFavorite(track) {
       const lib = await load();
-      lib.favorites = [track, ...lib.favorites.filter((t) => t.id !== track.id)];
+      // Another release of the same song gives its place to this one.
+      lib.favorites = [track, ...lib.favorites.filter((t) => !sameSong(t, track))];
       await persist();
       return lib.favorites;
     },
 
     async addFavorites(tracks) {
       const lib = await load();
-      const seen = new Set(lib.favorites.map((t) => t.id));
-      const added = tracks.filter((t) => !seen.has(t.id) && !!seen.add(t.id));
+      const added: Track[] = [];
+      for (const t of tracks) if (!findSame(lib.favorites, t) && !findSame(added, t)) added.push(t);
       lib.favorites = [...added, ...lib.favorites];
       await persist();
       return lib.favorites;

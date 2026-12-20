@@ -158,7 +158,7 @@ function syncButtons() {
   const track = selectCurrent(p);
   const now: Buttons = {
     // A file of your own isn't YouTube's: no heart for it.
-    favorite: !track || isPersonal(track.id) ? null : useLibrary.getState().favorites.some((f) => f.id === track.id),
+    favorite: !track || isPersonal(track.id) ? null : useLibrary.getState().isFavorite(track),
     shuffle: p.shuffle,
     repeat: p.repeat,
     lyrics: useCarLyrics.getState().on,
