@@ -192,6 +192,8 @@ export default function Rewind() {
 
   return (
     <div
+      // Its own taps and holds: no swipe to the tab beside (MobileChrome).
+      data-no-tab-swipe
       className="rewind-backdrop fixed inset-0 z-[70] flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none"
     >
       {/* The story's bars: the one shown fills in its time, then the next card comes. */}

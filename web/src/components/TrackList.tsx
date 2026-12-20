@@ -239,14 +239,13 @@ interface ListProps {
   keep?: { kept: ReadonlySet<string>; toggle: (track: Track) => void; setAll: (on: boolean) => void };
   /** Removed downloads listed in a downloaded playlist (Offline): grey, and off the list from their menu. */
   gone?: { ids: ReadonlySet<string>; forget: (track: Track) => void };
-  /** Search results: a tapped track plays with its radio after it (similar tracks), not the other results. */
+  /** Search results: a tapped track plays with similar tracks after it (no radio playlist), not the other results. */
   radio?: boolean;
 }
 
 export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted = true, header = true, selection, keep, gone, radio }: ListProps) {
   const playFrom = usePlayer((s) => s.playFrom);
-  const playList = usePlayer((s) => s.playList);
-  const startRadio = usePlayer((s) => s.startRadio);
+  const playWithSimilar = usePlayer((s) => s.playWithSimilar);
   const pushRecent = useRecent((s) => s.push);
   const t = useT();
   // Pages ask for the album column where it makes sense; Settings can turn it off everywhere.
@@ -333,11 +332,8 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
             onPlay={() => {
               // The list in the queue (the radio playlist, the album playing): the track plays from the queue, and the
               // tracks before it stay up next.
-              if (radio) {
-                // It starts at once; the radio follows it as soon as it comes (startRadio keeps the track going).
-                playList([t], 0);
-                void startRadio(t, true);
-              } else playFrom(context ?? tracks, i);
+              if (radio) void playWithSimilar(t);
+              else playFrom(context ?? tracks, i);
               // A file of your own stays out of Recent: it plays on this device only.
               if (!isPersonal(t.id)) pushRecent({ kind: "track", track: tracks[i] });
             }}

@@ -286,8 +286,8 @@ export default function App() {
                   key={peek.path}
                   inert
                   aria-hidden="true"
-                  className="absolute inset-x-0 overflow-hidden"
-                  style={{ top: peek.top, height: peek.height, transform: `translateX(${peek.side * 100}%)` }}
+                  className="absolute overflow-hidden"
+                  style={{ top: peek.top, height: peek.height, left: `${peek.side * 100}%`, right: `${-peek.side * 100}%` }}
                 >
                   <AppRoutes location={peek.path} />
                 </div>

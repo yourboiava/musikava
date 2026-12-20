@@ -39,10 +39,13 @@ const TAB_SWIPE_EDGE = 24;
 const TAB_SLIDE_MS = 240;
 const TAB_EASE = "cubic-bezier(.2,.8,.2,1)";
 
-/** Whether a touch starts on something that takes sideways swipes itself: a row with actions, a shelf that scrolls. */
+/**
+ * Whether a touch starts on something that takes sideways swipes itself: a row with actions, a shelf that scrolls, or
+ * a page that wants none (`data-no-tab-swipe`: the Rewind's stories).
+ */
 function swipesItself(target: EventTarget | null, page: HTMLElement): boolean {
   for (let el = target instanceof Element ? target : null; el && el !== page; el = el.parentElement) {
-    if (el.matches("[data-row-swipe], input, textarea, [role=slider]")) return true;
+    if (el.matches("[data-row-swipe], [data-no-tab-swipe], input, textarea, [role=slider]")) return true;
     if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
   }
   return false;
@@ -84,7 +87,7 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
     const t = track.current;
     if (t) {
       t.style.transition = "none";
-      t.style.transform = "";
+      t.style.left = "";
     }
     here.current.onPeek(null);
   }, [location.pathname, track]);
@@ -102,15 +105,17 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
     const place = (x: number, ms = 0) => {
       const t = track.current;
       if (!t) return;
-      t.style.transition = ms ? `transform ${ms}ms ${TAB_EASE}` : "none";
-      t.style.transform = x ? `translate3d(${x}px, 0, 0)` : "";
+      // Moved by `left`, not a transform: under a transform the rainbow's field (a fixed background) is pinned to the
+      // page instead of the screen, and its colours jumped as a swipe began and ended; fixed parts of the page too.
+      t.style.transition = ms ? `left ${ms}ms ${TAB_EASE}` : "none";
+      t.style.left = x ? `${x}px` : "";
     };
     // A transform makes the page the frame of its fixed children: only while it moves.
     const done = () => {
       const t = track.current;
       if (t) {
         t.style.transition = "";
-        t.style.transform = "";
+        t.style.left = "";
       }
       here.current.onPeek(null);
       busy = false;

@@ -1,4 +1,4 @@
-import { BroadcastIcon, StarIcon } from "@phosphor-icons/react";
+import { BroadcastIcon, StarIcon, XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Artwork } from "../components/Artwork";
 import { IconButton } from "../components/IconButton";
@@ -11,7 +11,7 @@ import { cn } from "../lib/format";
 import type { Station } from "../lib/types";
 import { selectCurrent, usePlayer } from "../player/player";
 import { usePodcasts } from "../stores/podcasts";
-import { Chips, SearchBox } from "./Podcasts";
+import { Chips, ClearRecent, SearchBox } from "./Podcasts";
 
 /*
  * Live streams: 24/7 radios on YouTube, a section of their own. Pick a station and it plays on by itself (the player
@@ -35,7 +35,8 @@ const RECENT_SHOWN = 6;
 
 const findStations: FetchPage<Station> = (q, more, signal) => api.searchLive(q, more, signal).then((r) => ({ items: r.stations, more: r.more }));
 
-function StationTile({ station, className }: { station: Station; className?: string }) {
+/** `onForget`: a recent station, with a button that takes it off the recent ones. */
+function StationTile({ station, className, onForget }: { station: Station; className?: string; onForget?: () => void }) {
   const t = useT();
   const playList = usePlayer((s) => s.playList);
   const playing = usePlayer((s) => selectCurrent(s)?.id === station.id);
@@ -60,6 +61,11 @@ function StationTile({ station, className }: { station: Station; className?: str
         <IconButton label={favorite ? t.live.unfavorite : t.live.favorite} active={favorite} onClick={() => toggleStation(station)} size="sm">
           <StarIcon size={16} weight={favorite ? "fill" : "regular"} className={favorite ? "text-accent-text" : undefined} />
         </IconButton>
+        {onForget && (
+          <IconButton label={t.common.forgetRecent} onClick={onForget} size="sm">
+            <XIcon size={16} />
+          </IconButton>
+        )}
       </div>
     </li>
   );
@@ -81,6 +87,7 @@ export default function Live() {
   const t = useT();
   const favorites = usePodcasts((s) => s.stations);
   const recent = usePodcasts((s) => s.recentStations);
+  const forgetStation = usePodcasts((s) => s.forgetStation);
   const current = usePlayer(selectCurrent);
   const [query, setQuery] = useState(t.live.categories[0][1]);
   const paged = usePagedSearch(query, findStations);
@@ -116,9 +123,9 @@ export default function Live() {
         </Section>
       )}
       {recent.length > 0 && (
-        <ScrollRow title={t.live.recent}>
+        <ScrollRow title={t.live.recent} action={<ClearRecent onClear={() => forgetStation()} />}>
           {recent.slice(0, RECENT_SHOWN).map((s) => (
-            <StationTile key={s.id} station={s} className="w-64 shrink-0 snap-start md:w-72" />
+            <StationTile key={s.id} station={s} onForget={() => forgetStation(s.id)} className="w-64 shrink-0 snap-start md:w-72" />
           ))}
         </ScrollRow>
       )}

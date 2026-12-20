@@ -30,6 +30,10 @@ interface PodcastsState extends Saved {
   tuned(station: Station): void;
   /** A show one of whose episodes just started: first among the recent ones. */
   played(show: PodcastCard): void;
+  /** One station off the recent ones, or all of them (no id). */
+  forgetStation(id?: string): void;
+  /** One show off the recent ones, or all of them (no id). */
+  forgetShow(id?: string): void;
 }
 
 function read(): Saved {
@@ -65,5 +69,7 @@ export const usePodcasts = create<PodcastsState>((set, get) => {
     toggleStation: (station) => save({ stations: toggled(get().stations, station) }),
     tuned: (station) => save({ recentStations: [station, ...without(get().recentStations, station.id)].slice(0, RECENT_STATIONS) }),
     played: (show) => save({ recentShows: [show, ...without(get().recentShows, show.id)].slice(0, RECENT_SHOWS) }),
+    forgetStation: (id) => save({ recentStations: id ? without(get().recentStations, id) : [] }),
+    forgetShow: (id) => save({ recentShows: id ? without(get().recentShows, id) : [] }),
   };
 });

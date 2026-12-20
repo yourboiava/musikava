@@ -6,6 +6,10 @@ export const pt: Messages = {
   locale: "pt-BR",
 
   common: {
+    /** One heard lately, off the list (Live, Podcasts). */
+    forgetRecent: "Remover dos recentes",
+    /** The whole list of the ones heard lately. */
+    clearRecent: "Limpar",
     dragToReorder: "Arraste para mover",
     scrollBack: "Rolar para trás",
     scrollForward: "Rolar para frente",

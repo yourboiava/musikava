@@ -9,6 +9,10 @@ export const en = {
   locale: "en-US",
 
   common: {
+    /** One heard lately, off the list (Live, Podcasts). */
+    forgetRecent: "Remove from recent",
+    /** The whole list of the ones heard lately. */
+    clearRecent: "Clear",
     dragToReorder: "Drag to move",
     scrollBack: "Scroll back",
     scrollForward: "Scroll forward",

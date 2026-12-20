@@ -166,8 +166,12 @@ export interface PlayerState {
    * device it controls, where the move is sent).
    */
   moveInQueue: (from: number, to: number) => void;
-  /** `quiet`: no "Starting a radio" note (a song tapped in the search results, whose radio is what tapping does). */
-  startRadio: (track: Track, quiet?: boolean) => Promise<void>;
+  startRadio: (track: Track) => Promise<void>;
+  /**
+   * A song tapped in the search results: it plays at once, and similar songs (its radio) come after it, without a
+   * radio playlist (that's for Radio from a song) nor a note. Here or on the device this one controls.
+   */
+  playWithSimilar: (track: Track) => Promise<void>;
   toggle: () => void;
   /** Stops, without toggling: another device of the account took over. A track still loading won't start. */
   pause: () => void;
@@ -1756,8 +1760,27 @@ export const usePlayer = create<PlayerState>((set, get) => {
       set({ queue: keep, original: s.original ? keep.slice() : null });
     },
 
-    startRadio: async (track, quiet) => {
-      if (!quiet) toast(getT().player.startingRadio(track.title));
+    playWithSimilar: async (track) => {
+      get().playList([track], 0);
+      try {
+        const heard = new Set(useLibrary.getState().history.map((t) => t.id));
+        const related = varied((await api.radio(track.id)).filter((t) => t.id !== track.id), heard);
+        const r = elsewhere();
+        // The other device gets the song first, then this (one connection, in order).
+        if (r) return r.setUpcoming(related);
+        const s = get();
+        const current = s.queue[s.index];
+        // Another song started meanwhile: it keeps its own queue.
+        if (current?.id !== track.id || s.queue.length > 1) return;
+        set({ queue: [current, ...(s.shuffle ? shuffled(related) : related)], original: s.shuffle ? [current, ...related] : null });
+        warmUpcoming();
+      } catch {
+        // No radio (offline, YouTube refusing): the song plays on its own, the auto radio follows it at its end.
+      }
+    },
+
+    startRadio: async (track) => {
+      toast(getT().player.startingRadio(track.title));
       const r = elsewhere();
       if (r) return r.startRadio(track);
       try {

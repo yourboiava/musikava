@@ -64,9 +64,32 @@ export function Chips({ items, chosen, onPick }: { items: readonly (readonly [st
   );
 }
 
-function ShowTile({ show }: { show: PodcastCard }) {
+/** "Clear": a list of the ones heard lately, emptied (Live, Podcasts). */
+export function ClearRecent({ onClear }: { onClear: () => void }) {
+  const t = useT();
   return (
-    <li>
+    <button type="button" onClick={onClear} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-fg-2 hover:bg-surface-3 hover:text-fg">
+      {t.common.clearRecent}
+    </button>
+  );
+}
+
+/** `onForget`: a recent show, with a button on its cover that takes it off the recent ones. */
+function ShowTile({ show, onForget }: { show: PodcastCard; onForget?: () => void }) {
+  const t = useT();
+  return (
+    <li className="relative">
+      {onForget && (
+        <button
+          type="button"
+          onClick={onForget}
+          aria-label={t.common.forgetRecent}
+          title={t.common.forgetRecent}
+          className="absolute top-1.5 right-1.5 z-10 grid size-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm active:scale-90"
+        >
+          <XIcon size={15} />
+        </button>
+      )}
       <Link to={paths.podcast(show.id)} state={{ show }} className="group flex flex-col gap-2">
         <Artwork src={show.art || show.thumb} alt="" className="aspect-square w-full rounded-[14px]" iconSize={36} />
         <span className="flex min-w-0 flex-col">
@@ -132,6 +155,7 @@ export default function Podcasts() {
   const t = useT();
   const followed = usePodcasts((s) => s.followed);
   const recentShows = usePodcasts((s) => s.recentShows);
+  const forgetShow = usePodcasts((s) => s.forgetShow);
   const list = usePodcasts((s) => s.list);
   const removeFromList = usePodcasts((s) => s.removeFromList);
   const entries = useDownloads((s) => s.entries);
@@ -161,10 +185,10 @@ export default function Podcasts() {
       )}
 
       {recentShows.length > 0 && (
-        <Section title={t.podcasts.recentShows}>
+        <Section title={t.podcasts.recentShows} action={<ClearRecent onClear={() => forgetShow()} />}>
           <ul className={showGrid}>
             {recentShows.map((s) => (
-              <ShowTile key={s.id} show={s} />
+              <ShowTile key={s.id} show={s} onForget={() => forgetShow(s.id)} />
             ))}
           </ul>
         </Section>
