@@ -58,6 +58,14 @@ interface DesktopBridge {
   lastServer?: string;
   /** Switches to a Musikava server, or back to this computer with null: the app starts over there. */
   connect?: (url: string | null) => Promise<{ ok: true } | { error: "invalid" | "unreachable" | "cancelled" }>;
+  /** This computer as a server for the home network (missing in builds before it). */
+  hosting?: {
+    /** On when the window opened. */
+    on: boolean;
+    info(): Promise<{ on: boolean; port: number; addresses: string[]; fingerprint: string | null } | null>;
+    /** The app starts over with it on or off. */
+    set(on: boolean): Promise<void>;
+  };
   /** This computer's own library (null when there is none). */
   localLibrary?: () => Promise<unknown>;
   /** Settings > Genres (this computer's own library): the Last.fm API key, checked first; null removes it. */

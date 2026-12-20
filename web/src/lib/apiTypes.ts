@@ -24,6 +24,8 @@ export interface AuthStatus {
   enabled: boolean;
   /** No password set yet: the first visit creates the admin. */
   setup: boolean;
+  /** The setup needs no code: the desktop app's own window on its own server (see server's StartOptions.localSetup). */
+  codeless?: boolean;
   user: AuthUser | null;
   /** The server's default language (MUSIKAVA_LANG), for devices that haven't picked one. */
   lang?: string;

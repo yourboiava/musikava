@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 // Where the app is (this computer, or a Musikava server), asked once as the page starts.
-const place = ipcRenderer.sendSync("musikava:server") as { server: string | null; last: string };
+const place = ipcRenderer.sendSync("musikava:server") as { server: string | null; last: string; hosting?: boolean };
 
 // The only bridge between the web app and the desktop shell.
 contextBridge.exposeInMainWorld("musikavaDesktop", {
@@ -15,6 +15,12 @@ contextBridge.exposeInMainWorld("musikavaDesktop", {
   lastServer: place.last,
   /** Switches to a Musikava server (or back to this computer with null): the app starts over there. */
   connect: (url: string | null) => ipcRenderer.invoke("musikava:connect", url),
+  /** This computer as a server for the home network (Settings > Server): on at start, its details, on or off. */
+  hosting: {
+    on: !!place.hosting,
+    info: () => ipcRenderer.invoke("musikava:hosting-info"),
+    set: (on: boolean) => ipcRenderer.invoke("musikava:hosting", on),
+  },
   /** This computer's own library, to copy into an account on the server. */
   localLibrary: () => ipcRenderer.invoke("musikava:local-library"),
   /** Settings > Genres, with this computer's own library: the Last.fm API key (null removes it). */

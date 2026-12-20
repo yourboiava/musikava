@@ -861,6 +861,16 @@ export const en = {
       switchBack: "Back to this computer",
       copyLibrary: "Copy this computer's library to the server",
     },
+    hosting: {
+      title: "Server for your other devices",
+      body: "Phones and computers on the same network use this computer's library with their own accounts, in step. You become the owner: the app starts again and asks for your username and password.",
+      turnOn: "Use this computer as a server",
+      turnOff: "Stop serving other devices",
+      address: "On the phone (Settings > Server), type:",
+      fingerprint: "The app asks to confirm this certificate the first time: check it's this one.",
+      starting: "Starting again…",
+      awake: "Other devices reach it only while this computer is on and Musikava open.",
+    },
   },
 
   account: {

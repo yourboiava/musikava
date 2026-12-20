@@ -20,6 +20,8 @@ interface AuthState {
   enabled: boolean;
   /** Nobody has a password yet: the first visit creates the admin. */
   setup: boolean;
+  /** The setup asks no code (the desktop app's window on its own server). */
+  codeless: boolean;
   user: AuthUser | null;
   load: () => Promise<void>;
   setupAdmin: (username: string, password: string, code: string) => Promise<void>;
@@ -59,6 +61,7 @@ export const useAuth = create<AuthState>((set, get) => {
     status: "loading",
     enabled: false,
     setup: false,
+    codeless: false,
     user: null,
 
     load: async () => {
@@ -66,7 +69,7 @@ export const useAuth = create<AuthState>((set, get) => {
       try {
         const s = await api.authStatus();
         serverLang(s.lang);
-        set({ status: "ready", enabled: s.enabled, setup: s.setup, user: s.user });
+        set({ status: "ready", enabled: s.enabled, setup: s.setup, codeless: !!s.codeless, user: s.user });
       } catch {
         // Server unreachable: open the app, which says so where it matters.
         set({ status: "ready", enabled: false });

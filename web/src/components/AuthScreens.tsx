@@ -89,7 +89,8 @@ function ErrorText({ text }: { text: string }) {
 /** Sign in, or (first visit) create the admin. */
 function SignInScreen({ setup }: { setup: boolean }) {
   const t = useT();
-  const { login, setupAdmin } = useAuth();
+  const { login, setupAdmin, codeless } = useAuth();
+  const askCode = setup && !codeless;
   const [username, setUsername] = useState(setup ? "admin" : "");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -122,14 +123,14 @@ function SignInScreen({ setup }: { setup: boolean }) {
         {setup && (
           <Field id="auth-repeat" label={t.account.repeatPassword} type="password" value={repeat} onChange={setRepeat} autoComplete="new-password" />
         )}
-        {setup && (
+        {askCode && (
           <div className="flex flex-col gap-1">
             <Field id="auth-code" label={t.account.setupCode} value={code} onChange={setCode} autoComplete="off" />
             <p className="px-1 text-xs text-fg-3">{t.account.setupCodeHint}</p>
           </div>
         )}
         <ErrorText text={error} />
-        <button type="submit" disabled={busy || !username.trim() || !password || (setup && !code.trim())} className={`${primaryButton} mt-1`}>
+        <button type="submit" disabled={busy || !username.trim() || !password || (askCode && !code.trim())} className={`${primaryButton} mt-1`}>
           {busy ? t.account.working : setup ? t.account.createAdmin : t.account.signIn}
         </button>
       </form>

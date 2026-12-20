@@ -847,6 +847,16 @@ export const de: Messages = {
     copyLibrary: "Bibliothek dieses Handys auf den Server kopieren",
     copying: "Wird kopiert",
     nothingToCopy: "Auf diesem Computer gibt es noch keine Bibliothek.",
+    hosting: {
+      title: "Server für deine anderen Geräte",
+      body: "Handys und Computer im selben Netz nutzen die Bibliothek dieses Computers mit eigenen Konten, synchron. Du wirst Eigentümer: Die App startet neu und fragt nach Benutzername und Passwort.",
+      turnOn: "Diesen Computer als Server nutzen",
+      turnOff: "Nicht mehr als Server dienen",
+      address: "Auf dem Handy (Einstellungen > Server) eingeben:",
+      fingerprint: "Beim ersten Mal fragt die App nach diesem Zertifikat: Prüfe, dass es dieses ist.",
+      starting: "Neustart…",
+      awake: "Andere Geräte erreichen ihn nur, solange dieser Computer an und Musikava offen ist.",
+    },
     computer: {
       body: "Bibliothek und Musik auf diesem Computer oder auf einem Musikava-Server mit deinem Konto.",
       thisDevice: "Dieser Computer",

@@ -845,6 +845,16 @@ export const pt: Messages = {
     copyLibrary: "Copiar a biblioteca deste celular para o servidor",
     copying: "Copiando",
     nothingToCopy: "Ainda não há biblioteca neste computador.",
+    hosting: {
+      title: "Servidor para os teus outros dispositivos",
+      body: "Telemóveis e computadores na mesma rede usam a biblioteca deste computador com as suas contas, sincronizados. Tu ficas proprietário: a app reinicia e pede nome de utilizador e palavra-passe.",
+      turnOn: "Usar este computador como servidor",
+      turnOff: "Deixar de ser servidor",
+      address: "No telemóvel (Definições > Servidor), escreve:",
+      fingerprint: "Na primeira vez a app pede para confirmar este certificado: verifica que é este.",
+      starting: "A reiniciar…",
+      awake: "Os outros dispositivos só o alcançam com este computador ligado e o Musikava aberto.",
+    },
     computer: {
       body: "Sua biblioteca e suas músicas neste computador, ou em um servidor Musikava: aí o app mostra o servidor, com a sua conta, e toca por ele.",
       thisDevice: "Este computador",

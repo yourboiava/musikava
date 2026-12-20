@@ -1,5 +1,5 @@
 import { ArrowClockwiseIcon, CheckIcon, CircleNotchIcon, CloudArrowUpIcon, CloudSlashIcon, DesktopIcon, DeviceMobileIcon, HardDrivesIcon, WarningIcon } from "@phosphor-icons/react";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useT } from "../i18n";
 import { connection, link } from "../lib/api";
 import { desktop } from "../lib/desktop";
@@ -99,7 +99,10 @@ export function ServerSection() {
       <div className="flex flex-col gap-3 rounded-[16px] bg-surface-1 p-4 ring-1 ring-line">
         {choice === "device" ? (
           c.mode === "device" ? (
-            <p className="text-sm text-fg-2">{c.account != null ? t.server.onThisPhoneAs(c.account) : words.onThisPhone}</p>
+            <>
+              <p className="text-sm text-fg-2">{c.account != null ? t.server.onThisPhoneAs(c.account) : words.onThisPhone}</p>
+              {desktop?.hosting && <Hosting />}
+            </>
           ) : (
             <>
               <p className="text-sm text-fg-2">{words.phoneKept}</p>
@@ -156,6 +159,55 @@ export function ServerSection() {
         )}
       </div>
     </section>
+  );
+}
+
+/** The desktop app as a server for the home network: on or off, the address phones type, the certificate's fingerprint. */
+function Hosting() {
+  const t = useT();
+  const bridge = desktop!.hosting!;
+  const [info, setInfo] = useState<Awaited<ReturnType<typeof bridge.info>>>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void bridge.info().then(setInfo, () => {});
+  }, [bridge]);
+  const on = !!info?.on;
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-3">
+      <p className="text-sm font-medium">{t.server.hosting.title}</p>
+      {!on && <p className="text-sm text-fg-2">{t.server.hosting.body}</p>}
+      {on && (
+        <>
+          <p className="text-sm text-fg-2">{t.server.hosting.address}</p>
+          <ul className="flex flex-col gap-1">
+            {info!.addresses.map((a) => (
+              <li key={a} className="font-mono text-[13px] select-all">
+                {a}
+              </li>
+            ))}
+          </ul>
+          {info!.fingerprint && (
+            <>
+              <p className="text-xs text-fg-3">{t.server.hosting.fingerprint}</p>
+              <p className="font-mono text-[11px] leading-relaxed break-all text-fg-2 select-all">{info!.fingerprint}</p>
+            </>
+          )}
+          <p className="text-xs text-fg-3">{t.server.hosting.awake}</p>
+        </>
+      )}
+      <button
+        type="button"
+        disabled={busy || !info}
+        onClick={() => {
+          setBusy(true);
+          toast(t.server.hosting.starting);
+          void bridge.set(!on).finally(() => setBusy(false));
+        }}
+        className={action}
+      >
+        <HardDrivesIcon size={18} /> {on ? t.server.hosting.turnOff : t.server.hosting.turnOn}
+      </button>
+    </div>
   );
 }
 

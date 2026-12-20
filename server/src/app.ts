@@ -1,6 +1,7 @@
 import fs, { existsSync } from "node:fs";
 import path from "node:path";
 import { createHmac } from "node:crypto";
+import { createServer as createHttpsServer, type Server as HttpsServer } from "node:https";
 import { createServer, type AddressInfo } from "node:net";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
@@ -193,6 +194,13 @@ export interface StartOptions {
   host?: string;
   /** Try the next ports when the preferred one is taken (the desktop app does this). */
   portFallback?: boolean;
+  /**
+   * The desktop app as a server for the home network: the same server also over HTTPS on every address, on this
+   * port, with this key and certificate (selfCert.ts). The app's own window stays on `host` (127.0.0.1), over http.
+   */
+  lan?: { port: number; key: string; cert: string };
+  /** The first account (the owner) is made from this computer without the setup code: the desktop app shows no log. */
+  localSetup?: boolean;
 }
 
 export interface RunningServer {
@@ -204,6 +212,8 @@ export interface RunningServer {
   library: "sqlite" | "json";
   /** While accounts wait for the admin: the code to print, asked when the admin is created. */
   setupCode: string | null;
+  /** The HTTPS port on the home network (StartOptions.lan), when listening there. */
+  lanPort: number | null;
   close: () => Promise<void>;
 }
 
@@ -442,9 +452,13 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   // `lang`: MUSIKAVA_LANG, for the phone connecting (the web app served here reads it from the page).
   app.get("/api/auth/status", async (req) =>
     users
-      ? { enabled: true, setup: users.needsSetup(), user: req.user, lang: config.appLang }
+      ? { enabled: true, setup: users.needsSetup(), codeless: fromThisComputer(req), user: req.user, lang: config.appLang }
       : { enabled: false, setup: false, user: null, lang: config.appLang },
   );
+
+  /** The desktop app's own window (StartOptions.localSetup): on this computer, over the loopback, not through a proxy. */
+  const fromThisComputer = (req: FastifyRequest) =>
+    !!opts.localSetup && !req.headers["x-forwarded-for"] && ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "");
 
   /** First visit: the admin chooses a username and a password. Works once, while nobody has a password. */
   app.post("/api/auth/setup", async (req, reply) => {
@@ -456,7 +470,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const keys = [`setup:${req.ip}`];
     const wait = throttle.wait(keys);
     if (wait) throw new HttpError(429, msg("tooManyAttempts", { seconds: wait }));
-    if (!code || !sameSetupCode(body.code, code)) {
+    if (!fromThisComputer(req) && (!code || !sameSetupCode(body.code, code))) {
       throttle.fail(keys);
       app.log.warn({ event: "setup_code_wrong", ip: req.ip }, "wrong setup code");
       throw new HttpError(403, msg("setupCodeWrong"));
@@ -1364,9 +1378,19 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   const host = opts.host ?? config.host;
   const preferred = opts.port ?? config.port;
   const port = opts.portFallback ? await freePort(preferred, host) : preferred;
+  let lan: HttpsServer | null = null;
   try {
     await app.listen({ port, host });
+    if (opts.lan) {
+      // The same routes and the same device connections, over TLS: requests and upgrades handed to Fastify's server.
+      const https = createHttpsServer({ key: opts.lan.key, cert: opts.lan.cert });
+      https.on("request", (req, res) => app.server.emit("request", req, res));
+      https.on("upgrade", (req, socket, head) => app.server.emit("upgrade", req, socket, head));
+      await new Promise<void>((ok, fail) => https.once("error", fail).listen(opts.lan!.port, "0.0.0.0", ok));
+      lan = https;
+    }
   } catch (e) {
+    await app.close().catch(() => {});
     sync.close();
     store.close();
     throw e;
@@ -1392,7 +1416,10 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     library: store.kind,
     accounts: !users ? "off" : users.needsSetup() ? "setup" : "on",
     setupCode: users?.needsSetup() ? code : null,
+    lanPort: lan ? (lan.address() as AddressInfo).port : null,
     close: async () => {
+      lan?.close();
+      lan?.closeAllConnections();
       if (keepScanning) clearInterval(keepScanning);
       clearTimeout(firstWarm);
       clearInterval(keepWarm);

@@ -1,4 +1,6 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { X509Certificate } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { hostname, networkInterfaces } from "node:os";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +17,8 @@ import { registerLan } from "./lan.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 4280; // fixed so the web origin (and its saved settings) stays the same between launches
+/** This computer as a server for the home network: HTTPS on every address, on this port (Settings > Server). */
+const HOSTING_PORT = 4443;
 const isMac = process.platform === "darwin";
 
 if (!app.requestSingleInstanceLock()) {
@@ -62,6 +66,8 @@ const loadServer = async () => ({
   HttpError: (await import("../../server/src/types.js")).HttpError,
   lastfm: await import("../../server/src/lastfm.js"),
   openServerLibrary: (await import("../../server/src/storage.js")).openServerLibrary,
+  config: (await import("../../server/src/config.js")).config,
+  selfSignedCert: (await import("../../server/src/selfCert.js")).selfSignedCert,
   exportLibrary: (await import("../../server/src/library.js")).exportLibrary,
 });
 
@@ -101,6 +107,11 @@ interface Settings {
    * library for when the server is out of reach). Only by hand in settings.json: a way back should the client fail.
    */
   serverPage?: boolean;
+  /**
+   * This computer as a server for the home network: accounts on (the owner made at the next start), and the same
+   * server over HTTPS on HOSTING_PORT, with a certificate of its own that Musikava's apps accept by its fingerprint.
+   */
+  hosting?: boolean;
 }
 
 function readSettings(): Settings {
@@ -112,6 +123,7 @@ function readSettings(): Settings {
       lastServer: typeof s.lastServer === "string" ? (serverAddress(s.lastServer) ?? undefined) : undefined,
       lastfmKey: typeof s.lastfmKey === "string" ? s.lastfmKey : null,
       serverPage: s.serverPage === true,
+      hosting: s.hosting === true,
     };
   } catch {
     return {}; // first launch
@@ -406,7 +418,14 @@ async function launch() {
   try {
     await s.refreshTools();
     await s.ensureEssentials();
-    server ??= await s.startServer({ port: PORT, host: "127.0.0.1", portFallback: true });
+    const hosting = !!readSettings().hosting;
+    s.config.auth = hosting;
+    server ??= await s.startServer({
+      port: PORT,
+      host: "127.0.0.1",
+      portFallback: true,
+      ...(hosting ? { localSetup: true, lan: { port: HOSTING_PORT, ...hostingCert(s.selfSignedCert) } } : {}),
+    });
     // FFmpeg is only needed for HD and some videos: fetch it in the background.
     s.ensureComponent("ffmpeg").catch(() => {});
   } catch (err) {
@@ -503,10 +522,58 @@ function fromAppOrServer(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEv
   return fromThisApp(event) || (!!remote && originOf(event.senderFrame?.url ?? "") === remote);
 }
 
-/** For Settings > Server: where the app is now, and the server it knew last. */
+/** For Settings > Server: where the app is now, the server it knew last, and whether it serves the home network. */
 ipcMain.on("musikava:server", (event) => {
   const s = readSettings();
-  event.returnValue = { server: s.server ?? null, last: s.lastServer ?? s.server ?? "" };
+  event.returnValue = { server: s.server ?? null, last: s.lastServer ?? s.server ?? "", hosting: !!s.hosting && !s.server };
+});
+
+/** This computer's IPv4 addresses on its networks. */
+const lanAddresses = () =>
+  Object.values(networkInterfaces())
+    .flat()
+    .filter((i) => !!i && i.family === "IPv4" && !i.internal)
+    .map((i) => i!.address);
+
+const tlsDir = () => path.join(userData, "tls");
+
+/** The home network server's key and certificate (userData/tls), made the first time and kept: its fingerprint stays. */
+function hostingCert(make: (names: string[], ips: string[]) => { key: string; cert: string }): { key: string; cert: string } {
+  const keyFile = path.join(tlsDir(), "key.pem");
+  const certFile = path.join(tlsDir(), "cert.pem");
+  try {
+    return { key: readFileSync(keyFile, "utf8"), cert: readFileSync(certFile, "utf8") };
+  } catch {
+    const host = hostname();
+    const made = make(["localhost", ...(/^[A-Za-z0-9.-]+$/.test(host) ? [host] : [])], ["127.0.0.1", ...lanAddresses()]);
+    mkdirSync(tlsDir(), { recursive: true });
+    writeFileSync(keyFile, made.key, { mode: 0o600 });
+    writeFileSync(certFile, made.cert);
+    return made;
+  }
+}
+
+/** Settings > Server, this computer as a server: on or off, where phones reach it, and its certificate's fingerprint. */
+ipcMain.handle("musikava:hosting-info", (event) => {
+  if (!fromThisApp(event)) return null;
+  const on = !!readSettings().hosting && !!server?.lanPort;
+  let fingerprint: string | null = null;
+  try {
+    fingerprint = new X509Certificate(readFileSync(path.join(tlsDir(), "cert.pem"))).fingerprint256;
+  } catch {
+    /* not made yet */
+  }
+  return { on, port: HOSTING_PORT, addresses: on ? lanAddresses().map((ip) => `https://${ip}:${HOSTING_PORT}`) : [], fingerprint };
+});
+
+/** Turns it on or off: the server starts again (with accounts on, the owner is made in the window). */
+ipcMain.handle("musikava:hosting", async (event, on: unknown) => {
+  if (!fromThisApp(event) || typeof on !== "boolean") return;
+  writeSettings({ hosting: on });
+  const running = server;
+  server = null;
+  await running?.close();
+  relaunch(BrowserWindow.fromWebContents(event.sender));
 });
 
 type ConnectResult = { ok: true } | { error: "invalid" | "unreachable" | "cancelled" };

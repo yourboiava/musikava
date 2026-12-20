@@ -80,12 +80,14 @@ export const appIcon: ((id: string) => void) | null = null;
 
 /**
  * Devices in step (see stores/devices.ts): the WebSocket address, with a fresh single-use ticket. Only over https:
- * on plain http the app works as it always did, on its own. (The desktop app is http://localhost: never.)
+ * on plain http the app works as it always did, on its own. The desktop app's window (http://127.0.0.1) too when the
+ * computer serves the home network (desktop.hosting): it is one of the account's devices there.
  */
 export const syncAddress: (() => Promise<string>) | null =
-  location.protocol === "https:"
+  location.protocol === "https:" || (!!desktop?.hosting?.on && location.hostname === "127.0.0.1")
     ? async () => {
         const { ticket } = await http.request<{ ticket: string }>("/api/sync/ticket", { method: "POST" });
-        return `wss://${location.host}/api/sync?ticket=${encodeURIComponent(ticket)}`;
+        const scheme = location.protocol === "https:" ? "wss" : "ws";
+        return `${scheme}://${location.host}/api/sync?ticket=${encodeURIComponent(ticket)}`;
       }
     : null;
