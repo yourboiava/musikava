@@ -868,7 +868,6 @@ export const en = {
     password: "Password",
     repeatPassword: "Repeat the password",
     currentPassword: "Current password",
-    temporaryPassword: "Temporary password",
     newPassword: "New password",
     signIn: "Sign in",
     createAdmin: "Create admin",

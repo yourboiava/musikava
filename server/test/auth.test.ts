@@ -90,3 +90,17 @@ test("an app update opens with its signed link only, and only for that app", asy
   assert.equal(await res.text(), "APK");
   assert.equal((await fetch(`${base}${link.replace("/android?", "/windows?")}`)).status, 401);
 });
+
+test("after a temporary password only the new one is asked, and it can't be the temporary one", async () => {
+  const post = (url: string, body: unknown, from = cookie) =>
+    fetch(`${base}${url}`, { method: "POST", headers: { "content-type": "application/json", cookie: from }, body: JSON.stringify(body) });
+  const made = (await (await post("/api/users", { username: "newcomer", role: "user" })).json()) as { password: string };
+  const login = await post("/api/auth/login", { username: "newcomer", password: made.password }, "");
+  const theirs = (login.headers.get("set-cookie") ?? "").split(";")[0];
+  assert.equal((await post("/api/auth/password", { password: made.password }, theirs)).status, 400);
+  const changed = await post("/api/auth/password", { password: "my own long password" }, theirs);
+  assert.equal(changed.status, 200);
+  assert.equal(((await changed.json()) as { user: { mustChangePassword: boolean } }).user.mustChangePassword, false);
+  // From now on the current password is asked again.
+  assert.equal((await post("/api/auth/password", { password: "yet another password" }, theirs)).status, 400);
+});

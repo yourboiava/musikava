@@ -550,14 +550,20 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     const wait = throttle.wait(keys);
     if (wait) throw new HttpError(429, msg("tooManyAttempts", { seconds: wait }));
     const current = body.current;
-    throttle.fail(keys);
-    if (typeof current !== "string" || !(await checkingPassword(() => accounts.checkCurrent(me.id, current)))) {
-      app.log.warn({ event: "password_change_failed", user: me.username, ip: req.ip }, "wrong current password");
-      throw new HttpError(400, msg("wrongPassword"));
+    // Signed in a moment ago with a temporary password (that's what the session proves): only the new one is asked.
+    const temporary = me.mustChangePassword;
+    if (!temporary) {
+      throttle.fail(keys);
+      if (typeof current !== "string" || !(await checkingPassword(() => accounts.checkCurrent(me.id, current)))) {
+        app.log.warn({ event: "password_change_failed", user: me.username, ip: req.ip }, "wrong current password");
+        throw new HttpError(400, msg("wrongPassword"));
+      }
+      throttle.succeed(keys);
     }
-    throttle.succeed(keys);
     const password = checkPassword(body.password);
-    if (password === current) throw new HttpError(400, msg("samePassword"));
+    if (temporary ? await checkingPassword(() => accounts.checkCurrent(me.id, password)) : password === current) {
+      throw new HttpError(400, msg("samePassword"));
+    }
     const user = await checkingPassword(() => accounts.changePassword(me.id, password));
     accounts.endOtherSessions(me.id, req.sessionId!);
     return { user };

@@ -859,7 +859,6 @@ export const it: Messages = {
     password: "Password",
     repeatPassword: "Ripeti la password",
     currentPassword: "Password attuale",
-    temporaryPassword: "Password temporanea",
     newPassword: "Nuova password",
     signIn: "Accedi",
     createAdmin: "Crea amministratore",

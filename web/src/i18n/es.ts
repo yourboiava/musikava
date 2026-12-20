@@ -862,7 +862,6 @@ export const es: Messages = {
     password: "Contraseña",
     repeatPassword: "Repite la contraseña",
     currentPassword: "Contraseña actual",
-    temporaryPassword: "Contraseña temporal",
     newPassword: "Contraseña nueva",
     signIn: "Iniciar sesión",
     createAdmin: "Crear administrador",

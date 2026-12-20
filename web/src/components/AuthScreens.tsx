@@ -154,7 +154,7 @@ function ServerNote() {
   );
 }
 
-/** Current password, new one twice. In Settings, and full screen after a temporary password. */
+/** Current password, new one twice. In Settings; full screen after a temporary password, the new one twice only. */
 export function PasswordForm({ temporary, onDone }: { temporary?: boolean; onDone?: () => void }) {
   const t = useT();
   const changePassword = useAuth((s) => s.changePassword);
@@ -175,19 +175,29 @@ export function PasswordForm({ temporary, onDone }: { temporary?: boolean; onDon
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
+      {!temporary && (
+        <Field
+          id="pw-current"
+          label={t.account.currentPassword}
+          type="password"
+          value={current}
+          onChange={setCurrent}
+          autoComplete="current-password"
+          autoFocus
+        />
+      )}
       <Field
-        id="pw-current"
-        label={temporary ? t.account.temporaryPassword : t.account.currentPassword}
+        id="pw-new"
+        label={t.account.newPassword}
         type="password"
-        value={current}
-        onChange={setCurrent}
-        autoComplete="current-password"
-        autoFocus
+        value={password}
+        onChange={setPassword}
+        autoComplete="new-password"
+        autoFocus={temporary}
       />
-      <Field id="pw-new" label={t.account.newPassword} type="password" value={password} onChange={setPassword} autoComplete="new-password" />
       <Field id="pw-repeat" label={t.account.repeatPassword} type="password" value={repeat} onChange={setRepeat} autoComplete="new-password" />
       <ErrorText text={error} />
-      <button type="submit" disabled={busy || !current || !password} className={`${primaryButton} mt-1`}>
+      <button type="submit" disabled={busy || (!temporary && !current) || !password} className={`${primaryButton} mt-1`}>
         {busy ? t.account.working : t.account.save}
       </button>
     </form>

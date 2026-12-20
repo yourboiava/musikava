@@ -860,7 +860,6 @@ export const pt: Messages = {
     password: "Senha",
     repeatPassword: "Repita a senha",
     currentPassword: "Senha atual",
-    temporaryPassword: "Senha temporária",
     newPassword: "Nova senha",
     signIn: "Entrar",
     createAdmin: "Criar admin",
