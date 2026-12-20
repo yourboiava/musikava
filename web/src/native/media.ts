@@ -153,6 +153,24 @@ export function stayInStep(on: boolean) {
   void Playback.stayInStep({ on }).catch(() => {});
 }
 
+// Diagnostics (see PlaybackService's beat): back in view, the native side's lines since last time go into the log.
+if (!iosBridge && Capacitor.isNativePlatform()) {
+  const copied = new Set<string>();
+  const copyNative = () =>
+    Playback.carInfo()
+      .then((info) => {
+        if (!copied.size) console.info(`[native] battery unrestricted=${info.battery} background start=${info.background}`);
+        copied.add("");
+        for (const line of info.log) {
+          if (!line.includes(" native: ") || copied.has(line)) continue;
+          copied.add(line);
+          console.info(`[native] ${line}`);
+        }
+      })
+      .catch(() => {});
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void copyNative());
+}
+
 /** A line in the car's log from the page (Android; CarPlay keeps its own). */
 export function carLog(line: string) {
   if (!iosBridge) void Playback.carLog({ line }).catch(() => {});

@@ -237,6 +237,33 @@ public class PlaybackService extends MediaBrowserService {
     private final Runnable saveLists = this::writeLists;
 
     /**
+     * Diagnostics: the native side's own clock, once a minute, to tell whether Android froze the whole app or only its
+     * page (the web view runs in a process of its own). A gap begun with the wake lock held: the app was frozen. Gaps,
+     * and a line every 10 minutes, go into the journal; the page copies them into its log when it comes back.
+     */
+    private long beatAt;
+    private boolean beatAwake;
+    private int beats;
+    private final Runnable beat = new Runnable() {
+        @Override
+        public void run() {
+            long now = System.currentTimeMillis();
+            if (beatAt > 0 && now - beatAt > 150_000) {
+                log("native: nothing from " + clock(beatAt) + " to " + clock(now) + " (wake lock then: " + beatAwake + ")");
+            } else if (++beats % 10 == 0) {
+                log("native: running, wake lock " + wakeLock.isHeld() + ", foreground " + foreground + ", following " + inStep);
+            }
+            beatAt = now;
+            beatAwake = wakeLock.isHeld();
+            main.postDelayed(this, 60_000);
+        }
+    };
+
+    private static String clock(long at) {
+        return new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date(at));
+    }
+
+    /**
      * The app follows other devices of the account (sync.ts): paused, the service stays in the foreground, so Android
      * doesn't freeze the app and the lock screen keeps up with the device that plays. No wake lock: what the server
      * sends wakes the phone.
@@ -496,6 +523,9 @@ public class PlaybackService extends MediaBrowserService {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(onUnlock, unlock, RECEIVER_NOT_EXPORTED);
         else registerReceiver(onUnlock, unlock);
 
+        log("native: service started");
+        main.post(beat);
+
         session = new MediaSession(this, "Musikava");
         session.setSessionActivity(openApp());
         if (Build.VERSION.SDK_INT < 26) {
@@ -689,6 +719,8 @@ public class PlaybackService extends MediaBrowserService {
         pending.clear();
         main.removeCallbacks(saveLists);
         main.removeCallbacks(relaunch);
+        main.removeCallbacks(beat);
+        log("native: service stopped");
         try {
             unregisterReceiver(onUnlock);
         } catch (RuntimeException ignored) {
