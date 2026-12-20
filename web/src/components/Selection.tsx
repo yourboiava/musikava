@@ -192,6 +192,7 @@ export function SelectableRow({
   const isCurrent = usePlayer((s) => isShownTrack(s, track));
   const isPlaying = usePlayer((s) => s.remote?.playing ?? (s.status === "playing" || s.status === "loading"));
   const isFavorite = useLibrary((s) => s.favorites.some((f) => f.id === track.id));
+  const toggleFavorite = useLibrary((s) => s.toggleFavorite);
   // Can't play here and now (a download deleted with nothing to stream it with): grey, not played nor picked.
   const off = useAvailability(track.id) !== "ok";
   const pushRecent = useRecent((s) => s.push);
@@ -271,7 +272,19 @@ export function SelectableRow({
         </span>
       </button>
 
-      {isFavorite && <HeartIcon size={15} weight="fill" className="shrink-0 text-accent-text" aria-label={t.common.inFavorites} />}
+      {/* The heart, as in the other lists: a song into Favorites at a tap, without playing it. */}
+      <button
+        type="button"
+        onClick={() => void toggleFavorite(track)}
+        aria-label={isFavorite ? t.common.removeFromFavorites : t.common.addToFavorites}
+        title={isFavorite ? t.common.removeFromFavorites : t.common.addToFavorites}
+        className={cn(
+          "-mx-1 grid size-9 shrink-0 place-items-center rounded-full transition-[color,transform] active:scale-90 md:size-8",
+          isFavorite ? "text-accent-text" : "text-fg-3 hover:text-fg focus-visible:text-fg",
+        )}
+      >
+        <HeartIcon size={17} weight={isFavorite ? "fill" : "regular"} />
+      </button>
 
       <span className="hidden w-11 shrink-0 text-right font-mono text-[13px] text-fg-3 tabular-nums md:block">
         {track.duration ? formatTime(track.duration) : ""}
