@@ -1,5 +1,5 @@
 import { BooksIcon, BroadcastIcon, MicrophoneStageIcon, CloudArrowDownIcon, HouseIcon, MagnifyingGlassIcon, UserCircleIcon } from "@phosphor-icons/react";
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { cn } from "../lib/format";
 import { useT } from "../i18n";
@@ -48,18 +48,46 @@ function swipesItself(target: EventTarget | null, page: HTMLElement): boolean {
   return false;
 }
 
+/** A tab's root path, when `path` is one exactly (Home is "/"); else null. */
+export function tabRoot(path: string): string | null {
+  return tabs.some((x) => x.to === path) ? path : null;
+}
+
+/** The tab beside the page shown, drawn next to it while a swipe moves it (App renders it). */
+export interface TabPeek {
+  path: string;
+  /** Its side: -1 left, 1 right. */
+  side: -1 | 1;
+  /** Where the page is scrolled to and how tall it shows, so the tab beside shows its top beside it. */
+  top: number;
+  height: number;
+}
+
 /**
  * Phones: a sideways swipe on a tab's page goes to the tab beside it, as on the bar: to the right the tab on the left,
- * to the left the one on the right. The page follows the finger; let go far enough (or flicked) it slides out and the
- * next tab's page slides in from the other side, else it slides back. Pages that aren't a tab (an album, an artist) and
- * swipes on rows and shelves stay as they are.
+ * to the left the one on the right. One movement, like turning a page: the tab beside is drawn next to the page
+ * (`onPeek`, App renders it in `track`), both follow the finger, and let go far enough (or flicked) they slide the
+ * rest of the way; the tab beside then stays as it is, now the page (App keeps it mounted: nothing loads again).
+ * Pages that aren't a tab (an album, an artist) and swipes on rows and shelves stay as they are.
  */
-export function useTabSwipe(page: RefObject<HTMLElement | null>, on: boolean) {
+export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObject<HTMLElement | null>, onPeek: (p: TabPeek | null) => void, on: boolean) {
   const shown = useShownTabs();
   const location = useLocation();
   const navigate = useNavigate();
-  const here = useRef({ shown, path: location.pathname, navigate });
-  here.current = { shown, path: location.pathname, navigate };
+  const here = useRef({ shown, path: location.pathname, navigate, onPeek });
+  here.current = { shown, path: location.pathname, navigate, onPeek };
+  /** A turn let go and navigated: once the address changes, the page is the tab that was beside. */
+  const turned = useRef(false);
+  useLayoutEffect(() => {
+    if (!turned.current) return;
+    turned.current = false;
+    const t = track.current;
+    if (t) {
+      t.style.transition = "none";
+      t.style.transform = "";
+    }
+    here.current.onPeek(null);
+  }, [location.pathname, track]);
   useEffect(() => {
     const el = page.current;
     if (!on || !el) return;
@@ -69,23 +97,29 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, on: boolean) {
       const at = shown.findIndex((x) => (x.end ? path === x.to : path === x.to || path.startsWith(`${x.to}/`)));
       return at < 0 ? undefined : shown[at + dir];
     };
-    let g: { x: number; y: number; lastX: number; lastAt: number; speed: number; sideways: boolean | null } | null = null;
+    let g: { x: number; y: number; lastX: number; lastAt: number; speed: number; sideways: boolean | null; side: -1 | 1 | 0 } | null = null;
     let busy = false;
     const place = (x: number, ms = 0) => {
-      el.style.transition = ms ? `transform ${ms}ms ${TAB_EASE}` : "none";
-      el.style.transform = x ? `translate3d(${x}px, 0, 0)` : "";
+      const t = track.current;
+      if (!t) return;
+      t.style.transition = ms ? `transform ${ms}ms ${TAB_EASE}` : "none";
+      t.style.transform = x ? `translate3d(${x}px, 0, 0)` : "";
     };
     // A transform makes the page the frame of its fixed children: only while it moves.
     const done = () => {
-      el.style.transition = "";
-      el.style.transform = "";
+      const t = track.current;
+      if (t) {
+        t.style.transition = "";
+        t.style.transform = "";
+      }
+      here.current.onPeek(null);
       busy = false;
     };
     const down = (e: TouchEvent) => {
       const p = e.touches[0];
       g =
         !busy && e.touches.length === 1 && p.clientX > TAB_SWIPE_EDGE && p.clientX < window.innerWidth - TAB_SWIPE_EDGE && !swipesItself(e.target, el)
-          ? { x: p.clientX, y: p.clientY, lastX: p.clientX, lastAt: e.timeStamp, speed: 0, sideways: null }
+          ? { x: p.clientX, y: p.clientY, lastX: p.clientX, lastAt: e.timeStamp, speed: 0, sideways: null, side: 0 }
           : null;
     };
     const move = (e: TouchEvent) => {
@@ -104,8 +138,19 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, on: boolean) {
       if (dt > 0) g.speed = (p.clientX - g.lastX) / dt;
       g.lastX = p.clientX;
       g.lastAt = e.timeStamp;
+      const side: -1 | 1 = dx > 0 ? -1 : 1;
+      const to = beside(side);
+      // The tab that way drawn beside the page (once per side).
+      if (to && g.side !== side) {
+        g.side = side;
+        here.current.onPeek({ path: to.to, side, top: el.scrollTop, height: el.clientHeight });
+      }
       // No tab that way: it gives a little, as at the end of a list.
-      place(beside(dx > 0 ? -1 : 1) ? dx : dx / 4);
+      place(to ? dx : dx / 4);
+    };
+    const back = () => {
+      place(0, TAB_SLIDE_MS);
+      window.setTimeout(done, TAB_SLIDE_MS);
     };
     const up = () => {
       const s = g;
@@ -114,32 +159,20 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, on: boolean) {
       const dx = s.lastX - s.x;
       const width = el.offsetWidth;
       const flick = Math.abs(s.speed) > TAB_SWIPE_FLICK && Math.abs(dx) > TAB_SWIPE_FLICK_MIN && Math.sign(s.speed) === Math.sign(dx);
-      const to = beside(dx > 0 ? -1 : 1);
-      if (!to || !(flick || Math.abs(dx) > width * TAB_SWIPE_COMMIT)) {
-        place(0, TAB_SLIDE_MS);
-        window.setTimeout(done, TAB_SLIDE_MS);
-        return;
-      }
+      const side: -1 | 1 = dx > 0 ? -1 : 1;
+      const to = beside(side);
+      if (!to || !(flick || Math.abs(dx) > width * TAB_SWIPE_COMMIT)) return back();
       busy = true;
-      const out = dx > 0 ? width : -width;
-      place(out, TAB_SLIDE_MS);
+      place(-side * width, TAB_SLIDE_MS);
       window.setTimeout(() => {
+        // The tab beside is where the page was: it becomes the page, as it is (see the layout effect above).
+        turned.current = true;
+        busy = false;
         here.current.navigate(to.to);
-        // The next tab's page, drawn, waits on the other side, then slides in.
-        place(-out);
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            place(0, TAB_SLIDE_MS);
-            window.setTimeout(done, TAB_SLIDE_MS);
-          }),
-        );
       }, TAB_SLIDE_MS);
     };
     const cancel = () => {
-      if (g?.sideways) {
-        place(0, TAB_SLIDE_MS);
-        window.setTimeout(done, TAB_SLIDE_MS);
-      }
+      if (g?.sideways) back();
       g = null;
     };
     el.addEventListener("touchstart", down, { passive: true });
@@ -154,7 +187,7 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, on: boolean) {
       el.removeEventListener("touchcancel", cancel);
       done();
     };
-  }, [page, on]);
+  }, [page, track, on]);
 }
 
 export function TabBar() {
@@ -260,7 +293,8 @@ function useTrackSwipe(onNext: () => void, onPrev: () => void, shownId: string |
       }),
     );
   };
-  useEffect(() => {
+  // Before the frame is drawn: the face that came in takes the bar's place where it is (see MiniPlayer).
+  useLayoutEffect(() => {
     if (turn && shownId !== turn.from) arrive(turn);
   }, [shownId]);
   return {
@@ -355,31 +389,29 @@ export function MiniPlayer() {
             className="relative min-w-0 flex-1 self-stretch overflow-hidden text-left"
             aria-label={t.player.openNowPlaying(track.title)}
           >
-            <span
-              className={cn("absolute inset-0 flex items-center gap-3", swipe.settling && SLIDE)}
-              style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
-            >
-              <Artwork src={track.thumb} className="size-11 shrink-0 rounded-[10px]" />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{track.title}</span>
-                <span className={cn("block truncate text-xs", status === "error" ? "text-danger" : "text-fg-2")}>
-                  {statusText ?? track.artist}
-                </span>
-              </span>
-            </span>
-            {coming && (
+            {/* Each face keyed by its track: the one coming in becomes the bar's own once the track changes, as it is, where
+                it is (no new element, no picture loading again). */}
+            {[
+              { face: track, x: swipe.dx ? `translateX(${swipe.dx}px)` : undefined, key: track.id, own: true },
+              ...(coming
+                ? [{ face: coming, x: `translateX(calc(${swipe.dx}px ${swipe.dx < 0 ? "+" : "-"} 100%))`, key: coming.id === track.id ? "again" : coming.id, own: false }]
+                : []),
+            ].map(({ face, x, key, own }) => (
               <span
-                aria-hidden="true"
+                key={key}
+                aria-hidden={own ? undefined : "true"}
                 className={cn("absolute inset-0 flex items-center gap-3", swipe.settling && SLIDE)}
-                style={{ transform: `translateX(calc(${swipe.dx}px ${swipe.dx < 0 ? "+" : "-"} 100%))` }}
+                style={x ? { transform: x } : undefined}
               >
-                <Artwork src={coming.thumb} className="size-11 shrink-0 rounded-[10px]" />
+                <Artwork src={face.thumb} className="size-11 shrink-0 rounded-[10px]" />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{coming.title}</span>
-                  <span className="block truncate text-xs text-fg-2">{coming.artist}</span>
+                  <span className="block truncate text-sm font-medium">{face.title}</span>
+                  <span className={cn("block truncate text-xs", own && status === "error" ? "text-danger" : "text-fg-2")}>
+                    {(own && statusText) || face.artist}
+                  </span>
                 </span>
               </span>
-            )}
+            ))}
           </button>
           <DevicesButton size="md" />
           <button

@@ -166,7 +166,8 @@ export interface PlayerState {
    * device it controls, where the move is sent).
    */
   moveInQueue: (from: number, to: number) => void;
-  startRadio: (track: Track) => Promise<void>;
+  /** `quiet`: no "Starting a radio" note (a song tapped in the search results, whose radio is what tapping does). */
+  startRadio: (track: Track, quiet?: boolean) => Promise<void>;
   toggle: () => void;
   /** Stops, without toggling: another device of the account took over. A track still loading won't start. */
   pause: () => void;
@@ -1113,27 +1114,66 @@ export const usePlayer = create<PlayerState>((set, get) => {
     }, 6000 / steps);
   }
 
+  /**
+   * The radio of one of the last few tracks, not always the last: the same chain of radios came back every time. A
+   * file has no radio (YouTube doesn't know it): only YouTube tracks seed one. Null when none can.
+   */
+  function radioSeed(): Track | null {
+    const s = get();
+    const recent = s.queue.slice(Math.max(0, s.index - 4), s.index + 1).filter((t) => !isFile(t.id));
+    return recent.length ? recent[Math.floor(Math.random() * recent.length)]! : null;
+  }
+
+  /** Up to 25 tracks of the seed's radio not already in the queue, the ones heard lately spread out. */
+  async function radioAfter(seed: Track): Promise<Track[]> {
+    const known = new Set(get().queue.map((t) => t.id));
+    const heard = new Set(useLibrary.getState().history.map((t) => t.id));
+    return varied((await api.radio(seed.id)).filter((t) => !known.has(t.id)), heard, 1).slice(0, 25);
+  }
+
+  const appendToQueue = (more: Track[]) =>
+    set((st) => ({ queue: [...st.queue, ...more], original: st.original ? [...st.original, ...more] : null }));
+
+  /** The queue entry whose radio was asked for ahead (see radioAhead): asked once. */
+  let radioAheadFor: Track | null = null;
+
+  /**
+   * The last track of the queue has started, with the radio to follow: the radio is fetched and queued now, so the
+   * next track is known (the song bar shows it coming) and starts at once at the end. Failing, continueWithRadio
+   * tries again when the track ends.
+   */
+  function radioAhead() {
+    const s = get();
+    const last = s.queue[s.index];
+    if (!last || s.index !== s.queue.length - 1 || !s.autoRadio || s.repeat === "all" || !isMusic(last)) return;
+    if (radioAheadFor === last) return;
+    radioAheadFor = last;
+    const seed = radioSeed();
+    if (!seed) return;
+    void radioAfter(seed)
+      .then((more) => {
+        // Still the end of the queue (nothing queued or played meanwhile): the radio goes after it.
+        const now = get().queue;
+        if (!more.length || now[now.length - 1] !== last) return;
+        appendToQueue(more);
+        warmUpcoming();
+      })
+      .catch(() => {});
+  }
+
   async function continueWithRadio() {
     const s = get();
     const last = s.queue[s.index];
     if (!last) return;
-    // The radio of one of the last few tracks, not always the last: the same chain of radios came back every time.
-    // A file has no radio (YouTube doesn't know it): only YouTube tracks seed one.
-    const recent = s.queue.slice(Math.max(0, s.index - 4), s.index + 1).filter((t) => !isFile(t.id));
-    if (!recent.length) return set({ status: "paused", statusText: null, position: 0 });
-    const seed = recent[Math.floor(Math.random() * recent.length)]!;
+    const seed = radioSeed();
+    if (!seed) return set({ status: "paused", statusText: null, position: 0 });
     set({ status: "loading", statusText: "fetchingRadio" });
     const mine = token;
     try {
-      const known = new Set(get().queue.map((t) => t.id));
-      const heard = new Set(useLibrary.getState().history.map((t) => t.id));
-      const more = varied((await api.radio(seed.id)).filter((t) => !known.has(t.id)), heard, 1).slice(0, 25);
+      const more = await radioAfter(seed);
       if (mine !== token) return; // paused (or another track started) meanwhile
       if (!more.length) throw new Error("empty");
-      set((st) => ({
-        queue: [...st.queue, ...more],
-        original: st.original ? [...st.original, ...more] : null,
-      }));
+      appendToQueue(more);
       toast(getT().player.radioContinuing(seed.title));
       load(get().index + 1);
     } catch {
@@ -1207,6 +1247,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const track = s.queue[s.index];
     if (!track || recordedToken === token) return;
     recordedToken = token;
+    radioAhead();
     warmUpcoming();
   }
 
@@ -1715,8 +1756,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
       set({ queue: keep, original: s.original ? keep.slice() : null });
     },
 
-    startRadio: async (track) => {
-      toast(getT().player.startingRadio(track.title));
+    startRadio: async (track, quiet) => {
+      if (!quiet) toast(getT().player.startingRadio(track.title));
       const r = elsewhere();
       if (r) return r.startRadio(track);
       try {

@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AutoplayPrompt, DevicesDialog } from "./components/Devices";
 import { RoomAddDialog, RoomsDialog } from "./components/Rooms";
 import { AddToPlaylistDialog, ForgetDialog, RadioReplaceDialog, ShareDialog, ShortcutsDialog } from "./components/Dialogs";
 import { DownloadDialog } from "./components/Downloads";
 import { GenreRadioDialog } from "./components/GenreRadioDialog";
-import { MiniPlayer, TabBar, useTabSwipe } from "./components/MobileChrome";
+import { MiniPlayer, TabBar, tabRoot, useTabSwipe, type TabPeek } from "./components/MobileChrome";
 import { NowPlayingSheet, PanelDrawer, SidePanel } from "./components/NowPlaying";
 import { LyricsPage } from "./components/Lyrics";
 import { PlayerBar } from "./components/PlayerBar";
@@ -62,6 +62,41 @@ import Search from "./views/Search";
 
 const SHEET_HASH = `#${NOW_PLAYING_HASH}`;
 
+/** The app's pages; `location`: another address than the one shown (the tab drawn beside the page during a swipe). */
+function AppRoutes({ location }: { location?: string }) {
+  return (
+    <Routes location={location}>
+      <Route path={paths.home} element={<Home />} />
+      <Route path={paths.search} element={<Search />} />
+      <Route path={paths.searchList} element={<BatchSearch />} />
+      <Route path="/search/genre/:id" element={<Genre />} />
+      <Route path="/search/artist/:id" element={<Artist />} />
+      <Route path="/search/artist/:id/videos/:kind" element={<ArtistVideos />} />
+      <Route path="/search/album/:id" element={<Album />} />
+      <Route path="/search/playlist/:id" element={<YtPlaylist />} />
+      <Route path="/discover/section" element={<SectionDetail />} />
+      <Route path={paths.discover} element={<DiscoverAll />} />
+      <Route path="/search/tag/:tag" element={<Tag />} />
+      <Route path={paths.lyrics} element={<LyricsPage />} />
+      <Route path={paths.library} element={<Library />} />
+      <Route path="/library/:kind" element={<LibraryAll />} />
+      <Route path={paths.profile} element={<Profile />} />
+      <Route path={paths.stats} element={<Stats />} />
+      <Route path="/profile/rewind/:year" element={<Rewind />} />
+      <Route path={paths.favorites} element={<Collection kind="favorites" />} />
+      <Route path={paths.history} element={<Collection kind="history" />} />
+      <Route path="/playlist/:id" element={<Collection kind="playlist" />} />
+      <Route path={paths.offline} element={<Offline />} />
+      <Route path={paths.room} element={<Room />} />
+      <Route path={paths.podcasts} element={<Podcasts />} />
+      <Route path="/podcasts/:id" element={<PodcastShow />} />
+      <Route path={paths.live} element={<Live />} />
+      <Route path="/offline/:kind/:key?" element={<OfflineList />} />
+      <Route path="*" element={<Home />} />
+    </Routes>
+  );
+}
+
 export default function App() {
   const location = useLocation();
   const legacy = legacyRedirect(location.pathname, location.search, location.hash);
@@ -78,7 +113,9 @@ export default function App() {
 
   useShortcuts();
   // Phones: a sideways swipe on a tab's page goes to the tab beside it.
-  useTabSwipe(main, touch && !isMd);
+  const track = useRef<HTMLDivElement>(null);
+  const [peek, setPeek] = useState<TabPeek | null>(null);
+  useTabSwipe(main, track, setPeek, touch && !isMd);
 
   useEffect(() => {
     void loadLibrary();
@@ -235,35 +272,24 @@ export default function App() {
           {legacy ? (
             <Navigate to={legacy} replace />
           ) : (
-            <Routes>
-              <Route path={paths.home} element={<Home />} />
-              <Route path={paths.search} element={<Search />} />
-              <Route path={paths.searchList} element={<BatchSearch />} />
-              <Route path="/search/genre/:id" element={<Genre />} />
-              <Route path="/search/artist/:id" element={<Artist />} />
-              <Route path="/search/artist/:id/videos/:kind" element={<ArtistVideos />} />
-              <Route path="/search/album/:id" element={<Album />} />
-              <Route path="/search/playlist/:id" element={<YtPlaylist />} />
-              <Route path="/discover/section" element={<SectionDetail />} />
-              <Route path={paths.discover} element={<DiscoverAll />} />
-              <Route path="/search/tag/:tag" element={<Tag />} />
-              <Route path={paths.lyrics} element={<LyricsPage />} />
-              <Route path={paths.library} element={<Library />} />
-              <Route path="/library/:kind" element={<LibraryAll />} />
-              <Route path={paths.profile} element={<Profile />} />
-              <Route path={paths.stats} element={<Stats />} />
-              <Route path="/profile/rewind/:year" element={<Rewind />} />
-              <Route path={paths.favorites} element={<Collection kind="favorites" />} />
-              <Route path={paths.history} element={<Collection kind="history" />} />
-              <Route path="/playlist/:id" element={<Collection kind="playlist" />} />
-              <Route path={paths.offline} element={<Offline />} />
-              <Route path={paths.room} element={<Room />} />
-              <Route path={paths.podcasts} element={<Podcasts />} />
-              <Route path="/podcasts/:id" element={<PodcastShow />} />
-              <Route path={paths.live} element={<Live />} />
-              <Route path="/offline/:kind/:key?" element={<OfflineList />} />
-              <Route path="*" element={<Home />} />
-            </Routes>
+            <div ref={track} className="relative">
+              <div key={tabRoot(location.pathname) ?? "page"}>
+                <AppRoutes />
+              </div>
+              {peek && tabRoot(peek.path) !== tabRoot(location.pathname) && (
+                // The tab beside, while a swipe moves the page: its top, next to what shows of the page. Let go, it
+                // becomes the page (same key), as it is.
+                <div
+                  key={peek.path}
+                  inert
+                  aria-hidden="true"
+                  className="absolute inset-x-0 overflow-hidden"
+                  style={{ top: peek.top, height: peek.height, transform: `translateX(${peek.side * 100}%)` }}
+                >
+                  <AppRoutes location={peek.path} />
+                </div>
+              )}
+            </div>
           )}
         </main>
         {panelOpen && hasTrack && <SidePanel />}

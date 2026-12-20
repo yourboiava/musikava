@@ -336,7 +336,7 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
               if (radio) {
                 // It starts at once; the radio follows it as soon as it comes (startRadio keeps the track going).
                 playList([t], 0);
-                void startRadio(t);
+                void startRadio(t, true);
               } else playFrom(context ?? tracks, i);
               // A file of your own stays out of Recent: it plays on this device only.
               if (!isPersonal(t.id)) pushRecent({ kind: "track", track: tracks[i] });
