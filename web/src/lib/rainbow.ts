@@ -234,29 +234,29 @@ function mover(fields: readonly Field[], names: readonly string[], wanted: () =>
  * main thread, at the screen's rate (144 Hz: 15-20% of a core on Home, nearly all of it on Profile). Still, it costs
  * nothing, and it stops where it was.
  *
- * Two copies with their own clocks. The page's moves after a tap or a key, and stops while the page scrolls: under
- * scrolling content its frames weren't drawn, and it jumped all at once when the scroll stopped. The fixed bars'
- * ([data-rb-bar]: the player, the tabs) move with every input, scrolling too: they stay put, so it shows there.
+ * Two copies with their own clocks. The page's moves after any input too, but is still while the page scrolls: under
+ * scrolling content its frames weren't drawn, and it jumped all at once when the scroll stopped. Once the scroll
+ * stops it moves on from where it was. The fixed bars' ([data-rb-bar]: the player, the tabs) move with every input,
+ * scrolling too: they stay put, so it shows there.
  */
 export function startRainbow() {
   const fields: Field[] = [
     { name: "dark", colors: RAINBOW },
     { name: "light", colors: RAINBOW_LIGHT },
   ].map((f) => ({ ...f, blobs: blobsOf(f.colors), tilt: Math.round(rnd(0, 360)) }));
-  let lastTap = -Infinity;
   let lastScroll = -Infinity;
   let lastInput = -Infinity;
   /** A scroll this recent keeps the page's copy still. */
   const SCROLL_STILL_MS = 400;
   const page = mover(fields, ["--rb-field-dark", "--rb-field-light"], () => {
     const now = performance.now();
-    return now - lastTap < MOVE_AFTER_INPUT_MS && now - lastScroll > SCROLL_STILL_MS;
+    return now - lastInput < MOVE_AFTER_INPUT_MS && now - lastScroll > SCROLL_STILL_MS;
   });
   const bars = mover(fields, ["--rb-bar-dark", "--rb-bar-light"], () => performance.now() - lastInput < MOVE_AFTER_INPUT_MS);
   // Any input counts, focus or not: the wheel over a window that isn't in front (Windows) scrolls it, and the field
   // has to move then too, or what doesn't scroll (the player bar) keeps its colours until a click.
   const tapped = () => {
-    lastTap = lastInput = performance.now();
+    lastInput = performance.now();
     page();
     bars();
   };
@@ -265,7 +265,7 @@ export function startRainbow() {
     lastScroll = lastInput = performance.now();
     page();
     bars();
-    // The scroll over and a tap's movement still due: the page's copy goes on from where it stopped.
+    // The scroll over: the page's copy moves on from where it stopped, for the rest of the input's moment.
     clearTimeout(pageAgain);
     pageAgain = setTimeout(page, SCROLL_STILL_MS + 50);
   };

@@ -5,7 +5,8 @@ import { cn } from "../lib/format";
 import { useT } from "../i18n";
 import { NOW_PLAYING_HASH, paths } from "../lib/routes";
 import { useHasOffline } from "../stores/downloads";
-import { selectShown, selectShownDuration, selectShownPosition, selectShownStatus, usePlayer, useStatusText } from "../player/player";
+import { selectShown, selectShownDuration, selectShownPosition, selectShownStatus, usePlayer, useStatusText, type PlayerState } from "../player/player";
+import type { Track } from "../lib/types";
 import { Artwork } from "./Artwork";
 import { DevicesButton, ElsewhereNote } from "./Devices";
 import { PlayPauseIcon } from "./Controls";
@@ -26,11 +27,17 @@ function useShownTabs() {
   return tabs.filter((x) => x.key !== "offline" || offline);
 }
 
-/** A sideways swipe this long (and mostly sideways, and quick) on a page goes to the next tab. */
-const TAB_SWIPE_MIN = 70;
-const TAB_SWIPE_MS = 600;
+/** Sideways this far first makes it a swipe between tabs; up or down first, a scroll. */
+const TAB_SWIPE_START = 14;
+/** Let go past this share of the screen (or flicked) and the next tab comes. */
+const TAB_SWIPE_COMMIT = 0.3;
+/** A flick: this fast (px per ms) at the end, and at least this far. */
+const TAB_SWIPE_FLICK = 0.45;
+const TAB_SWIPE_FLICK_MIN = 50;
 /** Starts this close to the screen's edges are Android's back gesture: left to it. */
 const TAB_SWIPE_EDGE = 24;
+const TAB_SLIDE_MS = 240;
+const TAB_EASE = "cubic-bezier(.2,.8,.2,1)";
 
 /** Whether a touch starts on something that takes sideways swipes itself: a row with actions, a shelf that scrolls. */
 function swipesItself(target: EventTarget | null, page: HTMLElement): boolean {
@@ -43,8 +50,9 @@ function swipesItself(target: EventTarget | null, page: HTMLElement): boolean {
 
 /**
  * Phones: a sideways swipe on a tab's page goes to the tab beside it, as on the bar: to the right the tab on the left,
- * to the left the one on the right. Pages that aren't a tab (an album, an artist) and swipes on rows and shelves stay as
- * they are.
+ * to the left the one on the right. The page follows the finger; let go far enough (or flicked) it slides out and the
+ * next tab's page slides in from the other side, else it slides back. Pages that aren't a tab (an album, an artist) and
+ * swipes on rows and shelves stay as they are.
  */
 export function useTabSwipe(page: RefObject<HTMLElement | null>, on: boolean) {
   const shown = useShownTabs();
@@ -55,31 +63,96 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, on: boolean) {
   useEffect(() => {
     const el = page.current;
     if (!on || !el) return;
-    let start: { x: number; y: number; at: number } | null = null;
+    /** The tab beside this page's, to the left (-1) or right (1). */
+    const beside = (dir: -1 | 1) => {
+      const { shown, path } = here.current;
+      const at = shown.findIndex((x) => (x.end ? path === x.to : path === x.to || path.startsWith(`${x.to}/`)));
+      return at < 0 ? undefined : shown[at + dir];
+    };
+    let g: { x: number; y: number; lastX: number; lastAt: number; speed: number; sideways: boolean | null } | null = null;
+    let busy = false;
+    const place = (x: number, ms = 0) => {
+      el.style.transition = ms ? `transform ${ms}ms ${TAB_EASE}` : "none";
+      el.style.transform = x ? `translate3d(${x}px, 0, 0)` : "";
+    };
+    // A transform makes the page the frame of its fixed children: only while it moves.
+    const done = () => {
+      el.style.transition = "";
+      el.style.transform = "";
+      busy = false;
+    };
     const down = (e: TouchEvent) => {
       const p = e.touches[0];
-      start =
-        e.touches.length === 1 && p.clientX > TAB_SWIPE_EDGE && p.clientX < window.innerWidth - TAB_SWIPE_EDGE && !swipesItself(e.target, el)
-          ? { x: p.clientX, y: p.clientY, at: Date.now() }
+      g =
+        !busy && e.touches.length === 1 && p.clientX > TAB_SWIPE_EDGE && p.clientX < window.innerWidth - TAB_SWIPE_EDGE && !swipesItself(e.target, el)
+          ? { x: p.clientX, y: p.clientY, lastX: p.clientX, lastAt: e.timeStamp, speed: 0, sideways: null }
           : null;
     };
-    const up = (e: TouchEvent) => {
-      const s = start;
-      start = null;
-      const p = e.changedTouches[0];
-      if (!s || !p || Date.now() - s.at > TAB_SWIPE_MS) return;
-      const dx = p.clientX - s.x;
-      if (Math.abs(dx) < TAB_SWIPE_MIN || Math.abs(dx) < 2 * Math.abs(p.clientY - s.y)) return;
-      const { shown, path, navigate } = here.current;
-      const at = shown.findIndex((x) => (x.end ? path === x.to : path === x.to || path.startsWith(`${x.to}/`)));
-      const to = at < 0 ? undefined : shown[dx > 0 ? at - 1 : at + 1];
-      if (to) navigate(to.to);
+    const move = (e: TouchEvent) => {
+      const p = e.touches[0];
+      if (!g || !p) return;
+      const dx = p.clientX - g.x;
+      const dy = p.clientY - g.y;
+      if (g.sideways === null) {
+        if (Math.abs(dx) < TAB_SWIPE_START && Math.abs(dy) < TAB_SWIPE_START) return;
+        g.sideways = Math.abs(dx) > Math.abs(dy) * 1.2;
+        if (!g.sideways) return void (g = null);
+      }
+      // Sideways: the page, not a scroll.
+      if (e.cancelable) e.preventDefault();
+      const dt = e.timeStamp - g.lastAt;
+      if (dt > 0) g.speed = (p.clientX - g.lastX) / dt;
+      g.lastX = p.clientX;
+      g.lastAt = e.timeStamp;
+      // No tab that way: it gives a little, as at the end of a list.
+      place(beside(dx > 0 ? -1 : 1) ? dx : dx / 4);
+    };
+    const up = () => {
+      const s = g;
+      g = null;
+      if (!s?.sideways) return;
+      const dx = s.lastX - s.x;
+      const width = el.offsetWidth;
+      const flick = Math.abs(s.speed) > TAB_SWIPE_FLICK && Math.abs(dx) > TAB_SWIPE_FLICK_MIN && Math.sign(s.speed) === Math.sign(dx);
+      const to = beside(dx > 0 ? -1 : 1);
+      if (!to || !(flick || Math.abs(dx) > width * TAB_SWIPE_COMMIT)) {
+        place(0, TAB_SLIDE_MS);
+        window.setTimeout(done, TAB_SLIDE_MS);
+        return;
+      }
+      busy = true;
+      const out = dx > 0 ? width : -width;
+      place(out, TAB_SLIDE_MS);
+      window.setTimeout(() => {
+        here.current.navigate(to.to);
+        // The next tab's page, drawn, waits on the other side, then slides in.
+        place(-out);
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            place(0, TAB_SLIDE_MS);
+            window.setTimeout(done, TAB_SLIDE_MS);
+          }),
+        );
+      }, TAB_SLIDE_MS);
+    };
+    const cancel = () => {
+      if (g?.sideways) {
+        place(0, TAB_SLIDE_MS);
+        window.setTimeout(done, TAB_SLIDE_MS);
+      }
+      g = null;
     };
     el.addEventListener("touchstart", down, { passive: true });
+    // Not passive: a sideways swipe stops the page scrolling up and down meanwhile.
+    el.addEventListener("touchmove", move, { passive: false });
     el.addEventListener("touchend", up, { passive: true });
+    el.addEventListener("touchcancel", cancel, { passive: true });
     return () => {
       el.removeEventListener("touchstart", down);
+      el.removeEventListener("touchmove", move);
       el.removeEventListener("touchend", up);
+      el.removeEventListener("touchcancel", cancel);
+      done();
     };
   }, [page, on]);
 }
@@ -132,33 +205,75 @@ const SWIPE_START = 12;
 /** Let go past this share of the bar's width and the track changes. */
 const SWIPE_COMMIT = 0.25;
 
-/** How long the track takes to turn the rest of the way once let go. */
-const SWIPE_TURN_MS = 200;
+/** How long the tracks take to turn the rest of the way once let go, and to slide in or back. */
+const SWIPE_TURN_MS = 220;
+/** A track asked of another device that doesn't come: the bar shows what it has after this long. */
+const SWIPE_WAIT_MS = 4000;
+const SLIDE = "transition-transform duration-[220ms] ease-[cubic-bezier(.2,.8,.2,1)]";
+
+/** The track after (-1: swiped left) or before (1) the one shown, on this device or the one it controls. */
+function trackBeside(s: PlayerState, side: -1 | 1): Track | null {
+  const r = s.remote;
+  const queue = r ? r.queue : s.queue;
+  const index = r ? r.index : s.index;
+  const position = r ? r.position : s.position;
+  const repeat = r ? r.repeat : s.repeat;
+  if (side < 0) return queue[index + 1] ?? (repeat === "all" ? queue[0] : null) ?? null;
+  // Previous a few seconds in starts this one again.
+  return position > 3 || index === 0 ? (queue[index] ?? null) : (queue[index - 1] ?? null);
+}
 
 /**
  * The mini player's sideways swipe (touch only), a wheel: to the left the track goes out and the next one comes in from
  * the right; to the right the previous one comes in from the left. The tracks follow the finger; past a quarter of the
  * bar they turn the rest of the way and the track changes, before they go back. Taps still open Now Playing.
+ *
+ * Let go, the incoming track stays where the old one was until the bar's track really changes (another device answers
+ * a moment later). One that wasn't known (nothing queued after it here) slides in from its side when it comes.
  */
-function useTrackSwipe(onNext: () => void, onPrev: () => void) {
+function useTrackSwipe(onNext: () => void, onPrev: () => void, shownId: string | undefined) {
   const [dx, setDx] = useState(0);
   /** Let go: the tracks slide (to the end of the turn, or back) instead of following the finger. */
   const [settling, setSettling] = useState(false);
+  /** A turn done, waiting for the track to change: the side it went to and the track shown coming in. */
+  const [turn, setTurn] = useState<{ from: string | undefined; side: -1 | 1; coming: Track | null } | null>(null);
   const gesture = useRef<{ id: number; x: number; y: number; width: number; moving: boolean } | null>(null);
+  const width = useRef(0);
   const ended = useRef(0);
+  const waitTimer = useRef(0);
   const reset = () => {
     gesture.current = null;
     setSettling(true);
     setDx(0);
   };
+  /** The new track in place: shown as the bar's own track, still; or slid in from its side when it wasn't known. */
+  const arrive = (t: NonNullable<typeof turn>) => {
+    window.clearTimeout(waitTimer.current);
+    setTurn(null);
+    setSettling(false);
+    if (t.coming) return setDx(0);
+    setDx(-t.side * width.current);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        setSettling(true);
+        setDx(0);
+      }),
+    );
+  };
+  useEffect(() => {
+    if (turn && shownId !== turn.from) arrive(turn);
+  }, [shownId]);
   return {
     dx,
     settling,
+    turn,
     handlers: {
       onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
-        if (e.pointerType !== "touch") return;
+        if (e.pointerType !== "touch" || turn) return;
         setSettling(false);
-        gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, width: e.currentTarget.offsetWidth, moving: false };
+        // The tracks turn by the width of the part they are in (the bar's first child), so the new one ends in place.
+        width.current = (e.currentTarget.firstElementChild as HTMLElement | null)?.offsetWidth ?? e.currentTarget.offsetWidth;
+        gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, width: width.current, moving: false };
       },
       onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => {
         const g = gesture.current;
@@ -180,14 +295,18 @@ function useTrackSwipe(onNext: () => void, onPrev: () => void) {
           ended.current = Date.now();
           if (Math.abs(mx) >= g.width * SWIPE_COMMIT) {
             navigator.vibrate?.(8);
-            // The turn ends with the new track where the old one was; then the bar shows it, without moving.
             gesture.current = null;
+            const side = mx < 0 ? -1 : 1;
+            const coming = trackBeside(usePlayer.getState(), side);
+            const t = { from: shownId, side, coming } as const;
+            setTurn(t);
             setSettling(true);
-            setDx(mx < 0 ? -g.width : g.width);
+            setDx(side * g.width);
             window.setTimeout(() => {
-              (mx < 0 ? onNext : onPrev)();
-              setSettling(false);
-              setDx(0);
+              (side < 0 ? onNext : onPrev)();
+              // The same track again (Previous a few seconds in): nothing will change, it is in place already.
+              if (coming && coming.id === shownId) return arrive(t);
+              waitTimer.current = window.setTimeout(() => arrive({ ...t, coming: null }), SWIPE_WAIT_MS);
             }, SWIPE_TURN_MS);
             return;
           }
@@ -214,14 +333,10 @@ export function MiniPlayer() {
   const status = usePlayer(selectShownStatus);
   const statusText = useStatusText();
   const toggle = usePlayer((s) => s.toggle);
-  const swipe = useTrackSwipe(usePlayer((s) => s.next), usePlayer((s) => s.prev));
-  // The track coming in: the next one from the right, the previous one from the left (Previous a few seconds in
-  // starts this one again, so this one). Another device's queue isn't known here: nothing comes in then.
-  const coming = usePlayer((s) => {
-    if (s.remote || swipe.dx === 0) return null;
-    if (swipe.dx < 0) return s.queue[s.index + 1] ?? (s.repeat === "all" ? s.queue[0] : null) ?? null;
-    return s.position > 3 || s.index === 0 ? (s.queue[s.index] ?? null) : (s.queue[s.index - 1] ?? null);
-  });
+  const swipe = useTrackSwipe(usePlayer((s) => s.next), usePlayer((s) => s.prev), track?.id);
+  // The track coming in, beside the one shown: once let go, the one that was coming, kept until the track changes.
+  const live = usePlayer((s) => (swipe.dx === 0 ? null : trackBeside(s, swipe.dx < 0 ? -1 : 1)));
+  const coming = swipe.turn ? swipe.turn.coming : live;
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
@@ -241,7 +356,7 @@ export function MiniPlayer() {
             aria-label={t.player.openNowPlaying(track.title)}
           >
             <span
-              className={cn("absolute inset-0 flex items-center gap-3", swipe.settling && "transition-transform duration-200 ease-out")}
+              className={cn("absolute inset-0 flex items-center gap-3", swipe.settling && SLIDE)}
               style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
             >
               <Artwork src={track.thumb} className="size-11 shrink-0 rounded-[10px]" />
@@ -255,7 +370,7 @@ export function MiniPlayer() {
             {coming && (
               <span
                 aria-hidden="true"
-                className={cn("absolute inset-0 flex items-center gap-3", swipe.settling && "transition-transform duration-200 ease-out")}
+                className={cn("absolute inset-0 flex items-center gap-3", swipe.settling && SLIDE)}
                 style={{ transform: `translateX(calc(${swipe.dx}px ${swipe.dx < 0 ? "+" : "-"} 100%))` }}
               >
                 <Artwork src={coming.thumb} className="size-11 shrink-0 rounded-[10px]" />

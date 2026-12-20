@@ -110,7 +110,7 @@ export function locally<T>(fn: () => T): T {
   }
 }
 
-interface PlayerState {
+export interface PlayerState {
   /** Set while this device controls another one (see RemoteView). */
   remote: RemoteView | null;
   queue: Track[];
