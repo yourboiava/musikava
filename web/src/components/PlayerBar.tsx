@@ -29,7 +29,7 @@ export function PlayerBar() {
   const openMenu = useUi((s) => s.openMenu);
 
   return (
-    <div className="island shrink-0">
+    <div data-rb-bar className="island shrink-0">
       <div className="island-core grid h-[84px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-3 lg:px-4">
         {/* A container: in a narrow window the title keeps its room, the buttons by the track give way (all of them are
             in its menu too). */}

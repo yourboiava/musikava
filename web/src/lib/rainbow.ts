@@ -193,19 +193,15 @@ function scan() {
 /** How long the field keeps moving after the last touch, scroll or key. */
 const MOVE_AFTER_INPUT_MS = 2500;
 
+type Field = { name: string; colors: readonly string[]; blobs: Blob[]; tilt: number };
+
 /**
- * Makes this start's field and keeps the accent icons as holes onto it. The field moves only for a moment after the
- * person touches, scrolls or types, with the window shown: every moving frame restyles and repaints the page on the
- * main thread, at the screen's rate (144 Hz: 15-20% of a core on Home, nearly all of it on Profile). Still, it costs
- * nothing, and it stops where it was.
+ * One moving copy of the field, with its own clock: it moves while `wanted()` says so and the window is shown, and
+ * stops where it was. Both copies are drawn from the same blobs, so they are the same field at different moments.
  */
-export function startRainbow() {
+function mover(fields: readonly Field[], names: readonly string[], wanted: () => boolean) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const root = document.documentElement.style;
-  const fields = [
-    { name: "--rb-field-dark", colors: RAINBOW },
-    { name: "--rb-field-light", colors: RAINBOW_LIGHT },
-  ].map((f) => ({ ...f, blobs: blobsOf(f.colors), tilt: Math.round(rnd(0, 360)) }));
   let shown: boolean | null = null;
   let nonce = 0;
   /** Seconds the field has moved, before the current movement; and when the current one began. */
@@ -217,27 +213,66 @@ export function startRainbow() {
     shown = moving;
     since = performance.now();
     nonce++;
-    for (const f of fields) root.setProperty(f.name, fieldOf(f.colors, f.blobs, f.tilt, !moving, moved, nonce));
+    fields.forEach((f, i) => root.setProperty(names[i]!, fieldOf(f.colors, f.blobs, f.tilt, !moving, moved, nonce)));
   };
-  let lastInput = -Infinity;
-  let stopTimer: ReturnType<typeof setTimeout> | undefined;
-  // Any input counts, focus or not: the wheel over a window that isn't in front (Windows) scrolls it, and the field
-  // has to move then too, or what doesn't scroll (the player bar) keeps its colours until a click.
-  const follow = () => {
-    const active = performance.now() - lastInput < MOVE_AFTER_INPUT_MS;
-    show(!reduced && active && document.visibilityState === "visible");
-  };
-  const touched = () => {
-    lastInput = performance.now();
+  const follow = () => show(!reduced && wanted() && document.visibilityState === "visible");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Something happened: look again now, and when the movement it allows is over. */
+  const poke = () => {
     follow();
-    clearTimeout(stopTimer);
-    stopTimer = setTimeout(follow, MOVE_AFTER_INPUT_MS);
+    clearTimeout(timer);
+    timer = setTimeout(follow, MOVE_AFTER_INPUT_MS);
   };
   follow();
-  for (const type of ["pointerdown", "wheel", "keydown", "touchmove"] as const) window.addEventListener(type, touched, { passive: true });
-  // Scrolling inside the app's panels doesn't reach window: caught on the way down.
-  document.addEventListener("scroll", touched, { passive: true, capture: true });
   document.addEventListener("visibilitychange", follow);
+  return poke;
+}
+
+/**
+ * Makes this start's field and keeps the accent icons as holes onto it. The field moves only for a moment after the
+ * person touches, scrolls or types, with the window shown: every moving frame restyles and repaints the page on the
+ * main thread, at the screen's rate (144 Hz: 15-20% of a core on Home, nearly all of it on Profile). Still, it costs
+ * nothing, and it stops where it was.
+ *
+ * Two copies with their own clocks. The page's moves after a tap or a key, and stops while the page scrolls: under
+ * scrolling content its frames weren't drawn, and it jumped all at once when the scroll stopped. The fixed bars'
+ * ([data-rb-bar]: the player, the tabs) move with every input, scrolling too: they stay put, so it shows there.
+ */
+export function startRainbow() {
+  const fields: Field[] = [
+    { name: "dark", colors: RAINBOW },
+    { name: "light", colors: RAINBOW_LIGHT },
+  ].map((f) => ({ ...f, blobs: blobsOf(f.colors), tilt: Math.round(rnd(0, 360)) }));
+  let lastTap = -Infinity;
+  let lastScroll = -Infinity;
+  let lastInput = -Infinity;
+  /** A scroll this recent keeps the page's copy still. */
+  const SCROLL_STILL_MS = 400;
+  const page = mover(fields, ["--rb-field-dark", "--rb-field-light"], () => {
+    const now = performance.now();
+    return now - lastTap < MOVE_AFTER_INPUT_MS && now - lastScroll > SCROLL_STILL_MS;
+  });
+  const bars = mover(fields, ["--rb-bar-dark", "--rb-bar-light"], () => performance.now() - lastInput < MOVE_AFTER_INPUT_MS);
+  // Any input counts, focus or not: the wheel over a window that isn't in front (Windows) scrolls it, and the field
+  // has to move then too, or what doesn't scroll (the player bar) keeps its colours until a click.
+  const tapped = () => {
+    lastTap = lastInput = performance.now();
+    page();
+    bars();
+  };
+  let pageAgain: ReturnType<typeof setTimeout> | undefined;
+  const scrolled = () => {
+    lastScroll = lastInput = performance.now();
+    page();
+    bars();
+    // The scroll over and a tap's movement still due: the page's copy goes on from where it stopped.
+    clearTimeout(pageAgain);
+    pageAgain = setTimeout(page, SCROLL_STILL_MS + 50);
+  };
+  for (const type of ["click", "keydown"] as const) window.addEventListener(type, tapped, { passive: true });
+  for (const type of ["wheel", "touchmove"] as const) window.addEventListener(type, scrolled, { passive: true });
+  // Scrolling inside the app's panels doesn't reach window: caught on the way down.
+  document.addEventListener("scroll", scrolled, { passive: true, capture: true });
 
   let queued = false;
   const later = () => {

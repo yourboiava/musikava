@@ -125,6 +125,14 @@ html:not([data-accent="own"])[data-theme="light"],
 html:not([data-accent="own"]) [data-theme="light"] {
   --rb-field: var(--rb-field-light);
 }
+/* The fixed bars (player, tabs): their own copy of the field, moving while the page scrolls (lib/rainbow.ts). */
+html:not([data-accent="own"]) [data-rb-bar] {
+  --rb-field: var(--rb-bar-dark);
+}
+html:not([data-accent="own"])[data-theme="light"] [data-rb-bar],
+html:not([data-accent="own"]) [data-theme="light"] [data-rb-bar] {
+  --rb-field: var(--rb-bar-light);
+}
 /* The window onto the field: the same for every coloured element, so their colours line up. */
 html:not([data-accent="own"]) :is(.bg-accent, .group:hover .group-hover\:bg-accent, .from-accent.to-accent\/60, svg[data-rb]) {
   background: var(--rb-field) 0 0 / 100vw 100vh fixed var(--accent);

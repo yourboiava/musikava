@@ -89,6 +89,7 @@ export function TabBar() {
   const shown = useShownTabs();
   return (
     <nav
+      data-rb-bar
       aria-label={t.nav.main}
       className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/85 backdrop-blur-xl"
     >
@@ -228,7 +229,7 @@ export function MiniPlayer() {
   const pct = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
 
   return (
-    <div className="fixed inset-x-2 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20">
+    <div data-rb-bar className="fixed inset-x-2 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20">
       <div className="island p-1! shadow-[0_10px_30px_rgb(0_0_0/0.35)]">
         <div {...swipe.handlers} className="island-core relative flex h-14 touch-pan-y items-center gap-3 overflow-hidden pr-1 pl-1.5">
           <button
