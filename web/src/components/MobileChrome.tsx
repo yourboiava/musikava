@@ -1,5 +1,5 @@
 import { BooksIcon, BroadcastIcon, MicrophoneStageIcon, CloudArrowDownIcon, HouseIcon, MagnifyingGlassIcon, UserCircleIcon } from "@phosphor-icons/react";
-import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { cn } from "../lib/format";
 import { useT } from "../i18n";
@@ -20,11 +20,73 @@ const tabs = [
   { to: paths.profile, key: "profile", Icon: UserCircleIcon, end: false },
 ] as const;
 
+/** The tabs on the bar: Offline once something is downloaded on this device (or there are files of your own to play). */
+function useShownTabs() {
+  const offline = useHasOffline();
+  return tabs.filter((x) => x.key !== "offline" || offline);
+}
+
+/** A sideways swipe this long (and mostly sideways, and quick) on a page goes to the next tab. */
+const TAB_SWIPE_MIN = 70;
+const TAB_SWIPE_MS = 600;
+/** Starts this close to the screen's edges are Android's back gesture: left to it. */
+const TAB_SWIPE_EDGE = 24;
+
+/** Whether a touch starts on something that takes sideways swipes itself: a row with actions, a shelf that scrolls. */
+function swipesItself(target: EventTarget | null, page: HTMLElement): boolean {
+  for (let el = target instanceof Element ? target : null; el && el !== page; el = el.parentElement) {
+    if (el.matches("[data-row-swipe], input, textarea, [role=slider]")) return true;
+    if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+  }
+  return false;
+}
+
+/**
+ * Phones: a sideways swipe on a tab's page goes to the tab beside it, as on the bar: to the right the tab on the left,
+ * to the left the one on the right. Pages that aren't a tab (an album, an artist) and swipes on rows and shelves stay as
+ * they are.
+ */
+export function useTabSwipe(page: RefObject<HTMLElement | null>, on: boolean) {
+  const shown = useShownTabs();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const here = useRef({ shown, path: location.pathname, navigate });
+  here.current = { shown, path: location.pathname, navigate };
+  useEffect(() => {
+    const el = page.current;
+    if (!on || !el) return;
+    let start: { x: number; y: number; at: number } | null = null;
+    const down = (e: TouchEvent) => {
+      const p = e.touches[0];
+      start =
+        e.touches.length === 1 && p.clientX > TAB_SWIPE_EDGE && p.clientX < window.innerWidth - TAB_SWIPE_EDGE && !swipesItself(e.target, el)
+          ? { x: p.clientX, y: p.clientY, at: Date.now() }
+          : null;
+    };
+    const up = (e: TouchEvent) => {
+      const s = start;
+      start = null;
+      const p = e.changedTouches[0];
+      if (!s || !p || Date.now() - s.at > TAB_SWIPE_MS) return;
+      const dx = p.clientX - s.x;
+      if (Math.abs(dx) < TAB_SWIPE_MIN || Math.abs(dx) < 2 * Math.abs(p.clientY - s.y)) return;
+      const { shown, path, navigate } = here.current;
+      const at = shown.findIndex((x) => (x.end ? path === x.to : path === x.to || path.startsWith(`${x.to}/`)));
+      const to = at < 0 ? undefined : shown[dx > 0 ? at - 1 : at + 1];
+      if (to) navigate(to.to);
+    };
+    el.addEventListener("touchstart", down, { passive: true });
+    el.addEventListener("touchend", up, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", down);
+      el.removeEventListener("touchend", up);
+    };
+  }, [page, on]);
+}
+
 export function TabBar() {
   const t = useT();
-  // Offline shows once something is downloaded on this device (or there are files of your own to play).
-  const offline = useHasOffline();
-  const shown = tabs.filter((x) => x.key !== "offline" || offline);
+  const shown = useShownTabs();
   return (
     <nav
       aria-label={t.nav.main}
@@ -69,23 +131,32 @@ const SWIPE_START = 12;
 /** Let go past this share of the bar's width and the track changes. */
 const SWIPE_COMMIT = 0.25;
 
+/** How long the track takes to turn the rest of the way once let go. */
+const SWIPE_TURN_MS = 200;
+
 /**
- * The mini player's sideways swipe (touch only): to the right, the next track; to the left, the previous one. The
- * title follows the finger; past a quarter of the bar it changes, before it goes back. Taps still open Now Playing.
+ * The mini player's sideways swipe (touch only), a wheel: to the left the track goes out and the next one comes in from
+ * the right; to the right the previous one comes in from the left. The tracks follow the finger; past a quarter of the
+ * bar they turn the rest of the way and the track changes, before they go back. Taps still open Now Playing.
  */
 function useTrackSwipe(onNext: () => void, onPrev: () => void) {
   const [dx, setDx] = useState(0);
+  /** Let go: the tracks slide (to the end of the turn, or back) instead of following the finger. */
+  const [settling, setSettling] = useState(false);
   const gesture = useRef<{ id: number; x: number; y: number; width: number; moving: boolean } | null>(null);
   const ended = useRef(0);
   const reset = () => {
     gesture.current = null;
+    setSettling(true);
     setDx(0);
   };
   return {
     dx,
+    settling,
     handlers: {
       onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
         if (e.pointerType !== "touch") return;
+        setSettling(false);
         gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, width: e.currentTarget.offsetWidth, moving: false };
       },
       onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -108,7 +179,16 @@ function useTrackSwipe(onNext: () => void, onPrev: () => void) {
           ended.current = Date.now();
           if (Math.abs(mx) >= g.width * SWIPE_COMMIT) {
             navigator.vibrate?.(8);
-            (mx > 0 ? onNext : onPrev)();
+            // The turn ends with the new track where the old one was; then the bar shows it, without moving.
+            gesture.current = null;
+            setSettling(true);
+            setDx(mx < 0 ? -g.width : g.width);
+            window.setTimeout(() => {
+              (mx < 0 ? onNext : onPrev)();
+              setSettling(false);
+              setDx(0);
+            }, SWIPE_TURN_MS);
+            return;
           }
         }
         reset();
@@ -134,6 +214,13 @@ export function MiniPlayer() {
   const statusText = useStatusText();
   const toggle = usePlayer((s) => s.toggle);
   const swipe = useTrackSwipe(usePlayer((s) => s.next), usePlayer((s) => s.prev));
+  // The track coming in: the next one from the right, the previous one from the left (Previous a few seconds in
+  // starts this one again, so this one). Another device's queue isn't known here: nothing comes in then.
+  const coming = usePlayer((s) => {
+    if (s.remote || swipe.dx === 0) return null;
+    if (swipe.dx < 0) return s.queue[s.index + 1] ?? (s.repeat === "all" ? s.queue[0] : null) ?? null;
+    return s.position > 3 || s.index === 0 ? (s.queue[s.index] ?? null) : (s.queue[s.index - 1] ?? null);
+  });
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
@@ -149,17 +236,34 @@ export function MiniPlayer() {
             // The page stays as it is behind the sheet: its address (a search's query) and what it was opened with (a
             // Discover shelf has its songs only there; without them it went back to Home, closing the sheet).
             onClick={() => navigate({ pathname: location.pathname, search: location.search, hash: NOW_PLAYING_HASH }, { state: location.state })}
-            className={cn("flex min-w-0 flex-1 items-center gap-3 text-left", swipe.dx === 0 && "transition-transform duration-200")}
-            style={swipe.dx ? { transform: `translateX(${swipe.dx}px)`, opacity: Math.max(0.3, 1 - Math.abs(swipe.dx) / 300) } : undefined}
+            className="relative min-w-0 flex-1 self-stretch overflow-hidden text-left"
             aria-label={t.player.openNowPlaying(track.title)}
           >
-            <Artwork src={track.thumb} className="size-11 rounded-[10px]" />
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-medium">{track.title}</span>
-              <span className={cn("block truncate text-xs", status === "error" ? "text-danger" : "text-fg-2")}>
-                {statusText ?? track.artist}
+            <span
+              className={cn("absolute inset-0 flex items-center gap-3", swipe.settling && "transition-transform duration-200 ease-out")}
+              style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
+            >
+              <Artwork src={track.thumb} className="size-11 shrink-0 rounded-[10px]" />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium">{track.title}</span>
+                <span className={cn("block truncate text-xs", status === "error" ? "text-danger" : "text-fg-2")}>
+                  {statusText ?? track.artist}
+                </span>
               </span>
             </span>
+            {coming && (
+              <span
+                aria-hidden="true"
+                className={cn("absolute inset-0 flex items-center gap-3", swipe.settling && "transition-transform duration-200 ease-out")}
+                style={{ transform: `translateX(calc(${swipe.dx}px ${swipe.dx < 0 ? "+" : "-"} 100%))` }}
+              >
+                <Artwork src={coming.thumb} className="size-11 shrink-0 rounded-[10px]" />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{coming.title}</span>
+                  <span className="block truncate text-xs text-fg-2">{coming.artist}</span>
+                </span>
+              </span>
+            )}
           </button>
           <DevicesButton size="md" />
           <button

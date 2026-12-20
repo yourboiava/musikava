@@ -105,7 +105,7 @@ export function Swipe({
   const armed = !!showing && Math.abs(dx) >= commitAt(gesture.current?.width ?? 320);
 
   return (
-    <Outer className="relative">
+    <Outer className="relative" data-row-swipe={on || undefined}>
       {showing && (
         <div
           aria-hidden="true"

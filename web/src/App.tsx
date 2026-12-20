@@ -5,7 +5,7 @@ import { RoomAddDialog, RoomsDialog } from "./components/Rooms";
 import { AddToPlaylistDialog, ForgetDialog, RadioReplaceDialog, ShareDialog, ShortcutsDialog } from "./components/Dialogs";
 import { DownloadDialog } from "./components/Downloads";
 import { GenreRadioDialog } from "./components/GenreRadioDialog";
-import { MiniPlayer, TabBar } from "./components/MobileChrome";
+import { MiniPlayer, TabBar, useTabSwipe } from "./components/MobileChrome";
 import { NowPlayingSheet, PanelDrawer, SidePanel } from "./components/NowPlaying";
 import { LyricsPage } from "./components/Lyrics";
 import { PlayerBar } from "./components/PlayerBar";
@@ -19,7 +19,7 @@ import { DeleteFileDialog, FileInfoDialog } from "./components/FileInfoDialog";
 import { ItemMenu } from "./components/ItemMenu";
 import { TrackMenu } from "./components/TrackMenu";
 import { FloatingVideo, PipVideo, Theater } from "./components/Video";
-import { MD, useMediaQuery } from "./hooks/useMediaQuery";
+import { MD, TOUCH, useMediaQuery } from "./hooks/useMediaQuery";
 import { useShortcuts } from "./hooks/useShortcuts";
 import { getT } from "./i18n";
 import { loadAccountSettings } from "./lib/accountSettings";
@@ -74,8 +74,11 @@ export default function App() {
   const loadLibrary = useLibrary((s) => s.load);
   const loadSystem = useSystem((s) => s.load);
   const main = useRef<HTMLElement>(null);
+  const touch = useMediaQuery(TOUCH);
 
   useShortcuts();
+  // Phones: a sideways swipe on a tab's page goes to the tab beside it.
+  useTabSwipe(main, touch && !isMd);
 
   useEffect(() => {
     void loadLibrary();
