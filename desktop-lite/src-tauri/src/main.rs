@@ -1,4 +1,4 @@
-// Musikava Lite: a Tauri shell for the Windows app. The app itself (desktop/src: its server, its client for a server,
+// Musikava Lite: a Tauri shell for the desktop app (the Windows app, the light one on Linux and macOS). The app itself (desktop/src: its server, its client for a server,
 // downloads, rooms) runs as before in Node, with Electron's API answered by desktop-lite/host/electron.ts; this shell
 // gives it windows, dialogs, the clipboard and links, and fetches the Node runtime the first time.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -396,8 +396,44 @@ fn keep_awake(on: bool) {
     }
 }
 
+/// macOS and Linux: a system tool holds the computer awake while it runs. Its input is a pipe from this app, so it
+/// ends with the app even after a crash (caffeinate also watches this process).
 #[cfg(not(windows))]
-fn keep_awake(_on: bool) {}
+fn keep_awake(on: bool) {
+    static HOLD: Mutex<Option<Child>> = Mutex::new(None);
+    let mut hold = HOLD.lock().unwrap_or_else(|e| e.into_inner());
+    if !on {
+        if let Some(mut c) = hold.take() {
+            // Its input closed first: cat (Linux) ends by itself, and with it the lock.
+            drop(c.stdin.take());
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+        return;
+    }
+    if hold.is_some() {
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = Command::new("caffeinate");
+        c.args(["-i", "-w", std::process::id().to_string().as_str()]);
+        c
+    };
+    #[cfg(not(target_os = "macos"))]
+    let mut cmd = {
+        let mut c = Command::new("systemd-inhibit");
+        c.args(["--what=sleep:idle", "--who=Musikava", "--why=Downloading", "--mode=block", "cat"]);
+        c
+    };
+    // No such tool (a Linux without systemd): the computer may sleep as before.
+    *hold = cmd
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok();
+}
 
 fn hex(s: &str) -> Option<(u8, u8, u8)> {
     let s = s.strip_prefix('#')?;
