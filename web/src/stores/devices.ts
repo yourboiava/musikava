@@ -153,11 +153,12 @@ function windowed(queue: Track[], index: number): { queue: Track[]; index: numbe
 
 /**
  * The phone apps (Capacitor), rather than a browser: "android" or "ios". Not `"Capacitor" in window`: the library puts
- * that there in a browser too, and every browser was named "Android".
+ * that there in a browser too, and every browser was named "Android". Nor anything but "web": the Windows app's client
+ * has a Capacitor of its own that says "electron".
  */
 const appPlatform = (): string | null => {
   const p = Capacitor.getPlatform();
-  return p === "web" ? null : p;
+  return p === "android" || p === "ios" ? p : null;
 };
 
 /** A name people recognize: "Chrome (Windows)", or the phone's model in the app. */
