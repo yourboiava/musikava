@@ -79,7 +79,7 @@ import { serveLive } from "./liveStream.js";
 import { podcast, searchPodcasts } from "./podcasts.js";
 import { lyricsFor } from "./lyrics.js";
 import { inContainer, keepChannel, presentJob, startJob, systemInfo, type Channel } from "./system.js";
-import { isRegion, loadRegion, regionInfo, setRegion } from "./region.js";
+import { inRegionOf, isRegion, loadRegion, regionInfo, setRegion } from "./region.js";
 import { refreshTools, type Tools } from "./tools.js";
 import { HttpError, MIX_ID, VIDEO_ID } from "./types.js";
 import { cacheAudio, cachedAudio, headOf, warmAudio } from "./audioCache.js";
@@ -423,6 +423,8 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       }
     });
   }
+  // Everything a request asks YouTube for comes in its account's country (region.ts), once the account is known.
+  app.addHook("preHandler", (req, _reply, done) => inRegionOf(req.user?.id ?? DEFAULT_USER, done));
   const enabled = () => {
     if (!users) throw new HttpError(404, msg("accountsOff"));
     return users;
@@ -623,13 +625,12 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     return { lines: recentLogs() };
   });
 
-  /** The country of YouTube Music's content (Settings > General): everyone sees it, admins change it (null: the default). */
-  app.get("/api/region", () => regionInfo());
+  /** The country of YouTube Music's content (Settings > General), each account its own (null: the server's). */
+  app.get("/api/region", (req) => regionInfo(req.user?.id ?? DEFAULT_USER));
   app.put("/api/region", async (req) => {
-    if (users) admin(req);
     const { region } = (req.body ?? {}) as { region?: unknown };
     if (region !== null && !isRegion(region)) throw new HttpError(400, msg("invalidRegion"));
-    return setRegion(region);
+    return setRegion(req.user?.id ?? DEFAULT_USER, region);
   });
 
   /** Settings > Advanced, admins only: the server ends and its container's restart policy starts it again. */

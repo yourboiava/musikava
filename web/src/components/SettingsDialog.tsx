@@ -205,7 +205,7 @@ export function SettingsDialog() {
                 options={LANGUAGES.map(({ id, name }): [Lang, ReactNode] => [id, <span lang={id}>{name}</span>])}
               />
             </section>
-            {canManage && <RegionSection />}
+            <RegionSection />
             <ShareSection />
             <AppUpdateSection />
             <SupportSection />

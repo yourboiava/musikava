@@ -4,6 +4,7 @@ import { isLang, msg, tr, youtubeLang, type Lang } from "./i18n.js";
 import { artistsNamed, releasesOf, type BrainzRelease } from "./brainz.js";
 import { nextOf } from "./live.js";
 import { MORE } from "./podcasts.js";
+import { regionNow } from "./regionNow.js";
 import { artistIdOf, radio, sized, suggestions, text, toTrack, tracksFrom, videoThumbs, withClient } from "./search.js";
 import type { Track } from "./types.js";
 import { ALBUM_ID, ARTIST_ID, HttpError, MIX_ID, VIDEO_ID, YT_PLAYLIST_ID } from "./types.js";
@@ -1157,7 +1158,7 @@ const homeFeed = cached(15 * MINUTE, async (key): Promise<HomeFeed> => {
   return { sections };
 });
 
-export const home = (lang: Lang) => homeFeed(`${lang}|${config.location}`);
+export const home = (lang: Lang) => homeFeed(`${lang}|${regionNow()}`);
 
 // ---- Weekly Mix -------------------------------------------------------------------------------------------------
 

@@ -353,7 +353,7 @@ Server environment variables, all optional:
 | `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | | To reach the internet through a proxy (also for yt-dlp). Without them the Windows and Linux apps use the system's proxy: Windows' settings, a PAC script, or `netsh winhttp set proxy`. HTTP proxies only, not SOCKS |
 | `MUSIKAVA_ALLOWED_ORIGINS` | | Other public addresses, for proxies that rewrite `Host` |
 | `MUSIKAVA_LANG` | `en` | Default language: `en`, `it`, `de`, `fr`, `es`, `pt-BR`, `vi` |
-| `MUSIKAVA_LOCATION` | the system's country, else `US` | Country for YouTube Music results (`IT`, `US`); Settings > General > Content country overrides it |
+| `MUSIKAVA_LOCATION` | the system's country, else `US` | Country for YouTube Music results (`IT`, `US`); each account can pick its own in Settings > General > Content country |
 | `MUSIKAVA_DIRECT_AUDIO` | `first` | `off`: yt-dlp first instead of YouTube's API (slower) |
 | `MUSIKAVA_DATA_DIR` | `/data` in Docker | Library folder |
 | `MUSIKAVA_CACHE_DIR` | `/cache` in Docker | Video and audio cache |
