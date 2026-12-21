@@ -26,6 +26,7 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux**,
 
 - [Screenshots](#screenshots)
 - [Features](#features)
+- [User guide](#user-guide): [Home](#home) · [Search](#search) · [Library](#library) · [Playing](#playing) · [Profile](#profile) · [Offline](#offline) · [Devices and rooms](#devices-and-rooms) · [Settings](#settings) · [Phone, car and TV](#phone-car-and-tv)
 - [How it works](#how-it-works)
 - [Install](#install): [Android](#android) · [Windows](#windows) · [Linux](#linux) · [macOS](#macos) · [iPhone](#iphone) · [Docker](#docker)
 - [Guides](#guides): [Accounts](#accounts) · [HTTPS](#https) · [Radio playlist](#radio-playlist) · [Genres](#genres) · [Downloads](#downloads) · [Music files on the server](#music-files-on-the-server) · [Spotify import](#spotify-import) · [Backup and moving](#backup-and-moving) · [Android Auto](#android-auto) · [CarPlay](#carplay)
@@ -89,12 +90,13 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux**,
 - **Timed lyrics** from [LRCLIB](https://lrclib.net), following the song, with a full screen view.
 - **Sleep timer** (minutes, or at the end of the track) and **the same volume for every track**.
 - **Podcasts and live radio:** YouTube's podcasts with their episodes, and 24/7 live streams played like a web radio.
+- **Content country:** charts, Home and search ranking for the country you pick, each account its own (Settings > General).
 
 ### Video
 
 - **Audio or the official music video,** switched at any time from the same point. Musikava only takes the artist's own upload or the label's official one, so a song with no real video keeps playing as audio.
 - **Quality up to 4K** (the server's limit, `MUSIKAVA_VIDEO_MAX_HEIGHT`), changed without a gap.
-- **Cinema mode, full screen and a floating mini player;** on a computer the video pops out into a window of its own, above every app; on Android it goes on in a small window when you leave the app.
+- **Cinema mode, full screen and a floating mini player;** on a computer the video pops out into a window of its own, above every app, and the small floating one is resized by its left edge; on Android it goes on in a small window when you leave the app.
 
 ### Artists, albums and discovery
 
@@ -117,18 +119,89 @@ Apps for **Android** (with Android TV and Android Auto), **Windows**, **Linux**,
 - **[Downloads for offline listening](#downloads)** on Android, iPhone, Windows, Linux and macOS, in folders any player can read, plus your own audio files with their tags, editable.
 - **[Music files on the server](#music-files-on-the-server),** shared by every account: upload your own files from any device or save YouTube tracks there, and mix them with YouTube tracks in any playlist. A server without internet still plays them.
 - **Update the app:** the server keeps the latest build of every app for its devices, and the apps tell you when a new version is out.
+- **This computer as a server (preview):** the desktop app can serve its library to the phones and computers of the home network, over HTTPS, with accounts, like a Docker server.
+- **Through a proxy:** the server and the apps use the system's proxy (`HTTPS_PROXY` and the like, Windows' settings, the desktop's on Linux).
 
 ### Everywhere you listen
 
-- **Android:** [Android Auto](#android-auto) with your favorites, playlists and queue, starting by itself in the car; **Android TV** with a remote-friendly interface; **Share > Musikava** from the YouTube app.
+- **Android:** [Android Auto](#android-auto) with covers, your favorites, playlists and queue, starting by itself in the car; **Android TV** with a remote-friendly interface; **Share > Musikava** from the YouTube app; swipes between tabs and on the song playing.
 - **iPhone:** the same app, with [CarPlay](#carplay) for whoever has Apple's permission.
-- **Windows, Linux, macOS:** the whole server inside the app, so it works with or without one; the light Windows app is about 4 MB.
+- **Windows, Linux, macOS:** the whole server inside the app, so it works with or without one. The Windows app is about 4 MB (Tauri over Windows' own WebView2); on Linux and macOS the same light app is a preview next to the Electron one.
 
 ### Look
 
 - **Light and dark themes,** a rainbow or any accent colour (presets, a full colour picker, colours saved to your account).
-- The rainbow is optimized, but on some devices, especially with a 120-144 Hz screen, it still costs battery and CPU. Choose a static colour instead, for example the green (Settings > Appearance); the rainbow only moves for a moment after you touch or scroll.
+- The rainbow is optimized, but on some devices, especially with a 120-144 Hz screen, it still costs battery and CPU. Choose a static colour instead, for example the green (Settings > Look); the rainbow only moves for a moment after you touch or scroll.
 - **Seven languages:** English, Italian, German, French, Spanish, Brazilian Portuguese, Vietnamese.
+
+## User guide
+
+A short tour of the app, the same on every device; what only phones, cars and TVs have is [at the end](#phone-car-and-tv). The tabs are Home, Search, Library, Podcasts, Live and Profile (on a phone, the bar at the bottom; on a computer, the side).
+
+### Home
+
+- **A greeting with your name** (Settings > Look > Home page), then shortcuts to what you play most.
+- **Weekly Mix** (the same on every device) and up to five **Daily Mixes**, one for each genre you play most: half your own tracks, half new ones, kept for the day.
+- **Replay** and, from December 1 to the end of January, **Rewind** cards.
+- **YouTube Music's shelves and charts** for your [content country](#settings): new releases, moods, top artists and videos. **See all** opens a whole shelf.
+- **Your layout:** Settings > Look > Home page shows or hides shortcuts, recently played, favorites and the discover shelves; the same page docks the Now playing panel, makes the sidebar compact and more.
+
+### Search
+
+- Type and pick: **All** shows songs, videos, artists, albums and playlists together, the best match first; the tabs narrow it down.
+- **A YouTube link** pasted in the box plays that song or video.
+- **Search a list:** many songs at once ("song A, song B, ...").
+- **Genres and moods** below the box: a page and a radio for each.
+- A song tapped in the results plays with similar songs after it.
+
+### Library
+
+- **Your collection:** Favorites, your playlists, the radio playlist, followed artists, saved albums and YouTube playlists. **New playlist** makes one; **Recently played** and **History** list what you heard.
+- **The heart** on any song adds it to Favorites. The same song on another release (single, album) counts once.
+- **Select many:** pick tracks in a list, then **Play** or **...**: to the queue, a playlist, Favorites, downloads, the server, hide or remove them.
+- **From Spotify:** Settings > Library > [Import from Spotify](#spotify-import).
+
+### Playing
+
+- **The player bar** shows the song playing; tap it for **Now Playing**, full screen with the cover or the video.
+- **Queue:** what you add plays before the rest, **Play next** before everything. Drag rows to reorder; on a phone swipe a row for its actions. **Steer** turns the radio towards a genre ("over to jazz", "more rock").
+- **Radio** on any song starts an endless radio, also kept as the [radio playlist](#radio-playlist). When a queue ends, a radio carries on from the last song.
+- **Lyrics:** timed, the line being sung highlighted, also full screen.
+- **Video:** switch between Audio and Video at any time from the same point; pick the quality; cinema mode, full screen, or the floating mini player (on a computer it can pop out into its own window, and the small one is resized by its left edge).
+- **Sleep timer:** in some minutes, or at the end of the track.
+- **Podcasts and Live** tabs: YouTube's podcasts with their episodes, and 24/7 live streams. Recently played stations and shows can be taken off the list one by one, or all at once.
+
+### Profile
+
+- **Replay:** your most played tracks, artists and genres for today, this week, this month, this year or any period. **Share** makes a picture.
+- **Rewind:** your year as a story of cards (hold to pause), and a vertical video to share.
+
+### Offline
+
+- **Download** on a song, album or playlist; the **Offline** tab plays them without a connection. Folder and space: Settings > Library > Downloads.
+- **Your files:** audio files of your own from a folder you pick, with their tags (**Edit info** changes them).
+- **On the server:** music kept on the server for every account. **Upload to the server** sends a file of yours; **Save on the server** keeps a YouTube song there. See [Music files on the server](#music-files-on-the-server).
+
+### Devices and rooms
+
+- **Devices** (connected to a server over HTTPS): what plays where. Move the music to another device, or use this one as a remote. The lock screen and the notification follow the device that plays.
+- **Rooms:** open your queue to the people around you. They ask to join, you accept, then they add songs and vote to skip. The music plays only on your device.
+
+### Settings
+
+- **General:** the server this app uses (or **This computer**, and on a computer **Use this computer as a server**, preview), your account (and the users, for an admin), language, content country, **Update the app**.
+- **Look:** dark or light theme, the rainbow or an accent colour, the layout (panels, sidebar, album column) and the Home page with your name.
+- **Listening:** the same volume for every track, gapless playback, Android Auto (on a phone), genres and Last.fm.
+- **Library:** downloads (folder, space), backup (export and import), import from Spotify.
+- **Advanced:** **Export logs** for a bug report; YouTube's engine (yt-dlp: update, stable or nightly); **Restart the server** (owner and admins, on Docker).
+
+### Phone, car and TV
+
+- **Swipes:** on the player bar, left for the next song, right for the previous one. On a tab's page, sideways to the tab beside it; each tab comes back where you left it.
+- **Lock screen and notification** with the song's controls, also when another device plays.
+- **Android:** video goes on in a small window when you leave the app; **Share > Musikava** from the YouTube app plays a link.
+- **[Android Auto](#android-auto)** and **[CarPlay](#carplay):** favorites, playlists, recently played and the queue with covers, and buttons for favorite, radio, lyrics, shuffle and repeat. Audio only in the car.
+- **Android TV:** the same APK, with an interface for the remote.
 
 ## How it works
 
@@ -140,11 +213,11 @@ Every app works in one of two ways:
 |---|---|---|
 | Library | On the device | On the server, the same on every device, one account per person |
 | Who asks YouTube | The device | The server |
-| Video | Windows and Linux: yes. Phones: audio only | Yes |
+| Video | Computers: yes. Phones: audio only | Yes |
 | Devices as remotes, live changes | No | Yes, over [HTTPS](#https) |
 | Server out of reach | Nothing changes | The apps go on from their own copy of the library and send the changes later |
 
-The Windows and Linux apps run the same server inside themselves, with their own yt-dlp, Deno and FFmpeg. The phone apps run the server's code in the app and fetch audio straight from YouTube.
+The computer apps run the same server inside themselves, with their own yt-dlp, Deno and FFmpeg. On Windows the app is a small Tauri shell over Windows' own WebView2, with the app's code in a Node fetched at the first start; on Linux and macOS there are two builds, Electron and the same light shell (preview). The phone apps run the server's code in the app and fetch audio straight from YouTube.
 
 ## Install
 
@@ -153,10 +226,11 @@ Downloads are in [the latest release](https://github.com/yourboiava/musikava/rel
 | Platform | File | Tested |
 |---|---|---|
 | Android 7+ (phone, TV, Auto) | `...-Android.apk` | Yes |
-| Windows 10/11 | `...-Windows.exe` | Yes |
-| Windows 10/11, **light (recommended)** | `...-Lite-Setup-...-Windows-x64.exe` | Yes, connected to a server |
+| Windows 10/11 | `Musikava-Setup-<version>-Windows-x64.exe` | Yes |
 | Linux x64 / arm64 | `...-Linux-x64.AppImage`, `.deb` | **No** |
+| Linux x64 / arm64, light (preview) | `Musikava-Lite-Setup-...-Linux-x64.deb`, `.rpm` | **No** |
 | macOS 12+ (Apple silicon / Intel) | `...-macOS-arm64.dmg`, `...-macOS-x64.dmg` | **No** |
+| macOS 11+, light (preview) | `Musikava-Lite-Setup-...-macOS-universal.dmg` | **No** |
 | iPhone | `...-iOS.ipa` (not signed) | **No** |
 | Server | `ghcr.io/yourboiava/musikava:latest` | Yes |
 
@@ -170,15 +244,15 @@ To open YouTube links in Musikava: **Settings > Apps > Musikava > Open by defaul
 
 ### Windows
 
-Run the installer. It installs for your user only (no admin), and keeps the library when updating. "Windows protected your PC": **More info > Run anyway** (the installer isn't code-signed). On first start the app downloads yt-dlp, Deno and FFmpeg. Data lives in `%APPDATA%\Musikava` (moved from `%APPDATA%\Musike` at the first start of 1.0), never deleted by updates or uninstalling; a copy of the library is kept before each update in `backups`.
+Run `Musikava-Setup-<version>-Windows-x64.exe`. It installs for your user only (no admin), about 4 MB: a Tauri shell over Windows' own WebView2 (installed by itself if missing). "Windows protected your PC": **More info > Run anyway** (the installer isn't code-signed). On first start the app downloads Node, then yt-dlp, Deno and FFmpeg. Data lives in `%APPDATA%\Musikava` (moved from `%APPDATA%\Musike` at the first start of 1.0), never deleted by updates or uninstalling.
 
-**Light app (recommended):** `Musikava-Lite-Setup-<version>-Windows-x64.exe` is the same app in a much lighter shell (Tauri and Windows' own WebView2 instead of Electron, about 4 MB to download, far less memory and CPU). Use it rather than the Electron installer. On its own it downloads Node at the first start. It shares `%APPDATA%\Musikava` with the Electron app: don't run both on their own at the same time. A Last.fm key saved by the Electron app must be entered again.
-
-> **The Electron app (`Musikava-Setup-<version>-Windows.exe`) is heavier and will be discontinued in a future release.** Move to the light app now; your library stays in the same folder.
+**From 1.1 or earlier:** **Settings > Update the app** (or the popup) offers 1.2. Installing it removes the Electron app and the light app ("Musikava Lite") by itself, keeping the library, the downloads and the server it connects to. Coming from the Electron app, sign in to the server once more; this computer's own settings not saved to an account (theme, for one) start over, and a Last.fm key must be entered again. Coming from the light app, nothing changes. The Electron app for Windows is no longer built.
 
 ### Linux
 
 > **Not tested.** Built by CI from the same code as the Windows app, never run on a Linux PC by this fork. Reports are welcome in [Issues](https://github.com/yourboiava/musikava/issues).
+
+Two builds: the Electron app below, and the **light app (preview)**, the Windows app's shell over WebKitGTK: `sudo apt install ./Musikava-Lite-Setup-*-Linux-x64.deb` (or the `.rpm`; `arm64` for ARM). It needs WebKitGTK 4.1 (Ubuntu 22.04, Debian 12, Fedora 36 and later) and downloads Node at the first start. Both share the same data: don't run both at once.
 
 - **AppImage** (any distribution): `chmod +x Musikava-Setup-*-Linux-x64.AppImage` and run it. On Ubuntu 22.04 and later it may need FUSE 2: `sudo apt install libfuse2` (`libfuse2t64` on 24.04).
 - **.deb** (Debian, Ubuntu, Mint): `sudo apt install ./Musikava-Setup-*-Linux-x64.deb`, then **Musikava** in the app menu.
@@ -191,6 +265,8 @@ Like the Windows app it downloads yt-dlp, Deno and FFmpeg on first start.
 > **Not tested.** Built by CI from the same code as the Windows app (`arm64` for Apple silicon, `x64` for Intel), never run on a Mac by this fork.
 
 Open the .dmg and drag Musikava to Applications. The app is only ad-hoc signed (no Apple Developer ID): the first time, right click > **Open**, or **System Settings > Privacy & Security > Open Anyway**. New versions are offered in **Settings > Update the app** (the .dmg for this Mac's processor); install it over the old app.
+
+**Light app (preview):** `Musikava-Lite-Setup-<version>-macOS-universal.dmg`, one file for both processors, the Windows app's shell over the Mac's own WebKit. Same steps; it downloads Node at the first start and shares the Electron app's data: don't run both at once.
 
 ### iPhone
 
@@ -288,7 +364,7 @@ YouTube Music doesn't tag genres, so Musikava asks [MusicBrainz](https://musicbr
 
 ### Downloads
 
-In the Android, iPhone, Windows and Linux apps: **Download** on a track, album or playlist; the **Offline** tab has them all and they play without a connection.
+In the Android, iPhone, Windows, Linux and macOS apps: **Download** on a track, album or playlist; the **Offline** tab has them all and they play without a connection.
 
 - **Where:** **Settings > Downloads > Pick a folder** (Android: any folder or the SD card; desktop: any folder). iPhone: Musikava's folder in the Files app.
 - **Layout:** `Musikava/<Artist>/<Album>/01 - <Title>.m4a`, a `.m3u8` per playlist, readable by any player. Kept when the app is uninstalled (not on the iPhone).
@@ -350,7 +426,7 @@ Server environment variables, all optional:
 | `PORT` / `HOST` | `4180` / `0.0.0.0` | Where it listens |
 | `MUSIKAVA_AUTH` | | `on`: [accounts](#accounts) |
 | `MUSIKAVA_TRUST_PROXY` | | Behind a reverse proxy: `true` or its addresses (`172.16.0.0/12`) |
-| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | | To reach the internet through a proxy (also for yt-dlp). Without them the Windows and Linux apps use the system's proxy: Windows' settings, a PAC script, or `netsh winhttp set proxy`. HTTP proxies only, not SOCKS |
+| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | | To reach the internet through a proxy (also for yt-dlp). Without them the computer apps use the system's proxy: Windows' settings, `netsh winhttp set proxy`, a PAC script (Electron), the desktop's settings on Linux. HTTP proxies only, not SOCKS |
 | `MUSIKAVA_ALLOWED_ORIGINS` | | Other public addresses, for proxies that rewrite `Host` |
 | `MUSIKAVA_LANG` | `en` | Default language: `en`, `it`, `de`, `fr`, `es`, `pt-BR`, `vi` |
 | `MUSIKAVA_LOCATION` | the system's country, else `US` | Country for YouTube Music results (`IT`, `US`); each account can pick its own in Settings > General > Content country |
@@ -364,7 +440,7 @@ Server environment variables, all optional:
 | `MUSIKAVA_MUSIC_DIR` / `MUSIKAVA_SAVED_DIR` | | [Music files on the server](#music-files-on-the-server): uploads and own files / tracks saved from YouTube |
 | `MUSIKAVA_LASTFM_KEY` | | Last.fm key (Pro), optional |
 | `MUSIKAVA_UPDATE_REPO` | `yourboiava/musikava` | Repository whose builds the server keeps for **Update the app** (empty: off) |
-| `MUSIKAVA_UPDATE_PLATFORMS` | all | Builds the server keeps, comma separated: `android`, `windows`, `windowsLite`, `linux`, `macArm64`, `macX64`, `ios` (e.g. `android,windowsLite`). The others aren't downloaded, and their files are removed |
+| `MUSIKAVA_UPDATE_PLATFORMS` | all | Builds the server keeps, comma separated: `android`, `windows`, `windowsLite`, `linux`, `linuxLite`, `macArm64`, `macX64`, `macLite`, `ios` (e.g. `android,windows`). The others aren't downloaded, and their files are removed. From 1.2 `windowsLite` is the Windows app under the name light apps up to 1.1 look for |
 | `MUSIKAVA_UPDATE_CHANNEL` | `release` | `community`: the `community-build` prerelease, rebuilt on every push to `community` (for a test server) |
 | `YTDLP_CHANNEL` | | `stable` or `nightly`: keeps yt-dlp updated |
 | `YTDLP_EXTRA_ARGS` | | Extra yt-dlp flags (pot provider, cookies) |
@@ -379,7 +455,7 @@ Server environment variables, all optional:
 - **A browser tab doesn't start playing from another device:** browsers need one click on the page after each reload; the tab says **Click to play here**.
 - **Video mode shows the cover instead of a video:** Musikava found no official video for that song. It takes the artist's own upload, or a label's upload titled with the artist and "Official Video"; fan uploads, covers, lyric and live videos are left out, so the song keeps playing as audio.
 - **Something went wrong:** **Settings > Advanced > Export log** saves the last 24 hours of the device (and of the server, for an admin) as a text file, all of it or only warnings and errors. Attach it to the issue.
-- **Android, iPhone and Linux issues:** open an [issue](https://github.com/yourboiava/musikava/issues), with Settings > Android Auto's log for the car.
+- **Android, iPhone, Linux and macOS issues:** open an [issue](https://github.com/yourboiava/musikava/issues), with Settings > Android Auto's log for the car.
 
 ## Development
 
@@ -388,7 +464,8 @@ pnpm install
 pnpm dev                             # server on :4180 and the web app
 pnpm typecheck
 pnpm --filter ./server test
-pnpm --filter musikava-desktop dist         # Windows installer (dist:linux, dist:mac)
+pnpm --filter musikava-desktop-lite dist    # Windows installer (Tauri: Rust and the MSVC tools)
+pnpm --filter musikava-desktop dist:linux   # Electron for Linux (dist:mac for macOS)
 pnpm --filter @musikava/mobile apk          # Android (JDK 21 + Android SDK)
 pnpm --filter @musikava/mobile ipa          # iPhone (Mac with Xcode)
 ```
@@ -397,12 +474,13 @@ pnpm --filter @musikava/mobile ipa          # iPhone (Mac with Xcode)
 |---|---|
 | `server/` | Fastify 5, youtubei.js, yt-dlp: catalog, streams, library (SQLite), accounts, sync |
 | `web/` | React 19, Vite, Tailwind 4, Zustand: the app on every platform (`native/` for the phones, `tv/` for Android TV) |
-| `desktop/` | Electron: Windows, Linux and macOS apps with the server built in |
+| `desktop/` | The computer app's main process (server built in, windows, downloads), run by Electron on Linux and macOS |
+| `desktop-lite/` | Tauri shell that runs `desktop/` in Node with Electron's API stood in for: the Windows app, and the light Linux and macOS apps |
 | `mobile/` | Capacitor 8: Android (Auto, TV) and iOS (CarPlay) |
 
-To profile the light Windows app, start it with `MUSIKAVA_DEBUG_PORT=9333` and open `http://127.0.0.1:9333` in Chrome or Edge (DevTools on the app's page).
+To profile the Windows app, start it with `MUSIKAVA_DEBUG_PORT=9333` and open `http://127.0.0.1:9333` in Chrome or Edge (DevTools on the app's page).
 
-CI (`.github/workflows`) builds the APK, the Windows, Linux and macOS apps and the IPA on every push to `local` and `community`; builds of `community` also go to the `community-build` prerelease. Every API route is in `server/src/app.ts`. To add a language, copy `web/src/i18n/pt.ts`, list it in `web/src/i18n/index.ts` and add the server messages in `server/src/i18n.ts`.
+CI (`.github/workflows`) builds the APK, the Windows app (`windows-lite.yml`), the Linux and macOS apps (Electron, and light in `lite-unix.yml`) and the IPA on every push to `local` and `community`; builds of `community` also go to the `community-build` prerelease. Every API route is in `server/src/app.ts`. To add a language, copy `web/src/i18n/pt.ts`, list it in `web/src/i18n/index.ts` and add the server messages in `server/src/i18n.ts`.
 
 Ideas and bugs for this fork: [Issues](https://github.com/yourboiava/musikava/issues). For the original app: [Musike's](https://github.com/Ernani1234/musike/issues).
 
