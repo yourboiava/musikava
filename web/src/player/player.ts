@@ -5,6 +5,7 @@ import { createAudio } from "../lib/audio";
 import { APP_NAME } from "../lib/brand";
 import { desktop } from "../lib/desktop";
 import { shuffled, varied } from "../lib/format";
+import { findSame, sameSong } from "../../../server/src/sameSong";
 import type { Track } from "../lib/types";
 import { availableNow, isOnline, isPersonal, localSource, PERSONAL, personalTrack, useDownloads } from "../stores/downloads";
 import { useFileMeta } from "../stores/fileMeta";
@@ -1128,11 +1129,16 @@ export const usePlayer = create<PlayerState>((set, get) => {
     return recent.length ? recent[Math.floor(Math.random() * recent.length)]! : null;
   }
 
-  /** Up to 25 tracks of the seed's radio not already in the queue, the ones heard lately spread out. */
+  /**
+   * Up to 25 tracks of the seed's radio not already in the queue, the ones heard lately spread out. Matched by song, not
+   * by id: an album's radio brings back its own songs under another release's id (X&Y's "Fix You" twice).
+   */
   async function radioAfter(seed: Track): Promise<Track[]> {
-    const known = new Set(get().queue.map((t) => t.id));
+    const queue = get().queue;
     const heard = new Set(useLibrary.getState().history.map((t) => t.id));
-    return varied((await api.radio(seed.id)).filter((t) => !known.has(t.id)), heard, 1).slice(0, 25);
+    const fresh: Track[] = [];
+    for (const t of await api.radio(seed.id)) if (!findSame(queue, t) && !findSame(fresh, t)) fresh.push(t);
+    return varied(fresh, heard, 1).slice(0, 25);
   }
 
   const appendToQueue = (more: Track[]) =>
@@ -1764,7 +1770,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       get().playList([track], 0);
       try {
         const heard = new Set(useLibrary.getState().history.map((t) => t.id));
-        const related = varied((await api.radio(track.id)).filter((t) => t.id !== track.id), heard);
+        const related = varied((await api.radio(track.id)).filter((t) => !sameSong(t, track)), heard);
         const r = elsewhere();
         // The other device gets the song first, then this (one connection, in order).
         if (r) return r.setUpcoming(related);
@@ -1785,7 +1791,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (r) return r.startRadio(track);
       try {
         const heard = new Set(useLibrary.getState().history.map((t) => t.id));
-        const related = varied((await api.radio(track.id)).filter((t) => t.id !== track.id), heard);
+        const related = varied((await api.radio(track.id)).filter((t) => !sameSong(t, track)), heard);
         const s = get();
         const current = s.queue[s.index];
         // The radio playlist: the tracks as queued, in the radio's order (made here, by the device that plays the
