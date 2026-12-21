@@ -389,9 +389,11 @@ function useProxy(): Promise<void> {
   return proxied;
 }
 
-async function launch() {
+/** `opened`: called once the splash is up (relaunch closes the old window then, never leaving none). */
+async function launch(opened?: () => void) {
   await useProxy();
   const splash = createSplash();
+  opened?.();
   const remote = readSettings().server;
   if (remote) {
     // A Musikava server: its pages, its library and its music. Nothing to start here.
@@ -512,10 +514,12 @@ ipcMain.on("musikava:lang", (_event, next: unknown) => {
 
 /** Starts over with what settings.json says (this computer, or a server), in place of the window that asked. */
 function relaunch(from: BrowserWindow | null) {
-  // Open the new splash before closing the old one, or "window-all-closed" would quit the app.
-  void launch();
-  from?.destroy();
-  if (from === mainWindow) mainWindow = null;
+  // The old window closes once the new splash is open (launch waits for the proxy first): with no window between
+  // them, "window-all-closed" would quit the app.
+  void launch(() => {
+    from?.destroy();
+    if (from === mainWindow) mainWindow = null;
+  });
 }
 
 ipcMain.on("musikava:retry", (event) => relaunch(BrowserWindow.fromWebContents(event.sender)));
@@ -550,6 +554,23 @@ const lanAddresses = () =>
     .filter((i) => !!i && i.family === "IPv4" && !i.internal)
     .map((i) => i!.address);
 
+/** Network cards of virtual machines (VMware, VirtualBox, Hyper-V), by the start of their MAC address. */
+const VIRTUAL_MAC = /^(00:50:56|00:0c:29|00:05:69|08:00:27|0a:00:27|00:15:5d):/i;
+
+/**
+ * The addresses Settings tells phones to type: the home network's. Not VPN tunnels (no MAC address), virtual machines'
+ * networks, or addresses with no network behind them (169.254); a 192.168 one, the usual home network, before the rest
+ * (a work VPN's 10.x). The certificate still names them all (lanAddresses), so any of them works.
+ */
+function homeAddresses(): string[] {
+  const real = Object.values(networkInterfaces())
+    .flat()
+    .filter((i) => !!i && i.family === "IPv4" && !i.internal && !i.address.startsWith("169.254.") && !/^(00:){5}00$/.test(i.mac) && !VIRTUAL_MAC.test(i.mac))
+    .map((i) => i!.address);
+  const home = real.filter((ip) => ip.startsWith("192.168."));
+  return home.length ? home : real.length ? real : lanAddresses();
+}
+
 const tlsDir = () => path.join(userData, "tls");
 
 /** The home network server's key and certificate (userData/tls), made the first time and kept: its fingerprint stays. */
@@ -578,7 +599,7 @@ ipcMain.handle("musikava:hosting-info", (event) => {
   } catch {
     /* not made yet */
   }
-  return { on, port: HOSTING_PORT, addresses: on ? lanAddresses().map((ip) => `https://${ip}:${HOSTING_PORT}`) : [], fingerprint };
+  return { on, port: HOSTING_PORT, addresses: on ? homeAddresses().map((ip) => `https://${ip}:${HOSTING_PORT}`) : [], fingerprint };
 });
 
 /** Turns it on or off: the server starts again (with accounts on, the owner is made in the window). */
