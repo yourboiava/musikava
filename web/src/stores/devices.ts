@@ -279,11 +279,19 @@ export const useDevices = create<DevicesState>((set, get) => {
       /* this session only */
     }
   };
+  /**
+   * A device that took this one's track says it played when this one did: the two times, each passed on through the
+   * server, come out a few milliseconds apart. Played after this one means after by more than this, or a device paused
+   * here took back its own track from one that took it, at the older place it was taken at (the song went back).
+   */
+  const SAME_PLAY_MS = 2000;
+  /** The device this one last took its track from (its queue, coming after, is taken again with the track). */
+  let takenFrom: string | null = null;
   const catchUp = (devices: Device[]) => {
     const p = usePlayer.getState();
     if (p.status === "playing" || p.status === "loading") return;
     const latest = devices
-      .filter((d) => d.id !== me && d.state?.track && d.state.playedAt > mineAt)
+      .filter((d) => d.id !== me && d.state?.track && d.state.playedAt > mineAt + SAME_PLAY_MS)
       .sort((a, b) => b.state!.playedAt - a.state!.playedAt)[0];
     const s = latest?.state;
     if (!latest || !s?.track) return;
@@ -292,6 +300,7 @@ export const useDevices = create<DevicesState>((set, get) => {
     let index = known ? s.index - known.offset : 0;
     if (queue[index]?.id !== s.track.id) index = Math.max(0, queue.findIndex((t) => t.id === s.track!.id));
     markMine(s.playedAt);
+    takenFrom = latest.id;
     // Already the same here (taken from it, or it from here): nothing to do, nor to report back (no ping-pong).
     const position = positionOf(s);
     if (p.queue[p.index]?.id === s.track.id && Math.abs(p.position - position) < 3) return;
@@ -760,7 +769,7 @@ export const useDevices = create<DevicesState>((set, get) => {
         queues.set(m.device, { tracks: m.queue, offset: m.offset ?? 0 });
         // Its queue came after its state: taken again with the whole queue, not just the track.
         const d = lastDevices.find((x) => x.id === m.device);
-        if (d?.state && d.state.playedAt === mineAt) markMine(d.state.playedAt - 1);
+        if (d?.state && d.id === takenFrom && Math.abs(d.state.playedAt - mineAt) <= SAME_PLAY_MS) markMine(d.state.playedAt - SAME_PLAY_MS - 1);
         settle();
       } else if (m.type === "pong") {
         serverPongs = true;
@@ -851,7 +860,10 @@ export const useDevices = create<DevicesState>((set, get) => {
       unsubscribe = usePlayer.subscribe((s, prev) => {
         if (s.queue !== prev.queue || s.index !== prev.index) reportQueue();
         // Played here (or another track here): this device is the latest, until another plays after it.
-        if ((s.status === "playing" && prev.status !== "playing") || (s.status === "playing" && s.index !== prev.index)) markMine(Date.now());
+        if ((s.status === "playing" && prev.status !== "playing") || (s.status === "playing" && s.index !== prev.index)) {
+          markMine(Date.now());
+          takenFrom = null;
+        }
         if (
           s.index !== prev.index ||
           s.queue !== prev.queue ||
