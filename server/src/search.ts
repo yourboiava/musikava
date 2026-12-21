@@ -5,17 +5,19 @@ import type { Track } from "./types.js";
 import { ALBUM_ID, ARTIST_ID, HttpError, VIDEO_ID } from "./types.js";
 import { ytdlpSearch } from "./ytdlp.js";
 
-// One session per language: YouTube Music words its own texts (genre names, artist bios) in the session's language.
+// One session per language and country: YouTube Music words its own texts (genre names, artist bios) in the session's
+// language, and picks charts and shelves by its country (which Settings can change: region.ts).
 const clients = new Map<string, Promise<Innertube>>();
 
 function yt(hl: string): Promise<Innertube> {
-  let client = clients.get(hl);
+  const key = `${hl}|${config.location}`;
+  let client = clients.get(key);
   if (!client) {
     client = Innertube.create({ retrieve_player: false, lang: hl, location: config.location, fetch: config.fetch }).catch((err) => {
-      clients.delete(hl);
+      clients.delete(key);
       throw err;
     });
-    clients.set(hl, client);
+    clients.set(key, client);
   }
   return client;
 }
@@ -29,7 +31,7 @@ export async function withClient<T>(fn: (yt: Innertube) => Promise<T>, lang?: La
   try {
     return await fn(await yt(hl));
   } catch {
-    clients.delete(hl);
+    clients.delete(`${hl}|${config.location}`);
     return fn(await yt(hl));
   }
 }

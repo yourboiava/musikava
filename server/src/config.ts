@@ -93,7 +93,8 @@ export const config = {
   appLang: appLangOf(process.env.MUSIKAVA_LANG),
   /** YouTube Music language when a request doesn't say (the app always does). */
   lang: youtubeHl(appLangOf(process.env.MUSIKAVA_LANG)),
-  location: process.env.MUSIKAVA_LOCATION ?? "BR",
+  /** YouTube Music's country: MUSIKAVA_LOCATION, else the system's (a choice in Settings wins over both: region.ts). */
+  location: process.env.MUSIKAVA_LOCATION ?? systemRegion(),
   /** Last.fm API key (free, last.fm/api/account/create): genres in the statistics, genre pages, radio between genres. */
   lastfmKey: (process.env.MUSIKAVA_LASTFM_KEY ?? "").trim(),
   /** Tests only: a stand-in for Last.fm's API. */
@@ -101,6 +102,17 @@ export const config = {
   /** HTTP for youtubei.js; the platform's own fetch here (the Android app passes its native one). */
   fetch: undefined as typeof fetch | undefined,
 };
+
+/** The system's country ("it-IT", or "it" alone, gives "IT"); "US" when the system doesn't say. */
+function systemRegion(): string {
+  try {
+    const region = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale).maximize().region;
+    if (region && /^[A-Z]{2}$/.test(region)) return region;
+  } catch {
+    /* no Intl data */
+  }
+  return "US";
+}
 
 function trustProxy(v: string): boolean | string[] {
   const list = v.split(",").map((s) => s.trim()).filter(Boolean);

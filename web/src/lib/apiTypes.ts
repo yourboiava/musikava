@@ -216,6 +216,13 @@ export interface SystemJob {
   log: string[];
 }
 
+export interface RegionInfo {
+  /** Two letters: "IT". */
+  region: string;
+  /** Chosen in Settings, rather than the default. */
+  chosen: boolean;
+}
+
 export interface SystemInfo {
   ytdlp: {
     path: string | null;
@@ -464,6 +471,10 @@ export interface MusikavaApi {
   removeRecent(kind: RecentKind, id: string): Promise<RecentItem[]>;
   clearRecent(): Promise<RecentItem[]>;
 
+  /** The country of YouTube Music's content (charts, Home, search): the server's, or the phone's on its own. */
+  region(): Promise<RegionInfo>;
+  /** Changes it (admins); null goes back to the default (MUSIKAVA_LOCATION, or the system's country). */
+  setRegion(region: string | null): Promise<RegionInfo>;
   system(): Promise<SystemInfo>;
   updateYtdlp(channel: Channel): Promise<SystemJob>;
   /** Ends the server for its container to start it again (admins; see SystemInfo.restartable). */

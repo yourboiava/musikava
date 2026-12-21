@@ -54,6 +54,7 @@ import { podcast, searchPodcasts } from "../../../server/src/podcasts";
 import { discover } from "../../../server/src/profile";
 import { findVideoFor, radio, search, suggestions } from "../../../server/src/search";
 import { HttpError, MIX_ID, VIDEO_ID } from "../../../server/src/types";
+import { config } from "../../../server/src/config";
 import { githubFiles } from "../../../server/src/appReleases";
 import { getLang, getT } from "../i18n";
 import { ApiError, type CarSettings, type Connection, type DownloadsBackend, type MusikavaApi, type ProfileSettings, type ServerLink, type SystemInfo } from "../lib/apiTypes";
@@ -96,6 +97,11 @@ const readLocal = (k: string) => {
   }
 };
 setLastfmKey(readLocal(LASTFM_KEY));
+// The country chosen in Settings, over the phone's own (shims/config.ts).
+const REGION_KEY = "musikava:region";
+const phoneRegion = config.location;
+const savedRegion = readLocal(REGION_KEY);
+if (savedRegion && /^[A-Z]{2}$/.test(savedRegion)) config.location = savedRegion;
 useLastfmShelf({
   load: () => JSON.parse(readLocal(LASTFM_SHELF) ?? "[]") as [string, { at: number; value: string }][],
   save: (entries) => localStorage.setItem(LASTFM_SHELF, JSON.stringify(entries)),
@@ -408,6 +414,14 @@ function phoneApi(lib: library.LibraryStore, keys: EngineKeys = PHONE_KEYS): Mus
       return lib.importLibrary(b.library, mode);
     }),
 
+  region: async () => ({ region: config.location, chosen: readLocal(REGION_KEY) !== null }),
+  setRegion: async (region) => {
+    if (region !== null && !/^[A-Z]{2}$/.test(region)) throw new ApiError(400, tr(getLang(), msg("invalidRegion")));
+    if (region === null) localStorage.removeItem(REGION_KEY);
+    else localStorage.setItem(REGION_KEY, region);
+    config.location = region ?? phoneRegion;
+    return { region: config.location, chosen: region !== null };
+  },
   system: async () => SYSTEM,
   updateYtdlp: async () => {
     throw new ApiError(400, "yt-dlp isn't used on this device.");

@@ -17,6 +17,7 @@ import {
   type PlayLog,
   type Prepared,
   type ProfileSettings,
+  type RegionInfo,
   type SystemInfo,
   type SystemJob,
   type TopRange,
@@ -286,6 +287,8 @@ export function httpBackend(opts: HttpBackendOptions) {
     importLibrary: (backup: unknown, mode: "merge" | "replace") =>
       request<ImportResult>("/api/library/import", { method: "POST", json: { backup, mode } }),
 
+    region: () => request<RegionInfo>("/api/region"),
+    setRegion: (region: string | null) => request<RegionInfo>("/api/region", { method: "PUT", json: { region } }),
     system: () => request<SystemInfo>("/api/system"),
     updateYtdlp: (channel: Channel) => request<SystemJob>("/api/system/ytdlp", { method: "POST", json: { channel } }),
     restartServer: () => request<unknown>("/api/system/restart", { method: "POST" }).then(() => {}),

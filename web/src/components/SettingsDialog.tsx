@@ -26,6 +26,7 @@ import { useSystem } from "../stores/system";
 import { toast, useUi, type SettingsTab } from "../stores/ui";
 import { exportLogs } from "../lib/logs";
 import { AccountSection } from "./AccountSection";
+import { RegionSection } from "./RegionSection";
 import { ServerSection } from "./ServerSection";
 import { AppUpdateSection } from "./AppUpdateSection";
 import { BackupSection } from "./BackupSection";
@@ -204,6 +205,7 @@ export function SettingsDialog() {
                 options={LANGUAGES.map(({ id, name }): [Lang, ReactNode] => [id, <span lang={id}>{name}</span>])}
               />
             </section>
+            {canManage && <RegionSection />}
             <ShareSection />
             <AppUpdateSection />
             <SupportSection />

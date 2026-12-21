@@ -1,15 +1,24 @@
 import { useEffect, useState } from "react";
+import { create } from "zustand";
 
 export type Remote<T> = { status: "loading" } | { status: "ok"; data: T } | { status: "error"; message: string };
 
 // Session memo, so going back from an artist to its genre shows the page instantly.
 const memo = new Map<string, unknown>();
 const MEMO_LIMIT = 60;
+const useEpoch = create(() => ({ n: 0 }));
+
+/** Every page loads again, the ones on screen included: what the server answers changed (the content's country). */
+export function reloadRemote(): void {
+  memo.clear();
+  useEpoch.setState((s) => ({ n: s.n + 1 }));
+}
 
 /** Loads `key` once per session; `retry` refetches after an error. */
 export function useRemote<T>(key: string, load: (signal: AbortSignal) => Promise<T>): Remote<T> & { retry: () => void } {
   const [state, setState] = useState<Remote<T>>(() => (memo.has(key) ? { status: "ok", data: memo.get(key) as T } : { status: "loading" }));
   const [attempt, setAttempt] = useState(0);
+  const epoch = useEpoch((s) => s.n);
 
   useEffect(() => {
     if (memo.has(key)) return setState({ status: "ok", data: memo.get(key) as T });
@@ -23,7 +32,7 @@ export function useRemote<T>(key: string, load: (signal: AbortSignal) => Promise
       })
       .catch((e: Error) => e.name !== "AbortError" && setState({ status: "error", message: e.message }));
     return () => ctrl.abort();
-  }, [key, attempt]);
+  }, [key, attempt, epoch]);
 
   return { ...state, retry: () => setAttempt((n) => n + 1) };
 }

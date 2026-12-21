@@ -1087,13 +1087,14 @@ async function songsOfArtists(cards: ArtistCard[], lang: Lang): Promise<Track[]>
   return uniqueTracks(roundRobin(lists));
 }
 
-const homeFeed = cached(15 * MINUTE, async (lang): Promise<HomeFeed> => {
-  const l = lang as Lang;
+// Keyed by language and country ("it|IT"): a country chosen in Settings shows at once.
+const homeFeed = cached(15 * MINUTE, async (key): Promise<HomeFeed> => {
+  const [l, location] = key.split("|") as [Lang, string];
   const sections: HomeSection[] = [];
   const [homePage, releasesPage, ownCharts, worldCharts, moodShelves] = await Promise.all([
     withClient((yt) => browse(yt, { browseId: "FEmusic_home" }), l).catch(() => null),
     withClient((yt) => browse(yt, { browseId: "FEmusic_new_releases_albums" }), l).catch(() => null),
-    chartShelves(config.location, l),
+    chartShelves(location, l),
     chartShelves(WORLD_CHART, l),
     moodSections(l).catch(() => [] as HomeSection[]),
   ]);
@@ -1139,7 +1140,7 @@ const homeFeed = cached(15 * MINUTE, async (lang): Promise<HomeFeed> => {
 
   // YouTube's own titles ("Top artists", "Video charts") say what the chart is, not where: the region is added.
   for (const [code, charts, songs] of [
-    [config.location, ownCharts, ownSongs],
+    [location, ownCharts, ownSongs],
     [WORLD_CHART, worldCharts, worldSongs],
   ] as const) {
     const region = regionName(code, l);
@@ -1156,7 +1157,7 @@ const homeFeed = cached(15 * MINUTE, async (lang): Promise<HomeFeed> => {
   return { sections };
 });
 
-export const home = (lang: Lang) => homeFeed(lang);
+export const home = (lang: Lang) => homeFeed(`${lang}|${config.location}`);
 
 // ---- Weekly Mix -------------------------------------------------------------------------------------------------
 
