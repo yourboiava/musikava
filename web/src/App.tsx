@@ -5,7 +5,7 @@ import { RoomAddDialog, RoomsDialog } from "./components/Rooms";
 import { AddToPlaylistDialog, ForgetDialog, RadioReplaceDialog, ShareDialog, ShortcutsDialog } from "./components/Dialogs";
 import { DownloadDialog } from "./components/Downloads";
 import { GenreRadioDialog } from "./components/GenreRadioDialog";
-import { MiniPlayer, TabBar, useActiveTab, useTabsBeside, useTabSwipe } from "./components/MobileChrome";
+import { MiniPlayer, TabBar, tabScrollOf, useActiveTab, useTabsBeside, useTabSwipe } from "./components/MobileChrome";
 import { NowPlayingSheet, PanelDrawer, SidePanel } from "./components/NowPlaying";
 import { LyricsPage } from "./components/Lyrics";
 import { PlayerBar } from "./components/PlayerBar";
@@ -243,12 +243,14 @@ export default function App() {
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
 
-  // New page, back to the top; Back and Forward return to where it was (the sheet hash is not a page change).
+  // New page, back to the top; Back and Forward return to where it was (the sheet hash is not a page change). Another
+  // tab (swiped to, or tapped on the bar) is where it was left: phones keep each tab's place (MobileChrome).
   // A layout effect, so the scroll the old page's removal causes is already filed under the new entry.
   useLayoutEffect(() => {
     entryKey.current = location.key;
     const saved = navigationType === "POP" ? scrollMemo.current.get(location.key) : undefined;
-    main.current?.scrollTo({ top: 0 });
+    const turned = (location.state as { tabTurn?: boolean } | null)?.tabTurn ? tabScrollOf(location.pathname) : 0;
+    main.current?.scrollTo({ top: turned });
     // Pages that keep their data (genre, artist) render in full right away, so one frame is enough.
     if (saved) requestAnimationFrame(() => main.current?.scrollTo({ top: saved }));
   }, [location.pathname]);
@@ -291,7 +293,7 @@ export default function App() {
                   // in); their tops line up with what shows of the page as a swipe starts.
                   <div
                     key={path}
-                    data-tab-side
+                    data-tab-side={path}
                     inert
                     aria-hidden="true"
                     className="absolute h-dvh overflow-hidden"

@@ -86,6 +86,10 @@ function stopSwiping(track: HTMLElement | null) {
 const tabAt = (path: string, exact: boolean) =>
   tabs.find((x) => path === x.to || (!exact && !x.end && path.startsWith(`${x.to}/`)))?.to;
 
+/** Where each tab's own page was scrolled to, last time it was the page: a tab swiped or tapped to comes back there. */
+const tabScroll = new Map<string, number>();
+export const tabScrollOf = (tab: string): number => tabScroll.get(tab) ?? 0;
+
 /** The tab each history entry belongs to, and the last one shown: a page opened from a tab stays that tab's. */
 const tabOfEntry = new Map<string, string>();
 let lastTab: string | undefined;
@@ -131,8 +135,19 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
   const active = useActiveTab();
   const location = useLocation();
   const navigate = useNavigate();
-  const here = useRef({ shown, active, navigate });
-  here.current = { shown, active, navigate };
+  const here = useRef({ shown, active, navigate, pathname: location.pathname });
+  here.current = { shown, active, navigate, pathname: location.pathname };
+  // Each tab's place, while its own page is the page (not a page opened from it).
+  useEffect(() => {
+    const el = page.current;
+    if (!on || !el) return;
+    const scrolled = () => {
+      const tab = tabAt(here.current.pathname, true);
+      if (tab) tabScroll.set(tab, el.scrollTop);
+    };
+    el.addEventListener("scroll", scrolled, { passive: true });
+    return () => el.removeEventListener("scroll", scrolled);
+  }, [on, page]);
   // The page sits in the middle of three screens' widths (App: the tab on the left, the page, the tab on the right),
   // and the page area is scrolled sideways to it: on each new page (a tab swiped in is now the middle one), and when
   // the screen turns or resizes. Before it's drawn, so nothing shows of the move.
@@ -208,6 +223,8 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
         if (t) {
           // The tabs beside line up with what shows of the page: their tops next to it, wherever it's scrolled to.
           t.style.setProperty("--tab-side-top", `${el.scrollTop}px`);
+          // Each shows where it was left (scrolled inside its clip), as it will be once it's the page.
+          for (const side of t.querySelectorAll<HTMLElement>(":scope > [data-tab-side]")) side.scrollTop = tabScrollOf(side.dataset.tabSide ?? "");
           t.dataset.swiping = "";
           pinRainbow(t, el.getBoundingClientRect().left);
         }
@@ -236,7 +253,7 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
       slide(-side * width, () => {
         // The tab beside is in view: it becomes the page, as it is, and the middle one (the layout effect above).
         busy = false;
-        here.current.navigate(to);
+        here.current.navigate(to, { state: { tabTurn: true } });
       });
     };
     const cancel = () => {
@@ -277,6 +294,8 @@ export function TabBar() {
             <li key={to}>
               <Link
                 to={to}
+                // Another tab comes back where it was left (its own tab tapped again stays as it is).
+                state={isActive ? undefined : { tabTurn: true }}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
