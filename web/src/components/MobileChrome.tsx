@@ -1,6 +1,6 @@
 import { BooksIcon, BroadcastIcon, MicrophoneStageIcon, CloudArrowDownIcon, HouseIcon, MagnifyingGlassIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { cn } from "../lib/format";
 import { useT } from "../i18n";
 import { NOW_PLAYING_HASH, paths } from "../lib/routes";
@@ -51,34 +51,57 @@ function swipesItself(target: EventTarget | null, page: HTMLElement): boolean {
   return false;
 }
 
-/** A tab's root path, when `path` is one exactly (Home is "/"); else null. */
-export function tabRoot(path: string): string | null {
-  return tabs.some((x) => x.to === path) ? path : null;
+/** The tab whose address `path` is exactly (Home is "/"), or one it lies under ("/profile/stats": Profile). */
+const tabAt = (path: string, exact: boolean) =>
+  tabs.find((x) => path === x.to || (!exact && !x.end && path.startsWith(`${x.to}/`)))?.to;
+
+/** The tab each history entry belongs to, and the last one shown: a page opened from a tab stays that tab's. */
+const tabOfEntry = new Map<string, string>();
+let lastTab: string | undefined;
+
+/**
+ * The tab a page belongs to: a tab's own page is that tab; any other page (a Daily Mix, an album, a playlist) the tab it
+ * was opened from, so the bar keeps it lit and swipes go on from it. Back and Forward find each entry's tab again.
+ */
+export function useActiveTab(): string {
+  const { pathname, key } = useLocation();
+  const tab = tabAt(pathname, true) ?? tabOfEntry.get(key) ?? lastTab ?? tabAt(pathname, false) ?? paths.home;
+  tabOfEntry.set(key, tab);
+  lastTab = tab;
+  return tab;
 }
 
-/** The tab beside the page shown, drawn next to it while a swipe moves it (App renders it). */
-export interface TabPeek {
-  path: string;
-  /** Its side: -1 left, 1 right. */
-  side: -1 | 1;
-  /** Where the page is scrolled to and how tall it shows, so the tab beside shows its top beside it. */
-  top: number;
-  height: number;
+/** The tabs before and after `tab` on the bar, round: Home's left is Profile. None when `tab` isn't on it. */
+function besideOf(shown: readonly { to: string }[], tab: string): [string, string] | null {
+  const at = shown.findIndex((x) => x.to === tab);
+  if (at < 0 || shown.length < 3) return null;
+  return [shown[(at + shown.length - 1) % shown.length].to, shown[(at + 1) % shown.length].to];
 }
 
 /**
- * Phones: a sideways swipe on a tab's page goes to the tab beside it, as on the bar: to the right the tab on the left,
- * to the left the one on the right. One movement, like turning a page: the tab beside is drawn next to the page
- * (`onPeek`, App renders it in `track`), both follow the finger, and let go far enough (or flicked) they slide the
- * rest of the way; the tab beside then stays as it is, now the page (App keeps it mounted: nothing loads again).
- * Pages that aren't a tab (an album, an artist) and swipes on rows and shelves stay as they are.
+ * Phones: the tabs on either side of the one shown, kept rendered beside the page (App draws them, `data-tab-side`) so a
+ * swipe brings one in already loaded.
  */
-export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObject<HTMLElement | null>, onPeek: (p: TabPeek | null) => void, on: boolean) {
+export function useTabsBeside(on: boolean): [string, string] | null {
   const shown = useShownTabs();
+  const active = useActiveTab();
+  return on ? besideOf(shown, active) : null;
+}
+
+/**
+ * Phones: a sideways swipe on a page goes to the tab beside its tab, as on the bar: to the right the tab on the left,
+ * to the left the one on the right, round from one end to the other. One movement, like turning a page: the tabs
+ * beside are already drawn next to the page (App, `useTabsBeside`), both follow the finger, and let go far enough (or
+ * flicked) they slide the rest of the way; the tab beside then stays as it is, now the page (nothing loads again).
+ * Swipes on rows and shelves stay theirs.
+ */
+export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObject<HTMLElement | null>, on: boolean) {
+  const shown = useShownTabs();
+  const active = useActiveTab();
   const location = useLocation();
   const navigate = useNavigate();
-  const here = useRef({ shown, path: location.pathname, navigate, onPeek });
-  here.current = { shown, path: location.pathname, navigate, onPeek };
+  const here = useRef({ shown, active, navigate });
+  here.current = { shown, active, navigate };
   /** A turn let go and navigated: once the address changes, the page is the tab that was beside. */
   const turned = useRef(false);
   useLayoutEffect(() => {
@@ -88,19 +111,19 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
     if (t) {
       t.style.transition = "none";
       t.style.left = "";
+      t.style.removeProperty("--tab-side-top");
     }
-    here.current.onPeek(null);
   }, [location.pathname, track]);
   useEffect(() => {
     const el = page.current;
     if (!on || !el) return;
     /** The tab beside this page's, to the left (-1) or right (1). */
     const beside = (dir: -1 | 1) => {
-      const { shown, path } = here.current;
-      const at = shown.findIndex((x) => (x.end ? path === x.to : path === x.to || path.startsWith(`${x.to}/`)));
-      return at < 0 ? undefined : shown[at + dir];
+      const { shown, active } = here.current;
+      const both = besideOf(shown, active);
+      return both ? both[dir < 0 ? 0 : 1] : undefined;
     };
-    let g: { x: number; y: number; lastX: number; lastAt: number; speed: number; sideways: boolean | null; side: -1 | 1 | 0 } | null = null;
+    let g: { x: number; y: number; lastX: number; lastAt: number; speed: number; sideways: boolean | null } | null = null;
     let busy = false;
     const place = (x: number, ms = 0) => {
       const t = track.current;
@@ -110,21 +133,20 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
       t.style.transition = ms ? `left ${ms}ms ${TAB_EASE}` : "none";
       t.style.left = x ? `${x}px` : "";
     };
-    // A transform makes the page the frame of its fixed children: only while it moves.
     const done = () => {
       const t = track.current;
       if (t) {
         t.style.transition = "";
         t.style.left = "";
+        t.style.removeProperty("--tab-side-top");
       }
-      here.current.onPeek(null);
       busy = false;
     };
     const down = (e: TouchEvent) => {
       const p = e.touches[0];
       g =
         !busy && e.touches.length === 1 && p.clientX > TAB_SWIPE_EDGE && p.clientX < window.innerWidth - TAB_SWIPE_EDGE && !swipesItself(e.target, el)
-          ? { x: p.clientX, y: p.clientY, lastX: p.clientX, lastAt: e.timeStamp, speed: 0, sideways: null, side: 0 }
+          ? { x: p.clientX, y: p.clientY, lastX: p.clientX, lastAt: e.timeStamp, speed: 0, sideways: null }
           : null;
     };
     const move = (e: TouchEvent) => {
@@ -136,6 +158,8 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
         if (Math.abs(dx) < TAB_SWIPE_START && Math.abs(dy) < TAB_SWIPE_START) return;
         g.sideways = Math.abs(dx) > Math.abs(dy) * 1.2;
         if (!g.sideways) return void (g = null);
+        // The tabs beside line up with what shows of the page: their tops next to it, wherever it's scrolled to.
+        track.current?.style.setProperty("--tab-side-top", `${el.scrollTop}px`);
       }
       // Sideways: the page, not a scroll.
       if (e.cancelable) e.preventDefault();
@@ -143,15 +167,8 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
       if (dt > 0) g.speed = (p.clientX - g.lastX) / dt;
       g.lastX = p.clientX;
       g.lastAt = e.timeStamp;
-      const side: -1 | 1 = dx > 0 ? -1 : 1;
-      const to = beside(side);
-      // The tab that way drawn beside the page (once per side).
-      if (to && g.side !== side) {
-        g.side = side;
-        here.current.onPeek({ path: to.to, side, top: el.scrollTop, height: el.clientHeight });
-      }
       // No tab that way: it gives a little, as at the end of a list.
-      place(to ? dx : dx / 4);
+      place(beside(dx > 0 ? -1 : 1) ? dx : dx / 4);
     };
     const back = () => {
       place(0, TAB_SLIDE_MS);
@@ -173,7 +190,7 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
         // The tab beside is where the page was: it becomes the page, as it is (see the layout effect above).
         turned.current = true;
         busy = false;
-        here.current.navigate(to.to);
+        here.current.navigate(to);
       }, TAB_SLIDE_MS);
     };
     const cancel = () => {
@@ -198,6 +215,7 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
 export function TabBar() {
   const t = useT();
   const shown = useShownTabs();
+  const active = useActiveTab();
   return (
     <nav
       data-rb-bar
@@ -206,33 +224,31 @@ export function TabBar() {
     >
       {/* Music, podcasts and live streams side by side: as many columns as tabs, labels smaller past five. */}
       <ul className={cn("mx-auto grid h-16 max-w-xl", shown.length > 5 && "[&_a]:text-[10px]")} style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
-        {shown.map(({ to, key, Icon, end }) => (
-          <li key={to}>
-            <NavLink
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                cn(
+        {shown.map(({ to, key, Icon }) => {
+          // Lit for its own page and for those opened from it (a Daily Mix from Home), not by the address alone.
+          const isActive = to === active;
+          return (
+            <li key={to}>
+              <Link
+                to={to}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
                   "relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
                   isActive ? "text-fg" : "text-fg-3",
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    className={cn(
-                      "absolute top-0 h-[3px] w-8 rounded-b-full bg-accent transition-transform duration-300 ease-out-expo",
-                      isActive ? "scale-x-100" : "scale-x-0",
-                    )}
-                  />
-                  <Icon size={24} weight={isActive ? "fill" : "regular"} />
-                  {t.nav[key]}
-                </>
-              )}
-            </NavLink>
-          </li>
-        ))}
+                )}
+              >
+                <span
+                  className={cn(
+                    "absolute top-0 h-[3px] w-8 rounded-b-full bg-accent transition-transform duration-300 ease-out-expo",
+                    isActive ? "scale-x-100" : "scale-x-0",
+                  )}
+                />
+                <Icon size={24} weight={isActive ? "fill" : "regular"} />
+                {t.nav[key]}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );

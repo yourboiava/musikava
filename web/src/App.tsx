@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AutoplayPrompt, DevicesDialog } from "./components/Devices";
 import { RoomAddDialog, RoomsDialog } from "./components/Rooms";
 import { AddToPlaylistDialog, ForgetDialog, RadioReplaceDialog, ShareDialog, ShortcutsDialog } from "./components/Dialogs";
 import { DownloadDialog } from "./components/Downloads";
 import { GenreRadioDialog } from "./components/GenreRadioDialog";
-import { MiniPlayer, TabBar, tabRoot, useTabSwipe, type TabPeek } from "./components/MobileChrome";
+import { MiniPlayer, TabBar, useActiveTab, useTabsBeside, useTabSwipe } from "./components/MobileChrome";
 import { NowPlayingSheet, PanelDrawer, SidePanel } from "./components/NowPlaying";
 import { LyricsPage } from "./components/Lyrics";
 import { PlayerBar } from "./components/PlayerBar";
@@ -117,8 +117,10 @@ export default function App() {
   useShortcuts();
   // Phones: a sideways swipe on a tab's page goes to the tab beside it.
   const track = useRef<HTMLDivElement>(null);
-  const [peek, setPeek] = useState<TabPeek | null>(null);
-  useTabSwipe(main, track, setPeek, touch && !isMd);
+  const swipes = touch && !isMd;
+  useTabSwipe(main, track, swipes);
+  const activeTab = useActiveTab();
+  const besideTabs = useTabsBeside(swipes);
 
   useEffect(() => {
     void loadLibrary();
@@ -267,7 +269,7 @@ export default function App() {
         <main
           ref={main}
           className={cn(
-            "scroll-area relative min-w-0 flex-1 overflow-y-auto md:rounded-[20px] md:bg-surface-1 md:ring-1 md:ring-line",
+            "scroll-area relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto md:rounded-[20px] md:bg-surface-1 md:ring-1 md:ring-line",
             hasTrack ? "pb-[calc(152px+env(safe-area-inset-bottom))]" : "pb-[calc(88px+env(safe-area-inset-bottom))]",
             "md:pb-0",
           )}
@@ -276,21 +278,26 @@ export default function App() {
             <Navigate to={legacy} replace />
           ) : (
             <div ref={track} className="relative">
-              <div key={tabRoot(location.pathname) ?? "page"}>
-                <AppRoutes />
-              </div>
-              {peek && tabRoot(peek.path) !== tabRoot(location.pathname) && (
-                // The tab beside, while a swipe moves the page: its top, next to what shows of the page. Let go, it
-                // becomes the page (same key), as it is.
-                <div
-                  key={peek.path}
-                  inert
-                  aria-hidden="true"
-                  className="absolute overflow-hidden"
-                  style={{ top: peek.top, height: peek.height, left: `${peek.side * 100}%`, right: `${-peek.side * 100}%` }}
-                >
-                  <AppRoutes location={peek.path} />
-                </div>
+              {/* One list, keyed by tab, so a tab swiped in becomes the page as it is (and the page left stays beside). */}
+              {[activeTab, ...(besideTabs ?? [])].map((path, i) =>
+                i === 0 ? (
+                  // The page, keyed by its tab: a page opened from Home (a Daily Mix) is still Home's.
+                  <div key={path}>
+                    <AppRoutes />
+                  </div>
+                ) : (
+                  // The tabs on either side, rendered all along off the screen (loaded before a swipe brings one
+                  // in); their tops line up with what shows of the page as a swipe starts.
+                  <div
+                    key={path}
+                    inert
+                    aria-hidden="true"
+                    className="absolute h-dvh overflow-hidden"
+                    style={{ top: "var(--tab-side-top, 0px)", left: i === 1 ? "-100%" : "100%", right: i === 1 ? "100%" : "-100%" }}
+                  >
+                    <AppRoutes location={path} />
+                  </div>
+                ),
               )}
             </div>
           )}
