@@ -51,6 +51,17 @@ test("the light Windows app is its own platform, never taken for the Electron on
   assert.equal(lite.windows, undefined);
 });
 
+test("from 1.2 the light app is the Windows one, under both names, for apps up to 1.1 of either kind", () => {
+  const out = assetsOf({
+    tag_name: "musikava-1.2.0",
+    assets: [asset("Musikava-Lite-Setup-1.2.0-Windows-x64.exe"), asset("Musikava-Setup-1.2.0-Windows-x64.exe")],
+  });
+  assert.equal(out.windows?.name, "Musikava-Setup-1.2.0-Windows-x64.exe");
+  assert.equal(out.windowsLite?.name, "Musikava-Lite-Setup-1.2.0-Windows-x64.exe");
+  // What a 1.1 Electron app on its own reads the release with (its appReleases.ts).
+  assert.ok(/^(?!.*-Lite-).*\.exe$/i.test("Musikava-Setup-1.2.0-Windows-x64.exe"));
+});
+
 test("each macOS .dmg is its processor's platform; the blockmaps are left out", () => {
   const out = assetsOf({
     tag_name: "musikava-1.1.0",

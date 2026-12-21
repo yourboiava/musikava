@@ -20,14 +20,16 @@ const NAMES: Record<AppPlatform, string> = {
   ios: "iPhone",
 };
 const PHONES: AppPlatform[] = ["android", "ios"];
-const COMPUTERS: AppPlatform[] = ["windows", "windowsLite", "linux", "linuxLite", "macArm64", "macX64", "macLite"];
+// windowsLite left out: from 1.2 the same file as windows, kept for the light apps up to 1.1 (appReleases.ts).
+const COMPUTERS: AppPlatform[] = ["windows", "linux", "linuxLite", "macArm64", "macX64", "macLite"];
 /** The light apps (desktop-lite, Tauri), next to the Electron ones while both are built: shown only when there is one. */
-const LITE: ReadonlySet<AppPlatform> = new Set(["windowsLite", "linuxLite", "macLite"]);
+const LITE: ReadonlySet<AppPlatform> = new Set(["linuxLite", "macLite"]);
 
 /** The app this is, if it's one: its update comes first. */
 function thisApp(): AppPlatform | null {
   if (desktop) {
-    if (desktop.platform === "win32") return desktop.lite ? "windowsLite" : "windows";
+    // On Windows the light app is the app from 1.2.
+    if (desktop.platform === "win32") return "windows";
     if (desktop.platform === "darwin") return desktop.lite ? "macLite" : desktop.arch === "x64" ? "macX64" : "macArm64";
     if (desktop.platform === "linux") return desktop.lite ? "linuxLite" : "linux";
     return null;

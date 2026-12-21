@@ -26,8 +26,9 @@ export type OfferedFile = AppFile & { url: string; sha256: string | null };
 /** Which release asset is which platform's. */
 const ASSET: Record<Platform, RegExp> = {
   android: /\.apk$/i,
+  // From 1.2 the light app (desktop-lite, Tauri); up to 1.1 the Electron one, whose apps look for this name.
   windows: /^(?!.*-Lite-).*\.exe$/i,
-  // The light Windows app (desktop-lite, Tauri), next to the Electron one while both are built.
+  // The same file under the name the light apps up to 1.1 look for (windows-lite.yml): only for their update.
   windowsLite: /-Lite-.*\.exe$/i,
   // One file for Linux: the x64 AppImage (runs on any distribution; the .deb and arm64 builds stay on GitHub).
   linux: /-Linux-x64\.AppImage$/i,
