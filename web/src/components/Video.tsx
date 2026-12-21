@@ -1,6 +1,6 @@
 import { ArrowsInIcon, ArrowsOutIcon, ArrowsOutSimpleIcon, CornersInIcon, CornersOutIcon, PictureInPictureIcon, XIcon } from "@phosphor-icons/react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { MD, useMediaQuery } from "../hooks/useMediaQuery";
@@ -174,8 +174,14 @@ export function VideoSlot({
   );
 }
 
-/** Where the floating video was dragged to (for as long as the page is open), and the track it was closed on. */
-const useFloating = create<{ x: number; y: number; closedOn: string | null }>(() => ({ x: 0, y: 0, closedOn: null }));
+/**
+ * Where the floating video was dragged to and how wide it was made (for as long as the page is open; null: its own
+ * width), and the track it was closed on.
+ */
+const useFloating = create<{ x: number; y: number; w: number | null; closedOn: string | null }>(() => ({ x: 0, y: 0, w: null, closedOn: null }));
+/** The floating video's narrowest (its own width on a computer) and widest, as a share of the window. */
+const FLOAT_MIN_W = 288;
+const FLOAT_MAX_SHARE = 0.6;
 
 /**
  * Small floating player shown when video is playing here but no larger video surface is on screen. It can be dragged
@@ -187,6 +193,7 @@ export function FloatingVideo() {
   const track = usePlayer((s) => (s.mediaKind === "video" && !s.remote ? (s.queue[s.index]?.id ?? null) : null));
   const top = useSlots((s) => s.top);
   const closedOn = useFloating((s) => s.closedOn);
+  const width = useFloating((s) => s.w);
   const poppedOut = useSlots((s) => s.poppedOut);
   const t = useT();
   const isMd = useMediaQuery(MD);
@@ -196,6 +203,25 @@ export function FloatingVideo() {
   const bounds = useRef<HTMLDivElement>(null);
   /** A drag ends in a click on the surface: that one doesn't open the cinema view. */
   const dragged = useRef(false);
+  /** Computers: its left edge dragged makes it wider or narrower (its right and bottom stay put, the picture 16:9). */
+  const resize = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    // Not a move of the whole window (motion's drag starts on the same press).
+    e.stopPropagation();
+    e.preventDefault();
+    const from = e.currentTarget.parentElement!.getBoundingClientRect().width;
+    const x0 = e.clientX;
+    dragged.current = true;
+    const move = (m: PointerEvent) =>
+      useFloating.setState({ w: Math.round(Math.min(Math.max(from + x0 - m.clientX, FLOAT_MIN_W), window.innerWidth * FLOAT_MAX_SHARE)) });
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setTimeout(() => (dragged.current = false), 0);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
 
   return (
     <>
@@ -217,7 +243,7 @@ export function FloatingVideo() {
               useFloating.setState({ x: x.get(), y: y.get() });
               setTimeout(() => (dragged.current = false), 0);
             }}
-            style={{ x, y }}
+            style={{ x, y, ...(isMd && width ? { width } : {}) }}
             initial={{ opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.94 }}
@@ -250,6 +276,13 @@ export function FloatingVideo() {
               <XIcon size={15} />
             </button>
             <PopOutButton className="absolute top-1.5 right-1.5 grid size-8 place-items-center rounded-full bg-black/60 text-white opacity-100 backdrop-blur-sm transition-opacity md:opacity-0 md:group-hover:opacity-100" />
+            {isMd && (
+              <div
+                aria-hidden="true"
+                onPointerDown={resize}
+                className="absolute inset-y-0 left-0 w-2 cursor-ew-resize bg-white/0 transition-colors hover:bg-white/25"
+              />
+            )}
           </motion.div>
         )}
       </AnimatePresence>
