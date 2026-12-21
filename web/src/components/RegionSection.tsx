@@ -1,4 +1,4 @@
-import { GlobeHemisphereWestIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, GlobeHemisphereWestIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { reloadRemote } from "../hooks/useRemote";
 import { useT, useI18n } from "../i18n";
@@ -57,21 +57,32 @@ export function RegionSection() {
       <h3 className="flex items-center gap-1.5 text-xs font-medium text-fg-3">
         <GlobeHemisphereWestIcon size={14} /> {t.settings.region}
       </h3>
-      <select
-        aria-label={t.settings.region}
-        value={info.chosen ? info.region : ""}
-        disabled={busy}
-        onChange={(e) => void change(e.target.value)}
-        className="h-11 w-full rounded-full bg-surface-1 px-4 text-sm text-fg ring-1 ring-line outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
-      >
-        {/* Automatic names its country only while in use: chosen, the default one isn't known here. */}
-        <option value="">{info.chosen ? t.settings.regionAuto : `${t.settings.regionAuto} (${names.find(([c]) => c === info.region)?.[1] ?? info.region})`}</option>
-        {names.map(([code, name]) => (
-          <option key={code} value={code}>
-            {name}
+      <div className="relative">
+        <select
+          aria-label={t.settings.region}
+          value={info.chosen ? info.region : ""}
+          disabled={busy}
+          onChange={(e) => void change(e.target.value)}
+          className="h-11 w-full appearance-none rounded-full bg-surface-1 pr-11 pl-4 text-sm text-fg ring-1 ring-line outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+        >
+          {/* Automatic names its country only while in use: chosen, the default one isn't known here. */}
+          <option value="">
+            {info.chosen
+              ? t.settings.regionAuto
+              : `${t.settings.regionAuto} (${names.find(([c]) => c === info.region)?.[1] ?? info.region})`}
           </option>
-        ))}
-      </select>
+          {names.map(([code, name]) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </select>
+        {/* Own caret: the native one sits against the rounded edge. */}
+        <CaretDownIcon
+          size={16}
+          className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-fg-3"
+        />
+      </div>
       <p className="text-xs text-fg-3">{t.settings.regionBody}</p>
     </section>
   );
