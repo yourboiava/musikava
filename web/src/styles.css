@@ -161,6 +161,31 @@ html:not([data-accent="own"]) :is(.text-accent, .text-accent-text):not(svg, [cla
   background-clip: text, border-box;
   -webkit-background-clip: text, border-box;
 }
+/*
+ * While a swipe moves the page sideways between tabs ([data-swiping], MobileChrome's useTabSwipe): each window gets its
+ * part of the field painted on it (lib/rainbow.ts pinRainbow sets --rb-at, from where it ends up on the screen) and
+ * moves with the page, the same colours. Onto the fixed field, the browser drew the whole page again at each frame.
+ */
+html:not([data-accent="own"]) [data-swiping] :is(.bg-accent, .group:hover .group-hover\:bg-accent, .from-accent.to-accent\/60, svg[data-rb]) {
+  background-attachment: scroll;
+  background-position: var(--rb-at, 0 0);
+}
+html:not([data-accent="own"]) [data-swiping] :is(.bg-accent\/15, .bg-accent\/50, .bg-accent\/70, .bg-accent\/80, .from-accent\/80, .from-accent-soft) {
+  background-attachment: scroll;
+  background-position: 0 0, var(--rb-at, 0 0);
+}
+html:not([data-accent="own"]) [data-swiping] :is(.text-accent, .text-accent-text):not(svg, [class*="bg-accent"]:not(.bg-accent-soft), [class*="from-"]) {
+  background-attachment: scroll;
+  background-position: var(--rb-at, 0 0), 0 0;
+}
+/* The tabs beside the page (App), drawn only while a swipe brings one in: still, they would repaint with the field. */
+[data-tab-side] {
+  visibility: hidden;
+}
+[data-swiping] > [data-tab-side] {
+  visibility: visible;
+}
+
 /* Accent icons: holes in the shape of the icon (lib/rainbow.ts sets --rb-mask), the field behind; the drawing hidden. */
 html:not([data-accent="own"]) svg[data-rb] {
   -webkit-mask: var(--rb-mask) center / contain no-repeat;

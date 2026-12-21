@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactM
 import { Link, useLocation, useNavigate } from "react-router";
 import { cn } from "../lib/format";
 import { useT } from "../i18n";
+import { pinRainbow } from "../lib/rainbow";
 import { NOW_PLAYING_HASH, paths } from "../lib/routes";
 import { useHasOffline } from "../stores/downloads";
 import { selectShown, selectShownDuration, selectShownPosition, selectShownStatus, usePlayer, useStatusText, type PlayerState } from "../player/player";
@@ -37,7 +38,6 @@ const TAB_SWIPE_FLICK_MIN = 50;
 /** Starts this close to the screen's edges are Android's back gesture: left to it. */
 const TAB_SWIPE_EDGE = 24;
 const TAB_SLIDE_MS = 240;
-const TAB_EASE = "cubic-bezier(.2,.8,.2,1)";
 
 /**
  * Whether a touch starts on something that takes sideways swipes itself: a row with actions, a shelf that scrolls, or
@@ -49,6 +49,37 @@ function swipesItself(target: EventTarget | null, page: HTMLElement): boolean {
     if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
   }
   return false;
+}
+
+/** At most this much more than the page area's width between two slots: a strip of background mid-swipe. */
+const SLOT_SPARE = 12;
+
+/**
+ * How far apart the three slots of the page area are (App: the tab on the left, the page, the tab on the right): its
+ * width, or the next whole number of points that is also a whole number of the screen's pixels (the browser scrolls
+ * by whole points). Scrolled to any slot, what shows is then drawn on the same pixels: on a screen of 2.75 pixels to the
+ * point, 393 points put the tab beside a fraction of a pixel off from the page, and everything moved a pixel as it
+ * became the page.
+ */
+function slotOf(el: HTMLElement): number {
+  const dpr = window.devicePixelRatio || 1;
+  const width = Math.ceil(el.getBoundingClientRect().width);
+  for (let s = width; s <= width + SLOT_SPARE; s++) if (Math.abs(s * dpr - Math.round(s * dpr)) < 0.01) return s;
+  return width;
+}
+
+/** The page area scrolled sideways to the middle slot, the page (and the slots' spacing given to App's, as --slot). */
+function centre(el: HTMLElement, track: HTMLElement | null) {
+  const slot = slotOf(el);
+  track?.style.setProperty("--slot", `${slot}px`);
+  el.scrollLeft = slot;
+}
+
+/** A swipe over (turned or not): the tabs beside hidden again, the page's rainbow back on the fixed field. */
+function stopSwiping(track: HTMLElement | null) {
+  if (!track) return;
+  track.style.removeProperty("--tab-side-top");
+  delete track.dataset.swiping;
 }
 
 /** The tab whose address `path` is exactly (Home is "/"), or one it lies under ("/profile/stats": Profile). */
@@ -102,18 +133,22 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
   const navigate = useNavigate();
   const here = useRef({ shown, active, navigate });
   here.current = { shown, active, navigate };
-  /** A turn let go and navigated: once the address changes, the page is the tab that was beside. */
-  const turned = useRef(false);
+  // The page sits in the middle of three screens' widths (App: the tab on the left, the page, the tab on the right),
+  // and the page area is scrolled sideways to it: on each new page (a tab swiped in is now the middle one), and when
+  // the screen turns or resizes. Before it's drawn, so nothing shows of the move.
   useLayoutEffect(() => {
-    if (!turned.current) return;
-    turned.current = false;
-    const t = track.current;
-    if (t) {
-      t.style.transition = "none";
-      t.style.left = "";
-      t.style.removeProperty("--tab-side-top");
-    }
-  }, [location.pathname, track]);
+    const el = page.current;
+    if (!on || !el) return;
+    stopSwiping(track.current);
+    centre(el, track.current);
+  }, [location.pathname, on, page, track]);
+  useEffect(() => {
+    const el = page.current;
+    if (!on || !el) return;
+    const resized = new ResizeObserver(() => centre(el, track.current));
+    resized.observe(el);
+    return () => resized.disconnect();
+  }, [on, page]);
   useEffect(() => {
     const el = page.current;
     if (!on || !el) return;
@@ -125,21 +160,32 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
     };
     let g: { x: number; y: number; lastX: number; lastAt: number; speed: number; sideways: boolean | null } | null = null;
     let busy = false;
-    const place = (x: number, ms = 0) => {
-      const t = track.current;
-      if (!t) return;
-      // Moved by `left`, not a transform: under a transform the rainbow's field (a fixed background) is pinned to the
-      // page instead of the screen, and its colours jumped as a swipe began and ended; fixed parts of the page too.
-      t.style.transition = ms ? `left ${ms}ms ${TAB_EASE}` : "none";
-      t.style.left = x ? `${x}px` : "";
+    let frame = 0;
+    // Moved by scrolling the page area sideways, as it scrolls up and down: the browser moves what's already drawn,
+    // and the rainbow's field (a fixed background) stays put, still while it scrolls. A `left` repainted the whole
+    // page at each frame (jerky); a transform pins the field to the page, and its colours jumped.
+    const place = (x: number) => {
+      cancelAnimationFrame(frame);
+      el.scrollLeft = slotOf(el) - x;
+    };
+    /** Slides the rest of the way to `x`, then `then`. */
+    const slide = (x: number, then: () => void) => {
+      cancelAnimationFrame(frame);
+      const from = el.scrollLeft;
+      const to = slotOf(el) - x;
+      const start = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - start) / TAB_SLIDE_MS);
+        el.scrollLeft = from + (to - from) * (1 - (1 - k) ** 3);
+        if (k < 1) frame = requestAnimationFrame(step);
+        else then();
+      };
+      frame = requestAnimationFrame(step);
     };
     const done = () => {
-      const t = track.current;
-      if (t) {
-        t.style.transition = "";
-        t.style.left = "";
-        t.style.removeProperty("--tab-side-top");
-      }
+      cancelAnimationFrame(frame);
+      el.scrollLeft = slotOf(el);
+      stopSwiping(track.current);
       busy = false;
     };
     const down = (e: TouchEvent) => {
@@ -158,8 +204,13 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
         if (Math.abs(dx) < TAB_SWIPE_START && Math.abs(dy) < TAB_SWIPE_START) return;
         g.sideways = Math.abs(dx) > Math.abs(dy) * 1.2;
         if (!g.sideways) return void (g = null);
-        // The tabs beside line up with what shows of the page: their tops next to it, wherever it's scrolled to.
-        track.current?.style.setProperty("--tab-side-top", `${el.scrollTop}px`);
+        const t = track.current;
+        if (t) {
+          // The tabs beside line up with what shows of the page: their tops next to it, wherever it's scrolled to.
+          t.style.setProperty("--tab-side-top", `${el.scrollTop}px`);
+          t.dataset.swiping = "";
+          pinRainbow(t, el.getBoundingClientRect().left);
+        }
       }
       // Sideways: the page, not a scroll.
       if (e.cancelable) e.preventDefault();
@@ -170,28 +221,23 @@ export function useTabSwipe(page: RefObject<HTMLElement | null>, track: RefObjec
       // No tab that way: it gives a little, as at the end of a list.
       place(beside(dx > 0 ? -1 : 1) ? dx : dx / 4);
     };
-    const back = () => {
-      place(0, TAB_SLIDE_MS);
-      window.setTimeout(done, TAB_SLIDE_MS);
-    };
+    const back = () => slide(0, done);
     const up = () => {
       const s = g;
       g = null;
       if (!s?.sideways) return;
       const dx = s.lastX - s.x;
-      const width = el.offsetWidth;
+      const width = slotOf(el);
       const flick = Math.abs(s.speed) > TAB_SWIPE_FLICK && Math.abs(dx) > TAB_SWIPE_FLICK_MIN && Math.sign(s.speed) === Math.sign(dx);
       const side: -1 | 1 = dx > 0 ? -1 : 1;
       const to = beside(side);
       if (!to || !(flick || Math.abs(dx) > width * TAB_SWIPE_COMMIT)) return back();
       busy = true;
-      place(-side * width, TAB_SLIDE_MS);
-      window.setTimeout(() => {
-        // The tab beside is where the page was: it becomes the page, as it is (see the layout effect above).
-        turned.current = true;
+      slide(-side * width, () => {
+        // The tab beside is in view: it becomes the page, as it is, and the middle one (the layout effect above).
         busy = false;
         here.current.navigate(to);
-      }, TAB_SLIDE_MS);
+      });
     };
     const cancel = () => {
       if (g?.sideways) back();

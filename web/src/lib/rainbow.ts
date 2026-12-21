@@ -190,6 +190,31 @@ function scan() {
   for (const svg of want) hole(svg);
 }
 
+/** The windows onto the field (styles.css): accent fills, faded fills, accent text, accent icons. */
+const WINDOWS =
+  ".bg-accent, .group-hover\\:bg-accent, .from-accent, .from-accent\\/80, .from-accent-soft, .bg-accent\\/15, .bg-accent\\/50, .bg-accent\\/70, .bg-accent\\/80, .text-accent, .text-accent-text, svg[data-rb]";
+
+/**
+ * Before a swipe moves the page sideways (MobileChrome's useTabSwipe; styles.css, [data-swiping]): each window onto the
+ * field in `track`'s slots gets, in --rb-at, the part of the field it shows where it ends up on the screen, so it can be
+ * painted on it and move with it. Windows onto the fixed field made the browser draw the whole page again at each
+ * frame of the move. `left`: the screen's left edge of where the page shows; a slot that far off ends up there.
+ * shortcut: the border box stands for the padding box (no window has a border), fine until one does.
+ */
+export function pinRainbow(track: HTMLElement, left: number): void {
+  if (document.documentElement.dataset.accent === "own") return;
+  const at: [HTMLElement | SVGElement, string][] = [];
+  // Every position read first, then written: a write between reads would lay the page out again at each one.
+  for (const slot of track.children) {
+    const off = slot.getBoundingClientRect().left - left;
+    for (const el of slot.querySelectorAll<HTMLElement | SVGElement>(WINDOWS)) {
+      const r = el.getBoundingClientRect();
+      at.push([el, `${n1(off - r.left)}px ${n1(-r.top)}px`]);
+    }
+  }
+  for (const [el, pos] of at) el.style.setProperty("--rb-at", pos);
+}
+
 /** How long the field keeps moving after the last touch, scroll or key. */
 const MOVE_AFTER_INPUT_MS = 2500;
 

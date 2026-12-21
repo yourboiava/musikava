@@ -281,8 +281,9 @@ export default function App() {
               {/* One list, keyed by tab, so a tab swiped in becomes the page as it is (and the page left stays beside). */}
               {[activeTab, ...(besideTabs ?? [])].map((path, i) =>
                 i === 0 ? (
-                  // The page, keyed by its tab: a page opened from Home (a Daily Mix) is still Home's.
-                  <div key={path}>
+                  // The page, keyed by its tab: a page opened from Home (a Daily Mix) is still Home's. With the tabs
+                  // beside, it's the middle of three screens' widths, the page area scrolled sideways to it (useTabSwipe).
+                  <div key={path} className={besideTabs ? "relative" : undefined} style={besideTabs ? { left: "var(--slot, 100%)" } : undefined}>
                     <AppRoutes />
                   </div>
                 ) : (
@@ -290,10 +291,11 @@ export default function App() {
                   // in); their tops line up with what shows of the page as a swipe starts.
                   <div
                     key={path}
+                    data-tab-side
                     inert
                     aria-hidden="true"
                     className="absolute h-dvh overflow-hidden"
-                    style={{ top: "var(--tab-side-top, 0px)", left: i === 1 ? "-100%" : "100%", right: i === 1 ? "100%" : "-100%" }}
+                    style={{ top: "var(--tab-side-top, 0px)", left: i === 1 ? 0 : "calc(2 * var(--slot, 100%))", width: "100%" }}
                   >
                     <AppRoutes location={path} />
                   </div>
