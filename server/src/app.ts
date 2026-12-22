@@ -67,6 +67,7 @@ import { discover, type Discover } from "./profile.js";
 import { findVideoFor, radio, search, suggestions } from "./search.js";
 import { passwordGate, sameOriginWrites, securityHeaders } from "./security.js";
 import { keepBackups } from "./backups.js";
+import { keepTidy } from "./tidy.js";
 import { appUpdates, isPlatform, PLATFORMS } from "./appUpdates.js";
 import { openServerLibrary } from "./storage.js";
 import { proxyStream, serveFile, serveHead } from "./stream.js";
@@ -1419,6 +1420,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   keepWarm.unref();
   const stopChannel = config.ytdlpChannel ? keepChannel(config.ytdlpChannel) : () => {};
   const stopBackups = keepBackups(store);
+  const stopTidy = keepTidy(store.db);
   // Not in the Windows app's own server (it picks a free port): it has no devices to update.
   const stopUpdates = keepsUpdates ? updates.keep() : () => {};
   return {
@@ -1437,6 +1439,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       clearInterval(keepWarm);
       stopChannel();
       stopBackups();
+      stopTidy();
       stopUpdates();
       sync.close();
       await app.close();
